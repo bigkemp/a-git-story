@@ -35,7 +35,7 @@ const STATIONS := {"init": 0, "clone": 0, "remote": 1, "add": 2, "commit": 3, "p
 const STATION_NAMES := ["your folder", "the first bridge's end", "the second bridge's end", "the top of the steps", "the local repo pillar"]
 const GOAL_X := 1060.0
 const START := Vector2(60, 224)
-const DOC_SPOTS := {"README.md": Vector2(92, 224), "app.js": Vector2(138, 224)}
+const DOC_SPOTS := {"README.md": Vector2(92, 224), "app.js": Vector2(148, 224)}
 
 var touch_mode := false
 var repo := GitRepo.new()
@@ -247,7 +247,8 @@ func _on_command(line: String) -> void:
 	# gets git's own error, which is the lesson.
 	if need > here and not repo.copy().run(line).builds.is_empty():
 		terminal.print_line("hint: you're too far from where that piece goes.", "hint")
-		terminal.print_line("hint: walk to the edge of the next gap (the dotted outline), then try again.", "hint")
+		terminal.print_line("hint: walk to the >_ post at the edge of the next gap, then try again.", "hint")
+		terminal.print_line(repo.hint(), "hint")
 		Sfx.play("error")
 		_shake = 0.15
 		return

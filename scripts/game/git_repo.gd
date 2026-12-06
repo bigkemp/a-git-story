@@ -137,6 +137,9 @@ func hint() -> String:
 		return "hint: this folder isn't a git repository yet. Start one with git init, or copy your empty GitHub repo down with git clone <url>."
 	if remotes.is_empty():
 		return "hint: git doesn't know where GitHub is. Give it a remote: git remote add origin <url>"
+	if not _has_good_remote():
+		var n: String = remotes.keys()[0]
+		return "hint: remote '%s' points to %s, which isn't your GitHub repo. Fix it: git remote set-url %s %s" % [n, remotes[n], n, REMOTE_URL]
 	if not untracked_files().is_empty() and commits.is_empty():
 		return "hint: git only saves files you stage. Stage them with git add <file>, or all at once with git add ."
 	if commits.is_empty():

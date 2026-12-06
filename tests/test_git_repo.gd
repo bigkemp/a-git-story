@@ -65,6 +65,7 @@ func _mistakes() -> void:
 	expect(not g.run("git inti").ok, "typo subcommand")
 	g.run("git init")
 	expect(kinds(g.run("git remote add origin https://github.com/you/wrong.git")) == ["remote_bad"], "bad url glitches")
+	expect(g.hint().contains("set-url"), "hint points at a bad remote")
 	expect(kinds(g.run("git remote set-url origin git@github.com:you/hello-world.git")) == ["remote"], "set-url fixes")
 	expect(not g.run("git add readme.md").ok, "case sensitive file")
 	g.run("git add .")
