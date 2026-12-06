@@ -15,7 +15,7 @@ var _backdrop: Backdrop
 
 const CPS := 42.0
 const EPILOGUE := [
-	"Twelve chapters. One journal, safe in the Sky Library, full of side quests, quarrels and fixes.",
+	"Twenty chapters. One journal, safe in the Sky Library, shipped through the Portal, keeping a whole realm alive.",
 	"Mira and Sam are already planning the next adventure. But that's another story...",
 ]
 
@@ -140,7 +140,7 @@ static func _wrap(text: String, n: int) -> Array:
 # --- The little scenes -------------------------------------------------------------------------
 
 func _scene(r: Rect2) -> void:
-	var night := chapter in [8, 11]
+	var night := chapter in [8, 11, 17, 20]
 	draw_rect(r, Pal.NIGHT_0 if night else Color("33284c"))
 	draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.45, r.size.x, r.size.y * 0.55), Pal.NIGHT_1 if not night else Color("221a3a"))
 	for i in 14:
@@ -220,12 +220,77 @@ func _scene(r: Rect2) -> void:
 			_bubble(Vector2(mid + 60, ground - 22), "HELP!")
 			_hero(Vector2(mid - 40, ground), "", "idle")
 			_page(Vector2(mid - 30, ground - 34 + bob), false)
+		13:
+			_hero(Vector2(mid - 40, ground), "", "cheer")
+			_flag(Vector2(mid + 20, ground), "v1.0", Pal.GOLD)
+		14:
+			_flag(Vector2(mid - 60, ground), "v1.1", Pal.GOLD)
+			draw_rect(Rect2(mid + 10, r.position.y + 20, 24, ground - r.position.y - 20), Pal.STONE_HI)
+			draw_rect(Rect2(mid + 6, r.position.y + 16, 32, 6), Pal.STONE_LIGHT)
+			_friend_at(Vector2(mid + 22, r.position.y + 16), "SAM")
+			_bubble(Vector2(mid + 50, r.position.y + 30), "HEAR YE!")
+			_hero(Vector2(mid - 30, ground), "", "idle")
+		15:
+			_portal(Vector2(mid + 40, ground - 30), Pal.GREEN)
+			_hero(Vector2(mid - 40, ground), "", "idle")
+			_friend_at(Vector2(mid - 70, ground), "MIRA")
+		16:
+			_friend_at(Vector2(mid + 50, ground), "SAM", true)
+			_friend_at(Vector2(mid + 80, ground), "MIRA", true)
+			_page(Vector2(mid - 6, ground - 30 + bob), false, Pal.RED)
+			_hero(Vector2(mid - 50, ground), "", "idle")
+			_bubble(Vector2(mid + 50, ground - 22), "TESTS!")
+		17:
+			_portal(Vector2(mid + 30, ground - 30), Pal.RED)
+			_fire(Vector2(mid + 70, ground), 0.8)
+			_hero(Vector2(mid - 50, ground), "", "idle")
+			_bubble(Vector2(mid - 50, ground - 22), "!!")
+		18:
+			_friend_at(Vector2(mid + 40, ground), "SAM", true)
+			_hero(Vector2(mid - 40, ground), "", "idle")
+			_key(Vector2(mid - 4, ground - 30 + bob))
+			_bubble(Vector2(mid + 40, ground - 22), "OOPS")
+		19:
+			_friend_at(Vector2(mid - 60, ground), "MIRA")
+			for i in 3:
+				_page(Vector2(mid - 40 + i * 22, ground - 40 + (bob if i == 1 else 0)), false, Pal.GREEN if i == 1 else Pal.PURPLE)
+			_hero(Vector2(mid + 60, ground), "", "cheer")
+		20:
+			_portal(Vector2(mid + 50, ground - 30), Pal.GREEN if int(_time) % 2 == 0 else Pal.RED)
+			_friend_at(Vector2(mid - 70, ground), "MIRA")
+			_friend_at(Vector2(mid - 45, ground), "SAM")
+			_hero(Vector2(mid - 10, ground), "", "idle")
 		0:
 			_cloud_house(Vector2(mid - 30, r.position.y + 6 + bob), "SKY LIBRARY")
 			_friend_at(Vector2(mid - 40, ground), "MIRA")
 			_hero(Vector2(mid, ground), "", "cheer")
 			_friend_at(Vector2(mid + 40, ground), "SAM", true)
 			_sparkles(Vector2(mid, ground - 30))
+
+
+func _flag(foot: Vector2, label: String, c: Color) -> void:
+	draw_rect(Rect2(foot.x, foot.y - 56, 2, 56), Pal.WOOD_DARK)
+	var wave := round(sin(_time * 4.0) * 2.0)
+	draw_rect(Rect2(foot.x + 2, foot.y - 56, 30, 16 + wave), Pal.INK)
+	draw_rect(Rect2(foot.x + 2, foot.y - 55, 29, 14 + wave), c)
+	PixelFont.draw(self, Vector2(foot.x + 5, foot.y - 51), label, Pal.INK)
+
+
+func _portal(c: Vector2, col: Color) -> void:
+	for i in 12:
+		var a := _time * 2.0 + i * TAU / 12.0
+		var p := c + Vector2(cos(a) * 16.0, sin(a) * 24.0)
+		draw_rect(Rect2(p.round(), Vector2(3, 3)), col)
+	draw_circle(c, 10, Color(col, 0.25 + 0.15 * sin(_time * 5.0)))
+	draw_rect(Rect2(c.x - 20, c.y + 26, 40, 4), Pal.STONE_LIGHT)
+
+
+func _key(at: Vector2) -> void:
+	draw_circle(at, 5, Pal.INK)
+	draw_circle(at, 4, Pal.GOLD)
+	draw_rect(Rect2(at.x + 3, at.y - 1, 14, 3), Pal.GOLD)
+	draw_rect(Rect2(at.x + 12, at.y + 2, 2, 4), Pal.GOLD)
+	draw_rect(Rect2(at.x + 15, at.y + 2, 2, 3), Pal.GOLD)
 
 
 func _hero(feet: Vector2, who: String, pose: String) -> void:

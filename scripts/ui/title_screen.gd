@@ -70,17 +70,26 @@ func _show_title() -> void:
 	play.grab_focus.call_deferred()
 
 
+## The chapter list comes in pages: the story, the shipping chapters, and the dungeon trials.
+const PAGES := [["THE STORY", 1, 12], ["SHIPPING", 13, 20], ["THE DUNGEON", 21, 32]]
+var _page := 0
+var _shown: Array = []
+
+
 func _show_levels() -> void:
 	_mode = "levels"
 	_clear()
-	for l in LEVELS:
-		# Each part of the story has its own colour: the valley, the sky, the team, the fixes.
-		var tint: Color = [Pal.GREEN, Pal.PURPLE, Pal.PURPLE, Pal.TEAL, Pal.BLUE, Pal.RED, Pal.LILAC, Pal.YELLOW, Pal.ORANGE, Pal.GOLD, Pal.SKY_BLUE, Pal.LILAC][(int(l[0]) - 1) % 12]
+	_shown = LEVELS.filter(func(l): return int(l[0]) >= PAGES[_page][1] and int(l[0]) <= PAGES[_page][2])
+	for l in _shown:
+		var n: int = int(l[0])
+		# Each part of the story has its own colour; the dungeon is torchlit stone.
+		var tint: Color = [Pal.GREEN, Pal.PURPLE, Pal.PURPLE, Pal.TEAL, Pal.BLUE, Pal.RED, Pal.LILAC, Pal.YELLOW, Pal.ORANGE, Pal.GOLD, Pal.SKY_BLUE, Pal.LILAC][(n - 1) % 12]
+		if n >= Levels.TRIALS_FROM:
+			tint = Pal.RUST if n % 2 == 0 else Pal.STONE_LIGHT
 		var b := PixelButton.new("", tint, 1)
 		b.size = Vector2(62, 92)
-		b.disabled = not is_unlocked(l[0])
-		var id: int = l[0]
-		b.pressed.connect(func(): play_level.emit(id))
+		b.disabled = not is_unlocked(n)
+		b.pressed.connect(func(): play_level.emit(n))
 		b.extra_draw = func(btn): _draw_card(btn, l)
 		add_child(b)
 		_buttons.append(b)
@@ -89,6 +98,20 @@ func _show_levels() -> void:
 	back.pressed.connect(_show_title)
 	add_child(back)
 	_buttons.append(back)
+	var prev := PixelButton.new("<", Pal.GOLD, 1)
+	prev.size = Vector2(24, 16)
+	prev.pressed.connect(func():
+		_page = (_page + PAGES.size() - 1) % PAGES.size()
+		_show_levels())
+	add_child(prev)
+	_buttons.append(prev)
+	var nxt := PixelButton.new(">", Pal.GOLD, 1)
+	nxt.size = Vector2(24, 16)
+	nxt.pressed.connect(func():
+		_page = (_page + 1) % PAGES.size()
+		_show_levels())
+	add_child(nxt)
+	_buttons.append(nxt)
 	_layout()
 	_buttons[0].grab_focus.call_deferred()
 
@@ -96,6 +119,8 @@ func _show_levels() -> void:
 static func is_unlocked(id: int) -> bool:
 	if id > Levels.COUNT:
 		return false
+	if id >= Levels.TRIALS_FROM:
+		return Save.best_stars(id - Levels.TRIALS_FROM + 1) > 0
 	return id == 1 or Save.best_stars(id - 1) > 0
 
 
@@ -106,7 +131,7 @@ func _layout() -> void:
 		_buttons[1].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 50))
 		_buttons[2].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 72))
 	else:
-		var n := LEVELS.size()
+		var n := _shown.size()
 		var per_row := mini(n, 6) if not Layout.portrait else 4
 		var cw := 62.0 if not Layout.portrait else 56.0
 		var gap := 4.0 if not Layout.portrait else 3.0
@@ -118,14 +143,18 @@ func _layout() -> void:
 			_buttons[i].size = Vector2(cw, 92)
 			_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + col * (cw + gap)), top + row * 96)
 		var rows := (n + per_row - 1) / per_row
-		_buttons[n].position = Vector2(round(vp.x * 0.5 - 30), top + rows * 96 + 18)
+		var by := top + rows * 96 + 18
+		_buttons[n].position = Vector2(round(vp.x * 0.5 - 30), by)
+		_buttons[n + 1].position = Vector2(round(vp.x * 0.5 - 64), by)
+		_buttons[n + 2].position = Vector2(round(vp.x * 0.5 + 40), by)
 
 
 func _draw_card(b: PixelButton, l: Array) -> void:
 	var id: int = l[0]
 	var cx := b.size.x * 0.5
-	PixelFont.draw_centered(b, cx, 4, "CHAPTER", Color(Pal.WHITE, 0.6) if not b.disabled else Pal.STONE_LIGHT)
-	PixelFont.draw_centered(b, cx, 13, str(id), Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 3, Pal.INK)
+	var trial := id >= Levels.TRIALS_FROM
+	PixelFont.draw_centered(b, cx, 4, "TRIAL" if trial else "CHAPTER", Color(Pal.WHITE, 0.6) if not b.disabled else Pal.STONE_LIGHT)
+	PixelFont.draw_centered(b, cx, 13, str(id - Levels.TRIALS_FROM + 1 if trial else id), Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 3, Pal.INK)
 	var words: PackedStringArray = (l[1] as String).split(" ")
 	for i in words.size():
 		PixelFont.draw_centered(b, cx, 38 + i * 10, words[i], Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 1, Pal.INK)
@@ -169,11 +198,11 @@ func _draw() -> void:
 		var bob := round(sin(_time * 1.6) * 2.0)
 		if Layout.portrait:
 			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 3)
-			PixelFont.draw_centered(self, vp.x * 0.5, 76, "an adventure in 12 chapters,", Pal.LILAC, 1, Pal.INK)
+			PixelFont.draw_centered(self, vp.x * 0.5, 76, "an adventure in 20 chapters,", Pal.LILAC, 1, Pal.INK)
 			PixelFont.draw_centered(self, vp.x * 0.5, 86, "written in git commands", Pal.LILAC, 1, Pal.INK)
 		else:
 			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 4)
-			PixelFont.draw_centered(self, vp.x * 0.5, 82, "an adventure in 12 chapters, written in git commands", Pal.LILAC, 1, Pal.INK)
+			PixelFont.draw_centered(self, vp.x * 0.5, 82, "20 chapters and 12 dungeon trials, written in git", Pal.LILAC, 1, Pal.INK)
 		# Tiny commit graph under the title.
 		var colors := [Pal.GREEN, Pal.YELLOW, Pal.ORANGE, Pal.PURPLE]
 		for i in 4:
@@ -184,18 +213,19 @@ func _draw() -> void:
 			var lit := int(_time * 2.0) % 5 > i
 			draw_rect(Rect2(p, Vector2(7, 7)), colors[i] if lit else Pal.NIGHT_2)
 	else:
-		PixelFont.draw_title(self, vp.x * 0.5, 22, "CHOOSE A CHAPTER", Pal.WHITE, Pal.GOLD, 2)
+		PixelFont.draw_title(self, vp.x * 0.5, 22, PAGES[_page][0], Pal.WHITE, Pal.GOLD, 2)
 		var f := get_viewport().gui_get_focus_owner()
 		var i := _buttons.find(f)
-		if i >= 0 and i < LEVELS.size():
-			var info: String = LEVELS[i][2]
-			if _buttons[i].disabled and LEVELS[i][0] <= Levels.COUNT:
-				info = "finish level %d to unlock" % (LEVELS[i][0] - 1)
-			var info_y := _buttons[LEVELS.size()].position.y - 13
+		if i >= 0 and i < _shown.size():
+			var info: String = _shown[i][2]
+			var lid: int = int(_shown[i][0])
+			if _buttons[i].disabled:
+				info = "finish chapter %d to unlock" % (lid - Levels.TRIALS_FROM + 1 if lid >= Levels.TRIALS_FROM else lid - 1)
+			var info_y := _buttons[_shown.size()].position.y - 13
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.8 - FANTASY", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.9 - SHIPPING", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.

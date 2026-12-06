@@ -81,6 +81,9 @@ var current_level := 1
 
 ## A chapter's storybook page first, then the level. 0 is the epilogue, then the level list.
 func play_story(id: int) -> void:
+	if id >= Levels.TRIALS_FROM:
+		start_level(id)
+		return
 	var c := Cutscene.new()
 	c.chapter = id
 	if id == 0:
@@ -110,7 +113,17 @@ func _on_finished(result: Dictionary) -> void:
 	var r := ResultsScreen.new()
 	r.result = result
 	r.replay.connect(start_level.bind(current_level))
-	r.next.connect(func(): play_story(current_level + 1 if current_level < Levels.COUNT else 0))
+	r.next.connect(func():
+		if current_level >= Levels.TRIALS_FROM:
+			if current_level < Levels.COUNT:
+				start_level(current_level + 1)
+			else:
+				show_title()
+				(_screen as TitleScreen)._show_levels()
+		elif current_level < Levels.STORY:
+			play_story(current_level + 1)
+		else:
+			play_story(0))
 	r.menu.connect(func():
 		show_title()
 		(_screen as TitleScreen)._show_levels())

@@ -15,7 +15,7 @@ const PROJECT := "hello-world"
 const REMOTE_URL := "https://github.com/you/hello-world.git"
 const BRANCH := "main"
 const KNOWN_SUBCOMMANDS := ["init", "clone", "remote", "add", "commit", "push", "status", "log", "help", "branch", "checkout", "switch", "merge", "pull", "fetch", "reset", "restore", "rebase", "diff", "stash", "config", "rm", "mv", "tag", "revert", "cherry-pick", "show"]
-const LATER_LEVELS := ["rebase", "tag", "rm", "mv", "cherry-pick", "show"]
+const LATER_LEVELS := ["rebase", "rm", "mv", "show"]
 const MARKER := "<<<<<<<"
 const DEFAULT_FILES := {
 	"README.md": "# hello-world\nMy first project on GitHub.\n",
@@ -54,6 +54,15 @@ var no_force: Array = []
 var stash_stack: Array = []
 var stash_pops := 0
 var remote_url := REMOTE_URL
+## Releases and deploys: tag -> commit id (local and on GitHub), GitHub releases (tag names),
+## and the realm's live version ("" until the first deploy) with each deploy's tag.
+var tags := {}
+var remote_tags := {}
+var releases: Array = []
+var deployed := ""
+var deploys: Array = []
+## A file containing this word is "cursed": CI checks fail and the deployed realm breaks.
+const BUG := "CURSE"
 
 var _out: Array = []
 var _builds: Array = []
@@ -128,6 +137,11 @@ func copy() -> GitRepo:
 	g.no_force = no_force.duplicate()
 	g.stash_stack = stash_stack.duplicate(true)
 	g.stash_pops = stash_pops
+	g.tags = tags.duplicate()
+	g.remote_tags = remote_tags.duplicate()
+	g.releases = releases.duplicate()
+	g.deployed = deployed
+	g.deploys = deploys.duplicate()
 	return g
 
 
@@ -151,6 +165,14 @@ func setup(s: Dictionary) -> void:
 			else:
 				tree[f] = c.files[f]
 		branches[b] = _new_commit(c.msg, [branches[b]] if branches[b] > 0 else [], tree)
+		# A shipped version: tagged, on GitHub, released, and maybe live.
+		if c.has("tag"):
+			tags[c.tag] = branches[b]
+			remote_tags[c.tag] = branches[b]
+			releases.append(c.tag)
+			if c.get("deployed", false):
+				deployed = c.tag
+				deploys.append(c.tag)
 	# Commits made after the last push: on this computer only.
 	for b in s.get("pushed", []):
 		remote_branches[b] = branches[b]
@@ -343,7 +365,27 @@ func staged_files() -> Array:
 
 func untracked_files() -> Array:
 	var f := files
-	return f.keys().filter(func(k): return f[k] == "untracked")
+	return f.keys().filter(func(k): return f[k] == "untracked" and not is_ignored(k))
+
+
+## Listed in .gitignore (one name per line)?
+func is_ignored(f: String) -> bool:
+	var gi = working.get(".gitignore")
+	if gi == null:
+		return false
+	for line in str(gi).split("\n"):
+		var l := line.strip_edges()
+		if l != "" and (l == f or (l.begins_with("*") and f.ends_with(l.substr(1)))):
+			return true
+	return false
+
+
+## Does this commit's snapshot carry the curse (a bug)?
+func cursed(id: int) -> bool:
+	for v in _tree_of(id).values():
+		if str(v).contains(BUG):
+			return true
+	return false
 
 
 func modified_files() -> Array:
@@ -406,6 +448,10 @@ func _git(args: Array) -> bool:
 		_say("You'll meet it in a later level.", "hint")
 		return true
 	match sub:
+		"tag":
+			return _tag(rest)
+		"cherry-pick":
+			return _cherry_pick(rest)
 		"init":
 			return _git_init(rest)
 		"clone":
@@ -821,11 +867,16 @@ func _add(args: Array) -> bool:
 	for a in args:
 		if a in [".", "-A", "--all", "*", ":/"]:
 			for f in known:
-				if not f in targets:
+				if not f in targets and not (is_ignored(f) and not index.has(f)):
 					targets.append(f)
 		elif str(a).begins_with("-"):
 			continue
 		elif a in known:
+			if is_ignored(a) and not index.has(a) and not "-f" in args:
+				_say("The following paths are ignored by one of your .gitignore files:", "err")
+				_say(a, "err")
+				_say("hint: Use -f if you really want to add them.", "hint")
+				return false
 			if not a in targets:
 				targets.append(a)
 		else:
@@ -954,6 +1005,8 @@ func _push(args: Array) -> bool:
 			continue
 		else:
 			positional.append(a)
+	if "--tags" in args or (positional.size() > 1 and tags.has(positional[1])):
+		return _push_tags(positional, "--tags" in args)
 	var remote_name := ""
 	var branch := head
 	if positional.is_empty():
@@ -1595,6 +1648,14 @@ func _gh(args: Array) -> bool:
 		_say("you/%s" % PROJECT, "hint")
 		_say(REMOTE_URL.trim_suffix(".git"))
 		return true
+	if args[0] == "release":
+		return _release(args.slice(1))
+	if args[0] == "workflow":
+		return _workflow(args.slice(1))
+	if args[0] == "run" and args.size() > 1 and args[1] == "list":
+		for d in deploys:
+			_say("✓ deploy  %s" % d, "hint")
+		return true
 	if args[0] != "pr":
 		_say("unknown command \"%s\" for \"gh\"" % args[0], "err")
 		return false
@@ -1686,10 +1747,11 @@ func _pr_create(args: Array) -> bool:
 
 
 ## GitHub's side: checks finish, then a reviewer approves.
+## The PR's checks finish: they fail when the branch on GitHub carries the curse.
 func pr_checks_pass(num: int) -> void:
 	for p in prs:
 		if p.num == num:
-			p.checks = "pass"
+			p.checks = "fail" if cursed(remote_branches.get(p.head, 0)) else "pass"
 
 
 func pr_approve(num: int) -> void:
@@ -1857,3 +1919,182 @@ static func _distance(a: String, b: String) -> int:
 			cur.append(mini(mini(cur[j] + 1, prev[j + 1] + 1), prev[j] + cost))
 		prev = cur
 	return prev[b.length()]
+
+
+# --- Tags, releases, deploys, cherry-pick -------------------------------------------------------
+
+func _tag(args: Array) -> bool:
+	if not initialized:
+		_not_a_repo()
+		return false
+	var names: Array = []
+	var delete := false
+	var skip_next := false
+	for i in args.size():
+		var a: String = args[i]
+		if skip_next:
+			skip_next = false
+			continue
+		if a in ["-m", "--message"]:
+			skip_next = true
+		elif a in ["-d", "--delete"]:
+			delete = true
+		elif a.begins_with("-"):
+			continue
+		else:
+			names.append(a)
+	if names.is_empty():
+		var all: Array = tags.keys()
+		all.sort()
+		for t in all:
+			_say(t)
+		return true
+	var name: String = names[0]
+	if delete:
+		if not tags.has(name):
+			_say("error: tag '%s' not found." % name, "err")
+			return false
+		_say("Deleted tag '%s' (was %s)" % [name, short_hash(tags[name])])
+		tags.erase(name)
+		return true
+	if tags.has(name):
+		_say("fatal: tag '%s' already exists" % name, "err")
+		_say("hint: versions only go up. Try the next number.", "hint")
+		return false
+	var at := tip(head)
+	if names.size() > 1:
+		at = resolve(names[1])
+	if at == 0:
+		_say("fatal: Failed to resolve 'HEAD' as a valid ref.", "err")
+		_say("hint: make a commit before you tag it.", "hint")
+		return false
+	tags[name] = at
+	_say("(tagged %s as %s)" % [short_hash(at), name], "ok")
+	_builds.append({"kind": "tag", "tag": name})
+	return true
+
+
+func _push_tags(positional: Array, all: bool) -> bool:
+	var remote_name: String = positional[0] if not positional.is_empty() else (remotes.keys()[0] if not remotes.is_empty() else "")
+	if not remotes.has(remote_name):
+		_say("fatal: '%s' does not appear to be a git repository" % remote_name, "err")
+		return false
+	var url: String = remotes[remote_name]
+	var send: Array = tags.keys() if all else [positional[1]]
+	var sent := false
+	_say("To %s" % url)
+	for t in send:
+		if remote_tags.get(t, 0) == tags[t]:
+			continue
+		remote_tags[t] = tags[t]
+		_say(" * [new tag]         %s -> %s" % [t, t], "ok")
+		sent = true
+	if not sent:
+		_say("Everything up-to-date")
+		return true
+	_builds.append({"kind": "push_tag"})
+	return true
+
+
+func _cherry_pick(args: Array) -> bool:
+	if args.is_empty():
+		_say("usage: git cherry-pick <commit>", "err")
+		return false
+	var id := resolve(args[0])
+	if id == 0:
+		_say("fatal: bad revision '%s'" % args[0], "err")
+		_say("hint: name a commit by its hash (git log --oneline --all) or a branch.", "hint")
+		return false
+	if is_ancestor(id, tip(head)):
+		_say("The previous cherry-pick is now empty: that commit is already here.", "hint")
+		return false
+	var parents := commit_parents(id)
+	var base: Dictionary = _tree_of(parents[0]) if not parents.is_empty() else {}
+	var theirs: Dictionary = _tree_of(id)
+	var tree: Dictionary = head_tree().duplicate()
+	for f in theirs:
+		if base.get(f) != theirs[f]:
+			tree[f] = theirs[f]
+	for f in base:
+		if not theirs.has(f):
+			tree.erase(f)
+	var nid := _new_commit(commit_msg(id), [tip(head)], tree)
+	branches[head] = nid
+	for f in tree:
+		working[f] = tree[f]
+		index[f] = tree[f]
+	_say("[%s %s] %s" % [head, short_hash(nid), commit_msg(id)], "ok")
+	_builds.append({"kind": "cherry", "id": nid})
+	return true
+
+
+func _release(args: Array) -> bool:
+	var sub: String = args[0] if not args.is_empty() else ""
+	if sub == "list":
+		if releases.is_empty():
+			_say("no releases found")
+		for r in releases:
+			_say("%s  %s" % [r, "Latest" if r == releases[releases.size() - 1] else ""], "hint")
+		return true
+	if sub != "create":
+		_say("usage: gh release create <tag> [--notes \"...\"]", "err")
+		return false
+	var tag: String = args[1] if args.size() > 1 and not str(args[1]).begins_with("-") else ""
+	if tag == "":
+		_say("could not create: no tag name given", "err")
+		_say("hint: gh release create <tag>", "hint")
+		return false
+	if not remote_tags.has(tag):
+		_say("release failed: tag %s isn't on GitHub" % tag, "err")
+		if tags.has(tag):
+			_say("hint: the tag is only on your computer. Send it up first: git push origin %s" % tag, "hint")
+		else:
+			_say("hint: make the tag first (git tag %s), then push it." % tag, "hint")
+		return false
+	if tag in releases:
+		_say("a release with the same tag name already exists: %s" % tag, "err")
+		return false
+	releases.append(tag)
+	_say("https://github.com/you/%s/releases/tag/%s" % [PROJECT, tag], "ok")
+	_builds.append({"kind": "release", "tag": tag})
+	return true
+
+
+## gh workflow run deploy [-f version=<tag>]: ships a release to the realm.
+func _workflow(args: Array) -> bool:
+	if args.is_empty() or args[0] == "list":
+		_say("deploy        active   deploy.yml", "hint")
+		_say("tests         active   tests.yml", "hint")
+		return true
+	if args[0] != "run" or args.size() < 2 or not str(args[1]).begins_with("deploy"):
+		_say("usage: gh workflow run deploy [-f version=<tag>]", "err")
+		return false
+	var version := ""
+	for i in args.size():
+		if args[i] in ["-f", "-F", "--field"] and i + 1 < args.size() and str(args[i + 1]).begins_with("version="):
+			version = str(args[i + 1]).get_slice("=", 1)
+	if version == "":
+		if releases.is_empty():
+			_say("could not deploy: there are no releases yet", "err")
+			_say("hint: make a release first: gh release create <tag>", "hint")
+			return false
+		version = releases[releases.size() - 1]
+	if not version in releases:
+		_say("could not deploy: no release named %s" % version, "err")
+		_say("hint: releases: %s" % (", ".join(releases) if not releases.is_empty() else "none yet"), "hint")
+		return false
+	deployed = version
+	deploys.append(version)
+	var bad := cursed(remote_tags[version])
+	_say("✓ Created workflow_dispatch event for deploy.yml at %s" % version, "ok")
+	_say("deploy: building %s... shipping to the realm..." % version)
+	if bad:
+		_say("deploy: LIVE, but the realm reports errors! %s is cursed." % version, "err")
+	else:
+		_say("deploy: %s is live. The realm is healthy." % version, "ok")
+	_builds.append({"kind": "deploy", "version": version, "ok": not bad})
+	return true
+
+
+func deploy_healthy() -> bool:
+	return deployed != "" and remote_tags.has(deployed) and not cursed(remote_tags[deployed])

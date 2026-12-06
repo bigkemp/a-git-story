@@ -321,7 +321,149 @@ const LINES := {
 				"Bring stashed work back: stash pop.",
 			],
 		},
-		"win": "Your journal is full of companions, quarrels, mistakes and fixes. The end... of the beginning.",
+		"win": "Your journal is full of companions, quarrels, mistakes and fixes. But the realm is calling...",
+	},
+	13: {
+		"chapter": "CHAPTER 13 - THE BANNER",
+		"intro": [
+			"The realm wants to use your journal's magic. But which version? Pages keep changing.",
+			"Heroes mark the moments that matter with a banner, a name that never moves.",
+		],
+		"steps": {
+			"tag": [
+				"Raise a banner on this exact page. Call it v1.0.",
+				"The banner flies. v1.0 will always mean this page.",
+				"A named marker on a commit is a tag. Tag it v1.0.",
+			],
+			"push_tag": [
+				"Banners don't travel on their own. Send it up to the Sky Library.",
+				"v1.0 flies over the Sky Library too.",
+				"Tags need their own push: push origin v1.0, or --tags.",
+			],
+		},
+		"win": "Now anyone can ask for v1.0 by name. Next, the realm must hear about it.",
+	},
+	14: {
+		"chapter": "CHAPTER 14 - THE HERALD",
+		"intro": [
+			"A banner on a page is quiet. A release is a herald shouting it from the tower.",
+			"You added a ladder since v1.0. Time for v1.1.",
+		],
+		"steps": {
+			"tag": ["Raise the next banner: v1.1.", "v1.1 is raised.", "Tag the commit v1.1."],
+			"push_tag": ["Send the banner up to the Library.", "The banner reached the clouds.", "Push the tag to origin."],
+			"release": [
+				"Now send the herald: announce v1.1 to the whole realm from the Library.",
+				"The herald's horn rings. v1.1 is released!",
+				"A release is made with gh: gh release create, with the tag's name.",
+			],
+		},
+		"win": "Everyone knows v1.1 exists. But knowing about a spell isn't the same as casting it...",
+	},
+	15: {
+		"chapter": "CHAPTER 15 - THE PORTAL",
+		"intro": [
+			"Beyond the Library stands the Portal. Whatever goes through it becomes real in the realm.",
+			"Mira built a portal spell. Tag it, release it, and open the way.",
+		],
+		"steps": {
+			"tag": ["Mark this page as v1.2.", "Marked.", "Tag v1.2."],
+			"push_tag": ["Send the banner up.", "It flies over the Library.", "Push the tag."],
+			"release": ["Have the herald announce v1.2.", "Announced.", "gh release create v1.2."],
+			"deploy": [
+				"Now the big moment: send the latest release through the Portal, into the realm.",
+				"The Portal flares. v1.2 is live, and the realm is healthy!",
+				"Shipping is a deploy: run the deploy workflow with gh workflow run.",
+			],
+		},
+		"win": "Your work is out in the world. Real people use it now. That changes everything...",
+	},
+	16: {
+		"chapter": "CHAPTER 16 - THE TRIALS",
+		"intro": [
+			"The Council added trial wardens: every proposal is tested before anyone reads it.",
+			"Your new spell waits on its own path. Propose it, and see what the wardens say.",
+		],
+		"steps": {
+			"push": ["Send your spell's path up to the Library.", "Your path is in the clouds.", "Push your branch with -u."],
+			"pr": ["Ask the Council to take your spell.", "Proposed. The wardens begin their trials...", "Open a pull request."],
+			"fix_bug": [
+				"The wardens found a curse inside spell.js! Read it, rewrite it without the curse, and seal it.",
+				"The curse is gone from your path.",
+				"Overwrite spell.js (echo \"power = 9\" > spell.js), add it and commit.",
+			],
+			"push_fix": ["Send the fix up so the wardens can test again.", "The trials run again...", "Push again."],
+			"pr_merge": ["The trials passed and Sam approved. Let the Council take it.", "Merged. The wardens nod.", "Merge the PR with gh."],
+		},
+		"win": "Tests catch curses before they reach the realm. Usually.",
+	},
+	17: {
+		"chapter": "CHAPTER 17 - THE CURSED RELEASE",
+		"intro": [
+			"Usually. Last night v1.1 went through the Portal, and it was cursed. The realm is breaking.",
+			"No time to find the bug. First, make the realm safe again.",
+		],
+		"steps": {
+			"rollback": [
+				"Look at the herald's list of releases, and send the last good one back through the Portal.",
+				"v1.0 is live again. The realm breathes. Now you can hunt the curse calmly.",
+				"Deploy an older release: gh workflow run deploy -f version=...",
+			],
+		},
+		"win": "Rolling back buys time. Fixing it properly comes next.",
+	},
+	18: {
+		"chapter": "CHAPTER 18 - SECRET RUNES",
+		"intro": [
+			"Sam left the dragon key in a rune file, .env. If it reaches the Library, any thief can read it.",
+			"Your journal needs a list of things it must never record.",
+		],
+		"steps": {
+			"ignore": [
+				"Write .env on the journal's list of forbidden things.",
+				"The journal will pretend .env doesn't exist.",
+				"That list is the file .gitignore. Write .env into it with echo.",
+			],
+			"commit_clean": [
+				"Now gather everything and seal it. The secret will stay behind.",
+				"Sealed, and the dragon key is nowhere in the journal.",
+				"add . then commit. Ignored files are skipped.",
+			],
+		},
+		"win": "Secrets stay in your pocket, never in the journal.",
+	},
+	19: {
+		"chapter": "CHAPTER 19 - BORROWED MAGIC",
+		"intro": [
+			"On the wild path, Mira wrote chaos spells... and one good fix: the right bridge height.",
+			"You want that one page. Not the chaos.",
+		],
+		"steps": {
+			"cherry": [
+				"Find the page that fixes the bridge on the wild path, and copy only that page into your story.",
+				"Just the fix, nothing wild. The bridge rises.",
+				"Copy one commit onto your branch: cherry-pick its hash. log --all shows it.",
+			],
+		},
+		"win": "Take the good, leave the chaos.",
+	},
+	20: {
+		"chapter": "CHAPTER 20 - THE HOTFIX",
+		"intro": [
+			"v2.0 is live and cursed, and this time there's no good version to roll back to.",
+			"Everything you've learned, in one night: fix it, ship it, save the realm.",
+		],
+		"steps": {
+			"switch": ["Start an urgent side path for the fix.", "On the fix path.", "switch -c hotfix."],
+			"fix_bug": ["Rewrite spell.js without the curse, and seal it.", "Fixed and sealed.", "echo a clean spell.js, add, commit."],
+			"merge_fix": ["Bring the fix back into the main story.", "Main is clean again.", "switch main, merge hotfix."],
+			"push": ["Send the main story up to the Library.", "The Library has the fix.", "Push main."],
+			"tag": ["Raise a banner for the fix: v2.0.1.", "v2.0.1 raised.", "Tag v2.0.1."],
+			"push_tag": ["Send the banner up.", "It flies.", "Push the tag."],
+			"release": ["Herald, announce v2.0.1!", "Announced.", "gh release create v2.0.1."],
+			"deploy": ["Through the Portal. Save the realm.", "The curse lifts. The realm is whole!", "gh workflow run deploy."],
+		},
+		"win": "From an empty journal to saving a realm. You are a true keeper of the code.",
 	},
 }
 

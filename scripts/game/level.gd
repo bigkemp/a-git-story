@@ -62,6 +62,10 @@ func _ready() -> void:
 		def["friends"] = [["MIRA", fx1], ["SAM", fx1 + 18.0]]
 	_setup_repo()
 	Sfx.music("dungeon" if def.get("dungeon", false) else "level")
+	if def.get("dungeon", false):
+		var dark := CanvasModulate.new()
+		dark.color = Color(0.62, 0.55, 0.72)
+		add_child(dark)
 
 	var bg_layer := CanvasLayer.new()
 	bg_layer.layer = -10
@@ -205,6 +209,16 @@ func _setup_repo() -> void:
 	repo.setup(def.get("setup", {}))
 	_base_commits = repo.commits.size()
 	_base_remote = repo.remote_branches.duplicate()
+	_base_tags = repo.tags.size()
+	_base_remote_tags = repo.remote_tags.size()
+	_base_releases = repo.releases.size()
+	_base_deploys = repo.deploys.size()
+
+
+var _base_tags := 0
+var _base_remote_tags := 0
+var _base_releases := 0
+var _base_deploys := 0
 
 
 func _welcome() -> void:
@@ -254,10 +268,11 @@ func _physics_process(delta: float) -> void:
 	if ns != _last_next:
 		var say: Array = []
 		if _last_next != "":
-			say.append(Story.done(def.id, _last_next))
+			say.append(Story.done(_sid(), _last_next))
 		if ns != "":
-			say.append(Story.nudge(def.id, ns))
-		hud.narrate(say)
+			say.append(Story.nudge(_sid(), ns))
+		if not def.get("dungeon", false):
+			hud.narrate(say)
 		_last_next = ns
 		_hints_asked = 0
 	_update_post_terminal()
@@ -377,6 +392,26 @@ func _step_check(step: String) -> bool:
 			return not repo.stash_stack.is_empty() or repo.stash_pops > 0
 		"pop":
 			return repo.stash_pops > 0
+		"tag":
+			return repo.tags.size() > _base_tags
+		"push_tag":
+			return repo.remote_tags.size() > _base_remote_tags
+		"release":
+			return repo.releases.size() > _base_releases
+		"deploy", "rollback":
+			return repo.deploys.size() > _base_deploys and repo.deploy_healthy()
+		"ignore":
+			return repo.is_ignored(".env")
+		"commit_clean":
+			return repo.commits.size() > _base_commits and repo.head_tree().has(".gitignore") and not repo.head_tree().has(".env")
+		"cherry":
+			return parse_height(repo.head_tree().get("bridge.js", "")) == 4 and not repo.head_tree().has("wild.js")
+		"fix_bug":
+			return repo.commits.size() > _base_commits and not repo.cursed(repo.tip(repo.head))
+		"push_fix":
+			return repo.remote_branches.get(repo.head, 0) == repo.tip(repo.head) and not repo.cursed(repo.tip(repo.head)) and repo.remote_branches != _base_remote
+		"merge_fix":
+			return repo.head == GitRepo.BRANCH and not repo.cursed(repo.tip(GitRepo.BRANCH)) and repo.commits.size() > _base_commits
 		"return":
 			return repo.head == GitRepo.BRANCH
 		"merge_side":
@@ -436,8 +471,11 @@ func _respawn() -> void:
 func _give_hint() -> void:
 	var step := next_step()
 	_hints_asked += 1
-	var n := Story.nudge(def.id, step)
-	var c := Story.clue(def.id, step)
+	var n := Story.nudge(_sid(), step)
+	var c := Story.clue(_sid(), step)
+	if def.get("dungeon", false):
+		# The dungeon only gives riddles.
+		_hints_asked = mini(_hints_asked, 1)
 	if step == "" or (n == "" and c == ""):
 		terminal.print_line(level_hint(), "hint")
 		return
@@ -450,6 +488,11 @@ func _give_hint() -> void:
 		terminal.print_line("(hint once more for the exact command)", "out")
 	else:
 		terminal.print_line(level_hint(), "hint")
+
+
+## Which chapter's story lines to use (a trial uses its chapter's).
+func _sid() -> int:
+	return int(def.get("base_id", def.id))
 
 
 ## Is the player standing by the next >_ post?
@@ -592,7 +635,8 @@ const TOASTS := {
 	"init": ["REPO CREATED!", Pal.GREEN], "clone": ["CLONED!", Pal.ICE], "remote": ["REMOTE LINKED!", Pal.SKY_BLUE],
 	"branch": ["BRANCH CREATED!", Pal.TEAL], "merge": ["MERGED!", Pal.BLUE], "conflict": ["CONFLICT!", Pal.RED],
 	"merge_abort": ["MERGE ABORTED", Pal.YELLOW], "revert": ["REVERTED!", Pal.GREEN], "reset": ["HEAD MOVED", Pal.YELLOW],
-	"stash": ["STASHED!", Pal.LILAC], "stash_pop": ["WORK RESTORED!", Pal.LILAC], "unstage": ["UNSTAGED!", Pal.GREEN], "pr_open": ["PR OPENED!", Pal.LILAC], "pr_merge": ["PR MERGED!", Pal.PURPLE],
+	"stash": ["STASHED!", Pal.LILAC], "tag": ["BANNER RAISED!", Pal.GOLD], "push_tag": ["BANNER SENT!", Pal.PURPLE],
+	"release": ["RELEASED!", Pal.GOLD], "cherry": ["CHERRY PICKED!", Pal.RED], "stash_pop": ["WORK RESTORED!", Pal.LILAC], "unstage": ["UNSTAGED!", Pal.GREEN], "pr_open": ["PR OPENED!", Pal.LILAC], "pr_merge": ["PR MERGED!", Pal.PURPLE],
 }
 
 
@@ -631,6 +675,12 @@ func _apply_build(b: Dictionary) -> void:
 				Sfx.play("ok")
 			if b.kind == "push":
 				Sfx.play("push")
+				# A new push to a PR's branch runs its checks again.
+				for pr in repo.prs:
+					if pr.state == "open" and pr.head == b.branch and pr.checks != "pending":
+						pr.checks = "pending"
+						pr.approved = false
+						_start_review(pr.num)
 			return
 		"switch":
 			_visited[b.branch] = true
@@ -641,6 +691,17 @@ func _apply_build(b: Dictionary) -> void:
 			return
 		"pr_open":
 			_start_review(b.num)
+		"deploy":
+			if b.ok:
+				hud.toast("THE REALM IS LIVE!", Pal.GREEN)
+				Sfx.play("push")
+				fx.burst(player.position + Vector2(0, -20), Pal.GREEN, 30)
+			else:
+				hud.toast("THE REALM IS CURSED!", Pal.RED)
+				Sfx.play("error")
+				_shake = 0.4
+			_refresh_world(true)
+			return
 	var built: Node2D = null
 	for p in def.pieces:
 		if p.get("on", "") == b.kind and not pieces[p.id].built:
@@ -692,6 +753,8 @@ func _cond(w: Dictionary) -> bool:
 	if w.has("head") and repo.head != w.head:
 		return false
 	if w.has("file") and not repo.head_tree().has(w.file):
+		return false
+	if w.has("step") and not _step_done(w.step):
 		return false
 	if w.has("staged") and not (repo.index.has(w.staged) and repo.index[w.staged] != repo.head_tree().get(w.staged)):
 		return false
@@ -769,17 +832,33 @@ func file_bridge_target_ok() -> bool:
 func _start_review(num: int) -> void:
 	get_tree().create_timer(2.0).timeout.connect(func():
 		repo.pr_checks_pass(num)
-		terminal.print_line("github: PR #%d  All checks have passed (build, test)" % num, "ok")
-		hud.toast("CHECKS PASSED", Pal.GREEN)
-		Sfx.play("ok")
+		var pr := _pr(num)
+		if pr.get("checks", "") == "fail":
+			terminal.print_line("github: PR #%d  X tests failed: the code is cursed (CURSE found)" % num, "err")
+			terminal.print_line("hint: fix the cursed file on your branch, commit, and push again.", "hint")
+			hud.toast("CHECKS FAILED", Pal.RED)
+			Sfx.play("error")
+		else:
+			terminal.print_line("github: PR #%d  All checks have passed (build, test)" % num, "ok")
+			hud.toast("CHECKS PASSED", Pal.GREEN)
+			Sfx.play("ok")
 		_refresh_world(false))
 	get_tree().create_timer(4.0).timeout.connect(func():
+		if _pr(num).get("checks", "") != "pass":
+			return
 		repo.pr_approve(num)
-		terminal.print_line("github: PR #%d  @maya approved these changes" % num, "ok")
+		terminal.print_line("github: PR #%d  @sam approved these changes" % num, "ok")
 		terminal.print_line("hint: it's ready. Merge it: gh pr merge", "hint")
 		hud.toast("PR APPROVED!", Pal.LILAC)
 		Sfx.play("ok")
 		_refresh_world(false))
+
+
+func _pr(num: int) -> Dictionary:
+	for p in repo.prs:
+		if p.num == num:
+			return p
+	return {}
 
 
 func _pr_label() -> String:
@@ -838,8 +917,12 @@ func _win() -> void:
 	star_taken = true
 	_play_star_pickup()
 	hud.toast("GOAL REACHED!", Pal.GOLD, 2.0)
-	hud.narrate([Story.win(def.id)])
+	if not def.get("dungeon", false):
+		hud.narrate([Story.win(_sid())])
 	var stars := 3 if hud.errors == 0 else (2 if hud.errors <= 3 else 1)
+	if def.has("par"):
+		# Trials: beat the par time with no errors for three stars.
+		stars = 3 if hud.elapsed <= def.par and hud.errors == 0 else (2 if hud.elapsed <= def.par * 1.5 else 1)
 	Save.record(def.id, stars, "done")
 	var result := {
 		"level": def.id, "name": def.name, "goal_kind": def.goal_kind, "title": def.get("win_title", "PUSHED TO GITHUB!" if def.goal_kind == "cloud" else "COMMIT SAVED!"), "stars": stars, "errors": hud.errors,
@@ -915,6 +998,28 @@ func level_hint() -> String:
 			return "hint: you're on %s. Go back to main first (git switch main), then git merge %s" % [repo.head, br]
 		return "hint: bring the %s branch into main: git merge %s" % [br, br] + walk
 	match step:
+		"tag":
+			return "hint: mark this commit as a version: git tag v1.0 (use the version the level asks for)" + walk
+		"push_tag":
+			return "hint: tags stay on your computer until you send them: git push origin <tag>  (or git push --tags)" + walk
+		"release":
+			return "hint: publish the pushed tag as a release: gh release create <tag>" + walk
+		"deploy":
+			return "hint: ship the latest release to the realm: gh workflow run deploy" + walk
+		"rollback":
+			return "hint: put the last good release back live: gh workflow run deploy -f version=<good tag>  (gh release list shows them)" + walk
+		"ignore":
+			return "hint: tell git to never track .env: echo \".env\" > .gitignore" + walk
+		"commit_clean":
+			return "hint: stage everything (.env is skipped now) and commit: git add .  then  git commit -m \"ignore secrets\"" + walk
+		"cherry":
+			return "hint: copy just the fix commit onto main: find it with git log --oneline --all, then git cherry-pick <hash>" + walk
+		"fix_bug":
+			return "hint: remove the curse from spell.js: echo \"power = 9\" > spell.js, then git add spell.js and git commit -m \"lift the curse\"" + walk
+		"push_fix":
+			return "hint: send the fix up so the checks run again: git push" + walk
+		"merge_fix":
+			return "hint: bring the fix home: git switch main, then git merge <your fix branch>" + walk
 		"return":
 			return "hint: go back to the main story: git switch main" + walk
 		"merge_side":

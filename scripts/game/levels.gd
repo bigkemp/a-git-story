@@ -7,7 +7,10 @@ extends Object
 ##
 ## Piece "on" keys: init, clone, remote, add:<file>. Mover "on" keys: commit, push.
 
-const COUNT := 12
+const COUNT := 32
+## Story chapters 1-20; the dungeon trials 21-32 replay chapters 1-12 against the clock.
+const STORY := 20
+const TRIALS_FROM := 21
 const BOTTOM := 460.0
 const URL := GitRepo.REMOTE_URL
 
@@ -50,7 +53,176 @@ static func get_level(id: int) -> Dictionary:
 			return _behind()
 		12:
 			return _stash()
+		13:
+			return _banner()
+		14:
+			return _herald()
+		15:
+			return _portal()
+		16:
+			return _trials()
+		17:
+			return _cursed_release()
+		18:
+			return _secret_runes()
+		19:
+			return _borrowed_magic()
+		20:
+			return _hotfix()
+	if id >= TRIALS_FROM and id < TRIALS_FROM + 12:
+		return _trial(id)
 	return _first_commit()
+
+
+## Dungeon trials: a story chapter again, in the dungeon, with no narrator help and a par time.
+const PAR := [40, 45, 70, 70, 40, 60, 110, 45, 45, 30, 45, 70]
+
+
+static func _trial(id: int) -> Dictionary:
+	var n := id - TRIALS_FROM + 1
+	var d := get_level(n).duplicate(true)
+	d["id"] = id
+	d["base_id"] = n
+	d["dungeon"] = true
+	d["par"] = float(PAR[n - 1])
+	d["name"] = "TRIAL %d" % n
+	d["brief"] = "beat %ds, no hints" % PAR[n - 1]
+	d["goal"] = "%s IN %dS" % [d.goal, PAR[n - 1]]
+	d["welcome"] = [["THE DUNGEON  -  Trial %d" % n, "title"], ["", "out"], ["No narrator down here, and hint only gives riddles. Beat %d seconds for 3 stars." % PAR[n - 1], "out"]]
+	return d
+
+
+## A chain of islands, one per group of steps; each group's last step bridges to the next island.
+## groups: [[step, ...], ...]. The last island is the goal.
+static func _chain(id: int, name: String, goal: String, brief: String, groups: Array, setup: Dictionary,
+		stations: Dictionary, chips: Array, docs: Dictionary, colors: Array, vault := "KEEP") -> Dictionary:
+	var islands: Array = []
+	var pieces: Array = []
+	var x := 0.0
+	var ys := [224.0, 208.0, 192.0, 208.0, 192.0, 176.0]
+	var steps: Array = []
+	for i in groups.size() + 1:
+		var w := 176.0 if i == 0 else (112.0 if i < groups.size() else 208.0)
+		var y: float = ys[i % ys.size()]
+		islands.append(_island(x, y, w))
+		if i < groups.size():
+			var g: Array = groups[i]
+			steps.append_array(g)
+			var gap_x := x + w
+			var c: Color = colors[i % colors.size()]
+			pieces.append({"id": "bridge%d" % i, "while": {"step": g[g.size() - 1]}, "rects": [Rect2(gap_x, y, 96, 8)],
+				"color": c, "style": "bridge", "label": str(g[g.size() - 1]).replace("_", " "), "layer": "path %d" % (i + 1)})
+			x = gap_x + 96.0
+		else:
+			x += w
+	var last: Rect2 = islands[islands.size() - 1]
+	return {
+		"id": id, "name": name, "goal": goal, "brief": brief, "sticky": true,
+		"world_w": x, "start": Vector2(40, 224), "github": setup.get("remote", false),
+		"islands": islands, "docs": docs, "setup": setup, "pieces": pieces, "movers": [],
+		"stations": stations, "steps": steps,
+		"goal_island": islands.size() - 1, "goal_x": last.position.x + 100.0, "goal_kind": "vault", "vault_label": vault,
+		"repo_chain": Vector2(last.position.x + 20.0, last.position.y - 60.0),
+		"chips": chips + ["status", "log", "hint"],
+		"blocked": {},
+		"welcome": [["A GIT STORY  -  Chapter %d" % id, "title"], ["", "out"]],
+	}
+
+
+const SHIPPED := {"msg": "the first quest", "files": {"README.md": "# hello-world\n", "app.js": "console.log(\"Hello, world!\");\n"}}
+
+
+static func _banner() -> Dictionary:
+	var d := _chain(13, "THE BANNER", "RAISE AND SEND v1.0", "tag, push a tag",
+		[["tag"], ["push_tag"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED, {"msg": "add the bridge", "files": {"bridge.js": "height = 4\n"}}]},
+		{"tag": 0, "push": 1, "push_tag": 1},
+		["git", "tag", "v1.0", "push", "origin", "--tags"], {"README.md": Vector2(80, 224), "bridge.js": Vector2(130, 224)},
+		[Pal.GOLD, Pal.PURPLE], "VERSION HALL")
+	d["solution"] = [["git tag v1.0"], ["git push origin v1.0"]]
+	return d
+
+
+static func _herald() -> Dictionary:
+	var d := _chain(14, "THE HERALD", "RELEASE v1.1", "tag, push, release",
+		[["tag"], ["push_tag"], ["release"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.0"}), {"msg": "add a ladder", "files": {"ladder.js": "ladder(5);\n"}}]},
+		{"tag": 0, "push": 1, "push_tag": 1, "gh": 2, "release": 2},
+		["git", "gh", "tag", "v1.1", "push", "origin", "release", "create"], {"README.md": Vector2(80, 224), "ladder.js": Vector2(130, 224)},
+		[Pal.GOLD, Pal.PURPLE, Pal.LILAC], "HERALD'S TOWER")
+	d["solution"] = [["git tag v1.1"], ["git push origin --tags"], ["gh release create v1.1"]]
+	return d
+
+
+static func _portal() -> Dictionary:
+	var d := _chain(15, "THE PORTAL", "DEPLOY v1.2 TO THE REALM", "release, deploy",
+		[["tag", "push_tag"], ["release"], ["deploy"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.1", "deployed": true}), {"msg": "add a portal", "files": {"portal.js": "open();\n"}}]},
+		{"tag": 0, "push": 0, "push_tag": 0, "release": 1, "gh": 1, "deploy": 2},
+		["git", "gh", "tag", "v1.2", "push", "origin", "release", "create", "workflow", "run", "deploy"], {"README.md": Vector2(80, 224), "portal.js": Vector2(130, 224)},
+		[Pal.GOLD, Pal.LILAC, Pal.GREEN], "THE REALM")
+	d["solution"] = [["git tag v1.2", "git push origin v1.2"], ["gh release create v1.2"], ["gh workflow run deploy"]]
+	return d
+
+
+static func _trials() -> Dictionary:
+	var d := _chain(16, "THE TRIALS", "PASS THE CHECKS, MERGE", "CI checks, fix, PR",
+		[["push", "pr"], ["fix_bug", "push_fix"], ["pr_merge"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "protected": ["main"], "head": "spell",
+			"history": [SHIPPED, {"branch": "spell", "from": "main", "msg": "a new spell", "files": {"spell.js": "power = CURSE\n"}}]},
+		{"push": 0, "pr": 0, "gh": 0, "add": 1, "commit": 1, "fix_bug": 1, "push_fix": 1, "pr_merge": 2},
+		["git", "gh", "push", "-u", "origin", "spell", "pr", "create", "merge", "cat", "spell.js", "add", "commit", "-m", "\"msg\""],
+		{"spell.js": Vector2(120, 224)}, [Pal.LILAC, Pal.GREEN, Pal.PURPLE], "COUNCIL HALL")
+	d["stations"]["gh"] = 0
+	d["solution"] = [["git push -u origin spell", "gh pr create"], ["cat spell.js", "echo \"power = 9\" > spell.js", "git add spell.js", "git commit -m \"lift the curse\"", "git push"], ["WAIT", "gh pr merge"]]
+	return d
+
+
+static func _cursed_release() -> Dictionary:
+	var d := _chain(17, "THE CURSED RELEASE", "PUT THE GOOD VERSION BACK", "roll back a deploy",
+		[["rollback"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.0"}), {"msg": "a shiny new spell", "files": {"spell.js": "power = CURSE\n"}, "tag": "v1.1", "deployed": true}]},
+		{"gh": 0, "rollback": 0},
+		["gh", "release", "list", "workflow", "run", "deploy", "-f", "version=v1.0", "run", "list"], {"spell.js": Vector2(120, 224)},
+		[Pal.GREEN], "THE REALM")
+	d["solution"] = [["gh release list", "gh workflow run deploy -f version=v1.0"]]
+	return d
+
+
+static func _secret_runes() -> Dictionary:
+	var d := _chain(18, "SECRET RUNES", "COMMIT WITHOUT THE SECRET", ".gitignore",
+		[["ignore"], ["commit_clean"]],
+		{"initialized": true, "history": [SHIPPED], "after": {".env": "DRAGON_KEY=hunter2\n", "spell.js": "power = 7\n"}},
+		{"add": 1, "commit": 1, "commit_clean": 1},
+		["git", "echo", "\".env\"", ">", ".gitignore", "cat", "add", ".", "commit", "-m", "\"msg\""],
+		{".env": Vector2(80, 224), "spell.js": Vector2(130, 224)}, [Pal.GOLD, Pal.ORANGE], "VAULT")
+	d["solution"] = [["echo \".env\" > .gitignore"], ["git add .", "git commit -m \"ignore secrets\""]]
+	return d
+
+
+static func _borrowed_magic() -> Dictionary:
+	var d := _chain(19, "BORROWED MAGIC", "TAKE ONLY THE FIX", "cherry-pick",
+		[["cherry"]],
+		{"initialized": true, "history": [SHIPPED, {"msg": "a low bridge", "files": {"bridge.js": "height = 1\n"}},
+			{"branch": "wild", "from": "main", "msg": "wild magic", "files": {"wild.js": "chaos();\n"}},
+			{"branch": "wild", "msg": "fix the bridge height", "files": {"bridge.js": "height = 4\n"}},
+			{"branch": "wild", "msg": "more wild magic", "files": {"wild.js": "chaos(); chaos();\n"}}]},
+		{"cherry-pick": 0, "cherry": 0},
+		["git", "log", "--oneline", "--all", "cherry-pick", "wild~1", "show"], {"bridge.js": Vector2(120, 224)},
+		[Pal.RED], "BRIDGE KEEP")
+	d["solution"] = [["git log --oneline --all", "git cherry-pick wild~1"]]
+	return d
+
+
+static func _hotfix() -> Dictionary:
+	var d := _chain(20, "THE HOTFIX", "FIX, RELEASE AND DEPLOY v2.0.1", "the whole journey",
+		[["switch", "fix_bug"], ["merge_fix", "push"], ["tag", "push_tag"], ["release", "deploy"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.0"}), {"msg": "the great spell", "files": {"spell.js": "power = CURSE\n"}, "tag": "v2.0", "deployed": true}]},
+		{"switch": 0, "checkout": 0, "branch": 0, "add": 0, "commit": 0, "fix_bug": 0, "merge": 1, "merge_fix": 1, "push": 1, "tag": 2, "push_tag": 2, "gh": 3, "release": 3, "deploy": 3},
+		["git", "gh", "switch", "-c", "hotfix", "main", "add", "commit", "merge", "push", "tag", "v2.0.1", "origin", "release", "create", "workflow", "run", "deploy", "-m", "\"msg\""],
+		{"spell.js": Vector2(120, 224)}, [Pal.TEAL, Pal.BLUE, Pal.GOLD, Pal.GREEN], "THE REALM")
+	d["solution"] = [["git switch -c hotfix", "echo \"power = 9\" > spell.js", "git add .", "git commit -m \"fix\""], ["git switch main", "git merge hotfix", "git push"], ["git tag v2.0.1", "git push origin v2.0.1"], ["gh release create v2.0.1", "gh workflow run deploy"]]
+	return d
 
 
 static func _island(x: float, y: float, w: float) -> Rect2:

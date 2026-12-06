@@ -110,11 +110,46 @@ func _run() -> void:
 		await _level_11()
 	if only == 0 or only == 12:
 		await _level_12()
+	for id in range(13, Levels.STORY + 1):
+		if only == 0 or only == id:
+			await _chain_level(id)
+	# The dungeon trials replay chapters 1-12 with the same moves.
+	if only == 0 or only >= Levels.TRIALS_FROM:
+		_offset = Levels.TRIALS_FROM - 1
+		var runs := [_level_1, _level_2, _level_3, _level_4, _level_5, _level_6, _level_7, _level_8, _level_9, _level_10, _level_11, _level_12]
+		for i in 12:
+			if only == 0 or only == Levels.TRIALS_FROM + i:
+				await runs[i].call()
+		_offset = 0
 	get_tree().quit()
 
 
+## Chapters built with Levels._chain: walk to each island's post and type its group's commands.
+func _chain_level(id: int) -> void:
+	var level := await _start(id)
+	var name := "L%d" % id
+	await shot(name + "_a_start")
+	var groups: Array = level.def.solution
+	for i in groups.size():
+		var r: Rect2 = level.def.islands[i]
+		await _walk_to(level, r.end.x - 14.0)
+		for c in groups[i]:
+			if c == "WAIT":
+				await wait(4.5)
+			else:
+				await cmd(level, c)
+		await wait(0.5)
+		await shot(name + "_b%d" % i)
+		await close(level)
+	await _walk_goal(level)
+	await _finish(level, name + "_z")
+
+
+var _offset := 0
+
+
 func _start(id: int) -> Level:
-	main.start_level(id)
+	main.start_level(id + _offset)
 	await wait(3.4)
 	return main._screen
 
