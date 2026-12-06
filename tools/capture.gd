@@ -1,13 +1,12 @@
 extends Node
 
-## Plays level 1 by itself and saves screenshots to user://shots (or --shots=<dir>).
-## Run: godot --path . -- --capture [--touch] [--clone]
+## Plays every level by itself and saves screenshots to user://shots (or --shots=<dir>).
+## Run: godot --path . -- --capture [--touch] [--shots=<dir>] [--only=<level>]
 
 var main: Node
 var out_dir := "user://shots"
-var clone := false
 var touch := false
-var _frame := 0
+var only := 0
 
 
 func _ready() -> void:
@@ -15,7 +14,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			out_dir = a.substr(8)
-	clone = "--clone" in OS.get_cmdline_user_args()
+		if a.begins_with("--only="):
+			only = int(a.substr(7))
 	touch = "--touch" in OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	_run.call_deferred()
@@ -24,7 +24,7 @@ func _ready() -> void:
 func shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
-	var prefix := ("touch_" if touch else "") + ("clone_" if clone else "")
+	var prefix := "touch_" if touch else ""
 	img.save_png(out_dir.path_join(prefix + name + ".png"))
 	print("shot ", prefix + name)
 
@@ -33,7 +33,7 @@ func wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 
 
-func type_command(level: Level, line: String) -> void:
+func cmd(level: Level, line: String) -> void:
 	level.terminal.open()
 	for i in line.length():
 		level.terminal._line.text = line.substr(0, i + 1)
@@ -43,6 +43,12 @@ func type_command(level: Level, line: String) -> void:
 	await wait(0.25)
 
 
+func close(level: Level) -> void:
+	level.terminal.close()
+	await wait(0.9)
+
+
+## Real key presses, so the terminal's focus handling is exercised too.
 func type_keys(level: Level, line: String) -> void:
 	level.terminal.open()
 	await get_tree().process_frame
@@ -68,70 +74,95 @@ func type_keys(level: Level, line: String) -> void:
 
 func _run() -> void:
 	await wait(1.2)
-	if not touch and not clone:
+	if not touch and only == 0:
 		await shot("01_title")
-		var title: TitleScreen = main._screen
-		title._show_levels()
+		(main._screen as TitleScreen)._show_levels()
 		await wait(0.4)
 		await shot("02_levels")
-	main.start_level(1)
-	await wait(1.0)
-	var level: Level = main._screen
-	if not touch and not clone:
-		await shot("03_level_intro")
-	await wait(2.2)
-	await shot("04_level_start")
-	# A couple of honest mistakes first, so the shot shows git's errors.
-	await type_command(level, "git add .")
-	if clone:
-		await type_command(level, "git clone https://github.com/you/hello-world.git")
-	else:
-		await type_command(level, "git init")
-		# Too early: the remote has to be added from the end of the first bridge.
-		await type_command(level, "git remote add origin https://github.com/you/hello-world.git")
-		level.terminal.close()
-		await wait(0.8)
-		await _walk_to(level, 300.0)
-		await type_command(level, "git remote add origin https://github.com/you/hello-world.git")
-	await wait(0.6)
-	await shot("05_terminal")
-	level.terminal.close()
-	await wait(0.8)
-	await _walk_to(level, 300.0)
-	await shot("06_bridges")
-	await _walk_to(level, 470.0)
-	await type_command(level, "git add README.md")
-	# Real key presses, twice in a row: the second must still reach the terminal.
-	await type_keys(level, "git log")
+	if only == 0 or only == 1:
+		await _level_1()
+	if only == 0 or only == 2:
+		await _level_2()
+	if only == 0 or only == 3:
+		await _level_3()
+	get_tree().quit()
+
+
+func _start(id: int) -> Level:
+	main.start_level(id)
+	await wait(3.4)
+	return main._screen
+
+
+func _finish(level: Level, name: String) -> void:
+	await wait(0.4)
+	await shot(name + "_goal")
+	await wait(2.4)
+	print("level %d finished: %s" % [level.def.id, level._done])
+	await shot(name + "_results")
+
+
+func _level_1() -> void:
+	var level := await _start(1)
+	await shot("L1_a_start")
+	await cmd(level, "git add .")
+	await cmd(level, "git init")
+	await cmd(level, "git add .")  # too far: has to be typed at the next post
+	await close(level)
+	await _walk_to(level, 320.0)
+	await type_keys(level, "git add README.md")
 	await type_keys(level, "git status")
 	var got := level.terminal.lines.filter(func(l): return l[1] == "cmd").map(func(l): return l[0])
-	print("typed by keys: log=", got.any(func(t): return t.ends_with("git log")), " status=", got.any(func(t): return t.ends_with("git status")))
-	await wait(1.0)
-	await shot("07_staged_one")
-	await type_command(level, "git add app.js")
-	level.terminal.close()
-	await wait(1.4)
+	print("typed by keys: add=", got.any(func(t): return t.ends_with("git add README.md")), " status=", got.any(func(t): return t.ends_with("git status")))
+	await wait(0.6)
+	await shot("L1_b_terminal")
+	await cmd(level, "git add app.js")
+	await close(level)
+	await _walk_to(level, 480.0)
+	await cmd(level, "git commit -m \"first commit\"")
+	await close(level)
+	await shot("L1_c_raft")
+	await _ride(level, level.movers["raft"], 700.0)
+	await _walk_to(level, 770.0)
+	await _finish(level, "L1_d")
+
+
+func _level_2() -> void:
+	var level := await _start(2)
+	await shot("L2_a_start")
+	await cmd(level, "git push")
+	await cmd(level, "git remote add origin " + GitRepo.REMOTE_URL)
+	await wait(0.5)
+	await shot("L2_b_terminal")
+	await close(level)
+	await _walk_to(level, 330.0)
+	await cmd(level, "git push -u origin main")
+	await close(level)
+	await shot("L2_c_lift")
+	await _ride(level, level.movers["lift"], 440.0)
+	await _walk_to(level, 530.0)
+	await _finish(level, "L2_d")
+
+
+func _level_3() -> void:
+	var level := await _start(3)
+	await shot("L3_a_start")
+	await cmd(level, "git init")
+	await cmd(level, "git clone " + GitRepo.REMOTE_URL)
+	await close(level)
+	await _walk_to(level, 470.0)
+	await cmd(level, "git add .")
+	await close(level)
 	await _walk_to(level, 640.0)
-	await type_command(level, "git commit")
-	await type_command(level, "git commit -m \"first commit\"")
-	level.terminal.close()
-	await wait(1.2)
-	await shot("08_commit_raft")
-	# Ride the raft: wait for it to come close, step on, ride, step off.
-	await _ride_raft(level)
-	await type_command(level, "git push")
-	if not clone:
-		await type_command(level, "git push -u origin main")
-	level.terminal.close()
-	await wait(1.2)
-	await shot("09_push_lift")
-	await _ride_lift(level)
+	await cmd(level, "git commit -m \"from a clone\"")
+	await close(level)
+	await shot("L3_b_raft")
+	await _ride(level, level.movers["raft"], 850.0)
+	await cmd(level, "git push")
+	await close(level)
+	await _ride(level, level.movers["lift"], 960.0)
 	await _walk_to(level, 1070.0)
-	await wait(0.4)
-	await shot("10_goal")
-	await wait(2.5)
-	await shot("11_results")
-	get_tree().quit()
+	await _finish(level, "L3_c")
 
 
 func _press(action: String, on: bool) -> void:
@@ -168,26 +199,14 @@ func _walk_to(level: Level, x: float) -> void:
 	await wait(0.2)
 
 
-func _ride_raft(level: Level) -> void:
-	var p := level.player
-	var raft := level.raft
-	while raft.position.x > 660.0:
+## Waits for a raft or lift to be at its start, steps on, rides to its end, steps off to x.
+func _ride(level: Level, mover: Mover, off_x: float) -> void:
+	while mover.position.distance_to(mover.point_a) > 1.0:
 		await get_tree().physics_frame
-	await _walk_to(level, 668.0)
-	# Stay on while it crosses.
-	while raft.position.x < 776.0:
-		await get_tree().physics_frame
-	await _walk_to(level, 845.0)
-	print("after raft: ", p.position)
-
-
-func _ride_lift(level: Level) -> void:
-	var lift := level.lift
-	while lift.position.y < 143.0:
-		await get_tree().physics_frame
-	await _walk_to(level, 915.0)
-	while lift.position.y > 65.0:
+	await _walk_to(level, mover.point_a.x + 14.0)
+	await wait(0.1)
+	while mover.position.distance_to(mover.point_b) > 1.0:
 		await get_tree().physics_frame
 	await wait(0.1)
-	await _walk_to(level, 960.0)
-	print("after lift: ", level.player.position)
+	await _walk_to(level, off_x)
+	print("rode to ", level.player.position)

@@ -4,6 +4,7 @@ extends Control
 ## Shown over the level once the player reaches GitHub's cloud.
 
 signal replay
+signal next
 signal menu
 
 var result := {}
@@ -13,31 +14,37 @@ var _buttons: Array[PixelButton] = []
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var again := PixelButton.new("PLAY AGAIN", Pal.GREEN, 1)
-	again.size = Vector2(96, 18)
+	if result.get("level", 1) < Levels.COUNT:
+		var nxt := PixelButton.new("NEXT LEVEL", Pal.GREEN, 1)
+		nxt.pressed.connect(func(): next.emit())
+		_buttons.append(nxt)
+	var again := PixelButton.new("PLAY AGAIN", Pal.YELLOW, 1)
 	again.pressed.connect(func(): replay.emit())
+	_buttons.append(again)
 	var back := PixelButton.new("LEVELS", Pal.ORANGE, 1)
-	back.size = Vector2(96, 18)
 	back.pressed.connect(func(): menu.emit())
-	for b in [again, back]:
+	_buttons.append(back)
+	for b in _buttons:
+		b.size = Vector2(90, 18)
 		add_child(b)
-		_buttons.append(b)
 	_layout()
 	get_viewport().size_changed.connect(_layout)
-	again.grab_focus.call_deferred()
+	_buttons[0].grab_focus.call_deferred()
 	Sfx.play("win")
 
 
 func _layout() -> void:
 	var vp := get_viewport_rect().size
-	_buttons[0].position = Vector2(round(vp.x * 0.5 - 100), round(vp.y * 0.5 + 76))
-	_buttons[1].position = Vector2(round(vp.x * 0.5 + 4), round(vp.y * 0.5 + 76))
+	var total := _buttons.size() * 96 - 6
+	for i in _buttons.size():
+		_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + i * 96), round(vp.y * 0.5 + 76))
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D]:
 		var i := _buttons.find(get_viewport().gui_get_focus_owner())
-		_buttons[(i + 1) % 2].grab_focus()
+		var d := 1 if event.keycode in [KEY_RIGHT, KEY_D] else -1
+		_buttons[posmod(i + d, _buttons.size())].grab_focus()
 
 
 func _process(delta: float) -> void:
@@ -54,7 +61,8 @@ func _draw() -> void:
 	draw_rect(panel, Pal.SOIL)
 	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 1)), Pal.STONE_HI)
 	var cx := vp.x * 0.5
-	PixelFont.draw_title(self, cx, panel.position.y + 10, "PUSHED TO GITHUB!", Pal.WHITE, Pal.PURPLE, 2)
+	var title := "PUSHED TO GITHUB!" if result.get("goal_kind", "cloud") == "cloud" else "COMMIT SAVED!"
+	PixelFont.draw_title(self, cx, panel.position.y + 10, title, Pal.WHITE, Pal.PURPLE if result.get("goal_kind", "cloud") == "cloud" else Pal.ORANGE, 2)
 	# Stars pop in one by one.
 	var stars: int = result.get("stars", 1)
 	for i in 3:
@@ -67,9 +75,8 @@ func _draw() -> void:
 		var c := Color.WHITE if i < stars else Color(0.22, 0.2, 0.28)
 		draw_texture_rect(tex, Rect2(pos, Vector2(21, 21)), false, c)
 	var y := panel.position.y + 66
-	var path: String = result.get("path", "init")
 	var rows := [
-		["PATH", "git clone" if path == "clone" else "git init + remote", Pal.ICE if path == "clone" else Pal.GREEN],
+		["LEVEL", "%d  %s" % [result.get("level", 1), result.get("name", "")], Pal.GOLD],
 		["TIME", "%d:%02d" % [int(result.get("time", 0.0)) / 60, int(result.get("time", 0.0)) % 60], Pal.PAPER],
 		["COMMANDS", str(result.get("commands", 0)), Pal.PAPER],
 		["ERRORS", str(result.get("errors", 0)), Pal.GREEN if result.get("errors", 0) == 0 else Pal.RED],
@@ -80,16 +87,14 @@ func _draw() -> void:
 		PixelFont.draw_right(self, panel.end.x - 60, y, r[1], r[2])
 		y += 11
 	y += 4
-	var done: Array = result.get("paths_done", [])
-	var tip := ""
-	if not "clone" in done:
-		tip = "Try the other path: git clone skips init + remote."
-	elif not "init" in done:
-		tip = "Try the other path: git init, then git remote add."
-	elif result.get("errors", 0) > 0:
+	var tips := {
+		1: "Your files are saved on this computer. Next: GitHub.",
+		2: "Your commit is on GitHub. Next: start from a clone.",
+		3: "You've used all the basics. More levels are coming!",
+	}
+	var tip: String = tips.get(result.get("level", 1), "")
+	if result.get("errors", 0) > 0:
 		tip = "Can you do it with no errors for 3 stars?"
-	else:
-		tip = "Both paths done. Level 2 is on its way!"
 	PixelFont.draw_centered(self, cx, y, tip, Pal.YELLOW)
 	if stars < 3:
 		PixelFont.draw_centered(self, cx, y + 10, "3 stars: no errors. 2 stars: 3 or fewer.", Color(Pal.DUSK, 0.9))

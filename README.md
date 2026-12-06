@@ -22,21 +22,23 @@ Touch controls show automatically on phones, tablets and touch screens. Force th
 - Touch: left/right/jump buttons, the >_ button opens the terminal, which has tappable word chips
   and a KEYS chip for the phone keyboard.
 
-## Level 1: First Push (goal: Push to GitHub)
+## Levels
 
-| Command | What it builds |
-| --- | --- |
-| `git init` | bridge over the first gap |
-| `git remote add origin <url>` | cable bridge over the second gap |
-| `git clone <url>` | both bridges at once (the shortcut path) |
-| `git add <file>` / `git add .` | two steps per file (README.md, app.js) |
-| `git commit -m "msg"` | a raft that ferries you over the pit |
-| `git push -u origin main` | the lift up to GitHub's cloud |
+Order: local first, then remote, then clone; branching, merging, conflicts and pull requests are
+planned (shown locked). Each level unlocks after the one before. Each command only builds when
+typed at its >_ post at the edge of its gap.
 
-The terminal answers like real git: `fatal: not a git repository`, `nothing added to commit`,
-`The current branch main has no upstream branch`, `src refspec master does not match any`, typo
-suggestions, and so on. `git status`, `git log`, `git remote -v`, `ls`, `cat`, `help` and `hint` work.
-Falling resets you to the last island ("HEAD RESET"). Stars: 3 for no errors, 2 for 3 or fewer.
+| Level | Goal | Commands |
+| --- | --- | --- |
+| 1 First Commit | Save your first commit (local only) | `git init`, `git add`, `git commit -m` |
+| 2 First Push | Push to GitHub | `git remote add origin <url>`, `git push -u origin main` |
+| 3 Clone It | Push from a clone | `git clone <url>`, `git add`, `git commit`, `git push` |
+
+The GitHub address is on a sign in levels 2 and 3 and on the HUD. The terminal answers like real
+git (same errors and hints). `git status`, `git log`, `git remote -v`, `ls`, `cat`, `help` and `hint`
+work. Falling resets you to the last island. Stars: 3 for no errors, 2 for 3 or fewer.
+
+Level data lives in `scripts/game/levels.gd`.
 
 ## Layout
 
@@ -49,5 +51,5 @@ Falling resets you to the last island ("HEAD RESET"). Stars: 3 for no errors, 2 
 ## Checks
 
     godot --headless -s tests/test_git_repo.gd          # git model, 30 checks
-    godot --path . -- --capture --shots=/tmp/shots      # bot plays level 1, saves screenshots
-    godot --path . -- --capture --clone --shots=...     # same, clone path
+    godot --path . -- --capture --shots=/tmp/shots      # bot plays all levels, saves screenshots
+    tools/build_web.sh <godot> <out dir>                # web build packed for the artifact host

@@ -34,7 +34,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and not touch_mode:
 		touch_mode = true
 		if _screen is Level:
-			start_level(1)
+			start_level(current_level)
 
 
 func _swap(node: Node) -> void:
@@ -53,12 +53,17 @@ func show_title() -> void:
 	_swap(t)
 
 
-func start_level(_id: int) -> void:
+var current_level := 1
+
+
+func start_level(id: int) -> void:
+	current_level = id
 	var level := Level.new()
+	level.def = Levels.get_level(id)
 	level.touch_mode = touch_mode
 	level.finished.connect(_on_finished)
 	level.request_menu.connect(show_title)
-	level.request_restart.connect(start_level.bind(1))
+	level.request_restart.connect(start_level.bind(id))
 	_swap(level)
 
 
@@ -68,7 +73,8 @@ func _on_finished(result: Dictionary) -> void:
 	add_child(_results_layer)
 	var r := ResultsScreen.new()
 	r.result = result
-	r.replay.connect(start_level.bind(1))
+	r.replay.connect(start_level.bind(current_level))
+	r.next.connect(func(): start_level(current_level + 1))
 	r.menu.connect(func():
 		show_title()
 		(_screen as TitleScreen)._show_levels())

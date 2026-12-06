@@ -1,42 +1,17 @@
 class_name Level
 extends Node2D
 
-## Level 1, "First Push". The player's folder ~/hello-world sits on the left; their empty GitHub
-## repository floats on a cloud on the right. Between them are gaps that only the right git
-## commands bridge:
-##   git init          -> bridge over the first gap
-##   git remote add    -> cable bridge over the second
-##   git clone         -> builds both at once (the shortcut)
-##   git add <file>    -> one pair of steps per file
-##   git commit -m ... -> a raft that ferries you over the pit
-##   git push          -> the lift up to the cloud
+## One level, built from a Levels definition: stone islands, gaps that only the right git command
+## bridges (typed at that gap's >_ post), and a goal: the local repo vault, or GitHub's cloud.
 
 signal finished(result: Dictionary)
 signal request_menu
 signal request_restart
 
-const LEVEL_ID := 1
-const WORLD_W := 1136.0
 const WORLD_BOTTOM := 272.0
 const FALL_Y := 340.0
-const ISLAND_BOTTOM := 460.0
 
-const ISLANDS := [
-	Rect2(0, 224, 176, ISLAND_BOTTOM - 224),
-	Rect2(272, 208, 48, ISLAND_BOTTOM - 208),
-	Rect2(432, 208, 64, ISLAND_BOTTOM - 208),
-	Rect2(592, 144, 64, ISLAND_BOTTOM - 144),
-	Rect2(832, 144, 64, ISLAND_BOTTOM - 144),
-]
-const CLOUD := Rect2(944, 64, 192, 12)
-## Where each path-building command has to be typed: the index of the island at the edge of the
-## gap it bridges. The path can't be built from afar, so no step can be skipped.
-const STATIONS := {"init": 0, "clone": 0, "remote": 1, "add": 2, "commit": 3, "push": 4}
-const STATION_NAMES := ["your folder", "the first bridge's end", "the second bridge's end", "the top of the steps", "the local repo pillar"]
-const GOAL_X := 1060.0
-const START := Vector2(60, 224)
-const DOC_SPOTS := {"README.md": Vector2(92, 224), "app.js": Vector2(148, 224)}
-
+var def: Dictionary = {}
 var touch_mode := false
 var repo := GitRepo.new()
 var player: Player
@@ -46,75 +21,80 @@ var hud: Hud
 var touch: TouchControls
 var fx: Fx
 var pieces := {}
-var raft: Mover
-var lift: Mover
-var _checkpoint := START
+var movers := {}
+var _islands: Array[Rect2] = []
+var _base_commits := 0
+var _checkpoint := Vector2.ZERO
 var _focus := Vector2.ZERO
 var _focus_t := 0.0
 var _shake := 0.0
 var _done := false
 var _commands := 0
-var _time := 0.0
 var _terminal_seen := false
 var _pause_layer: CanvasLayer
-var _decor: Node2D
 
 
 func _ready() -> void:
+	if def.is_empty():
+		def = Levels.get_level(1)
+	for r in def.islands:
+		_islands.append(r)
+	_setup_repo()
+
 	var bg_layer := CanvasLayer.new()
 	bg_layer.layer = -10
 	add_child(bg_layer)
 	var backdrop := Backdrop.new()
 	bg_layer.add_child(backdrop)
 
-	_decor = Decor.new()
-	_decor.level = self
-	add_child(_decor)
+	var decor := Decor.new()
+	decor.level = self
+	add_child(decor)
 
 	var terrain := Terrain.new()
 	add_child(terrain)
-	var islands: Array[Rect2] = []
-	for r in ISLANDS:
-		islands.append(r)
-	terrain.setup(islands)
+	terrain.setup(_islands)
 
-	var cloud_body := StaticBody2D.new()
-	var cs := CollisionShape2D.new()
-	var cr := RectangleShape2D.new()
-	cr.size = CLOUD.size
-	cs.shape = cr
-	cs.position = CLOUD.get_center()
-	cloud_body.add_child(cs)
-	add_child(cloud_body)
-
-	_make_piece("init", [Rect2(176, 224, 96, 8)], Pal.GREEN, "bridge")
-	_make_piece("remote", [Rect2(320, 208, 112, 8)], Pal.SKY_BLUE, "cable")
-	_make_piece("README.md", [Rect2(496, 192, 24, 8), Rect2(520, 176, 24, 8)], Pal.YELLOW, "steps")
-	_make_piece("app.js", [Rect2(544, 160, 24, 8), Rect2(568, 144, 24, 8)], Pal.YELLOW, "steps")
-
-	raft = Mover.new()
-	raft.setup(Vector2(656, 144), Vector2(776, 144), Vector2(56, 12), Pal.ORANGE, "raft")
-	raft.speed = 46.0
-	add_child(raft)
-	lift = Mover.new()
-	lift.setup(Vector2(896, 144), Vector2(896, 64), Vector2(48, 8), Pal.PURPLE, "lift")
-	lift.speed = 34.0
-	lift.wait = 1.0
-	add_child(lift)
-	for m in [raft, lift]:
-		m.block_placed.connect(func(at): fx.burst(at, m.color, 14))
-
-	player = Player.new()
-	player.position = START
-	add_child(player)
-	player.landed.connect(_on_landed)
+	if def.has("cloud"):
+		var cloud: Rect2 = def.cloud
+		var cloud_body := StaticBody2D.new()
+		var cs := CollisionShape2D.new()
+		var cr := RectangleShape2D.new()
+		cr.size = cloud.size
+		cs.shape = cr
+		cs.position = cloud.get_center()
+		cloud_body.add_child(cs)
+		add_child(cloud_body)
 
 	fx = Fx.new()
+	for p in def.pieces:
+		var piece := CodePiece.new()
+		var rects: Array[Rect2] = []
+		for r in p.rects:
+			rects.append(r)
+		piece.setup(rects, p.color, p.style)
+		piece.block_placed.connect(func(at): fx.burst(at, piece.color, 6))
+		add_child(piece)
+		pieces[p.id] = piece
+	for m in def.movers:
+		var mover := Mover.new()
+		mover.setup(m.a, m.b, m.size, m.color, m.kind)
+		mover.speed = m.speed
+		mover.wait = m.wait
+		mover.block_placed.connect(func(at): fx.burst(at, mover.color, 14))
+		add_child(mover)
+		movers[m.id] = mover
+
+	player = Player.new()
+	player.position = def.start
+	_checkpoint = def.start
+	add_child(player)
+	player.landed.connect(_on_landed)
 	add_child(fx)
 
 	camera = Camera2D.new()
 	camera.limit_left = 0
-	camera.limit_right = int(WORLD_W)
+	camera.limit_right = int(def.world_w)
 	camera.limit_top = -120
 	camera.limit_bottom = int(WORLD_BOTTOM)
 	camera.position_smoothing_enabled = true
@@ -130,6 +110,9 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.repo = repo
 	hud.touch_mode = touch_mode
+	hud.goal = def.goal
+	hud.level_name = "LEVEL %d - %s" % [def.id, def.name]
+	hud.github_url = GitRepo.REMOTE_URL if def.github else ""
 	ui.add_child(hud)
 
 	if touch_mode:
@@ -151,26 +134,25 @@ func _ready() -> void:
 	_welcome.call_deferred()
 
 
-func _make_piece(id: String, rects: Array, color: Color, style: String) -> void:
-	var p := CodePiece.new()
-	var typed: Array[Rect2] = []
-	for r in rects:
-		typed.append(r)
-	p.setup(typed, color, style)
-	p.block_placed.connect(func(at): fx.burst(at, p.color, 6))
-	add_child(p)
-	pieces[id] = p
+func _setup_repo() -> void:
+	var s: Dictionary = def.get("setup", {})
+	if s.get("initialized", false):
+		repo.initialized = true
+	for c in s.get("commits", []):
+		repo.commits.append(c)
+	if s.get("committed", false):
+		for f in repo.files:
+			repo.files[f] = "committed"
+	_base_commits = repo.commits.size()
 
 
 func _welcome() -> void:
-	terminal.print_line("A GIT STORY  -  Level 1: First Push", "title")
-	terminal.print_line("")
-	terminal.print_line("Your project ~/hello-world has two files: README.md and app.js.")
-	terminal.print_line("You made an empty repository on GitHub. Its address is:")
-	terminal.print_line("    " + GitRepo.REMOTE_URL, "ok")
-	terminal.print_line("Goal: push your files to GitHub. Stand by the >_ post at the edge")
-	terminal.print_line("of each gap: the right command there builds the next piece.")
-	terminal.print_line("Type help for commands, hint if stuck.", "hint")
+	for l in def.welcome:
+		terminal.print_line(l[0], l[1])
+
+
+func islands() -> Array[Rect2]:
+	return _islands
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -187,11 +169,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_time += delta
 	if not _done:
 		hud.elapsed += delta
 	player.controls_enabled = not terminal.is_open and not _done
-	# Camera: follow the player, or glance at whatever a command just built.
 	var target := player.position + Vector2(0, -24)
 	if _focus_t > 0.0:
 		_focus_t -= delta
@@ -207,13 +187,56 @@ func _physics_process(delta: float) -> void:
 		camera.offset.x = 0.0
 	if player.position.y > FALL_Y:
 		_respawn()
-	if not _done and repo.is_pushed() and player.is_on_floor() and player.position.x > GOAL_X - 30 and player.position.y <= CLOUD.position.y + 1:
+	if not _done and next_step() == "" and player.is_on_floor() and _at_goal():
 		_win()
 
 
+func _at_goal() -> bool:
+	if def.goal_kind == "cloud":
+		var c: Rect2 = def.cloud
+		return player.position.x > def.goal_x - 30 and player.position.y <= c.position.y + 1
+	var r: Rect2 = _islands[def.goal_island]
+	return player.position.x > def.goal_x - 30 and absf(player.position.y - r.position.y) < 2.0
+
+
+## The first step of this level not done yet, or "" when all are.
+func next_step() -> String:
+	for s in def.steps:
+		if not _step_done(s):
+			return s
+	return ""
+
+
+func _step_done(step: String) -> bool:
+	match step:
+		"init", "clone":
+			return repo.initialized
+		"remote":
+			return _piece_on_built("remote")
+		"add":
+			return repo.untracked_files().is_empty()
+		"commit":
+			return repo.commits.size() > _base_commits
+		"push":
+			return repo.is_pushed()
+	return true
+
+
+func _piece_on_built(on: String) -> bool:
+	for p in def.pieces:
+		if p.on == on and pieces[p.id].built:
+			return true
+	return false
+
+
+## The island where the next step's command has to be typed, or -1.
+func next_station() -> int:
+	var s := next_step()
+	return def.stations.get(s, -1) if s != "" else -1
+
+
 func _on_landed() -> void:
-	# Checkpoint on solid stone only (not rafts or lifts).
-	for r in ISLANDS:
+	for r in _islands:
 		if absf(player.position.y - r.position.y) < 2.0 and player.position.x > r.position.x and player.position.x < r.end.x:
 			_checkpoint = Vector2(clampf(player.position.x, r.position.x + 8, r.end.x - 8), r.position.y)
 
@@ -241,14 +264,20 @@ func _on_command(line: String) -> void:
 	if line.is_empty():
 		return
 	_commands += 1
-	var need := _station_for(line)
-	var here := _station_here()
-	# Only stop a command that would really build something: one git would reject anyway still
-	# gets git's own error, which is the lesson.
-	if need > here and not repo.copy().run(line).builds.is_empty():
+	var words := GitRepo.tokenize(line)
+	if words == ["hint"]:
+		terminal.print_line(level_hint(), "hint")
+		return
+	var sub: String = words[1] if words.size() >= 2 and words[0] == "git" else ""
+	if def.blocked.has(sub):
+		terminal.print_line(def.blocked[sub], "hint")
+		return
+	var need := _station_for(words)
+	# Only stop a command that would really build something here: one git would reject anyway
+	# still gets git's own error, which is the lesson.
+	if need > _station_here() and not repo.copy().run(line).builds.is_empty():
 		terminal.print_line("hint: you're too far from where that piece goes.", "hint")
 		terminal.print_line("hint: walk to the >_ post at the edge of the next gap, then try again.", "hint")
-		terminal.print_line(repo.hint(), "hint")
 		Sfx.play("error")
 		_shake = 0.15
 		return
@@ -262,42 +291,70 @@ func _on_command(line: String) -> void:
 		Sfx.play("error")
 		_shake = 0.3
 		if hud.errors == 3 or hud.errors == 6:
-			terminal.print_line(repo.hint(), "hint")
+			terminal.print_line(level_hint(), "hint")
 	for b in result.builds:
 		_apply_build(b)
 
 
+func _station_for(words: Array[String]) -> int:
+	if words.size() < 2 or words[0] != "git":
+		return -1
+	var sub: String = words[1]
+	if sub == "remote" and not (words.size() >= 3 and words[2] in ["add", "set-url"]):
+		return -1
+	return def.stations.get(sub, -1)
+
+
+## The furthest island the player has reached (rafts and lifts count as the island they left).
+func _station_here() -> int:
+	var best := 0
+	for i in _islands.size():
+		var r: Rect2 = _islands[i]
+		var on_it := player.position.x >= r.position.x - 4 and player.position.x <= r.end.x + 4 and player.position.y <= r.position.y + 2
+		var checkpoint_here := absf(_checkpoint.y - r.position.y) < 2.0 and _checkpoint.x >= r.position.x and _checkpoint.x <= r.end.x
+		if on_it or checkpoint_here:
+			best = maxi(best, i)
+	return best
+
+
 func _apply_build(b: Dictionary) -> void:
 	match b.kind:
-		"init":
-			pieces["init"].build("git init")
-			_step("init", pieces["init"], "REPO CREATED!", Pal.GREEN)
-		"clone":
-			pieces["init"].build("git clone", Pal.ICE)
-			pieces["remote"].build("", Pal.ICE)
-			_step("clone", pieces["init"], "CLONED!", Pal.ICE)
-			_focus = Vector2(300, 200)
-		"remote":
-			if not pieces["remote"].built:
-				pieces["remote"].build("git remote add")
-				_step("remote", pieces["remote"], "REMOTE LINKED!", Pal.SKY_BLUE)
+		"init", "clone", "remote":
+			var first: CodePiece = null
+			for p in def.pieces:
+				if p.on == b.kind and not pieces[p.id].built:
+					pieces[p.id].build(p.label)
+					if first == null:
+						first = pieces[p.id]
+			if first:
+				var toasts := {"init": ["REPO CREATED!", Pal.GREEN], "clone": ["CLONED!", Pal.ICE], "remote": ["REMOTE LINKED!", Pal.SKY_BLUE]}
+				_step(b.kind, first, toasts[b.kind][0], toasts[b.kind][1])
 		"remote_bad":
-			pieces["remote"].glitch()
+			for p in def.pieces:
+				if p.on == "remote":
+					pieces[p.id].glitch()
 			_shake = 0.2
 			Sfx.play("error")
 		"add":
+			var first2: CodePiece = null
 			for f in b.files:
-				pieces[f].build(f)
-				_fly_doc(f)
-			_step("add", pieces[b.files[0]], "STAGED!", Pal.YELLOW)
-		"commit":
-			var hash := GitRepo.short_hash(b.count)
-			raft.build("git commit", hash)
-			_step("commit", raft, "COMMITTED!", Pal.ORANGE)
-		"push":
-			lift.build("git push")
-			_step("push", lift, "PUSHED!", Pal.PURPLE)
-			Sfx.play("push")
+				for p in def.pieces:
+					if p.on == "add:" + f:
+						pieces[p.id].build(p.label)
+						_fly_doc(f, pieces[p.id])
+						if first2 == null:
+							first2 = pieces[p.id]
+			if first2:
+				_step("add", first2, "STAGED!", Pal.YELLOW)
+		"commit", "push":
+			for m in def.movers:
+				if m.on == b.kind:
+					var mover: Mover = movers[m.id]
+					var tag := GitRepo.short_hash(b.get("count", 0)) if b.kind == "commit" else ""
+					mover.build(m.label, tag)
+					_step(b.kind, mover, "COMMITTED!" if b.kind == "commit" else "PUSHED!", m.color)
+			if b.kind == "push":
+				Sfx.play("push")
 
 
 func _step(tag: String, node: Node2D, toast: String, color: Color) -> void:
@@ -315,9 +372,8 @@ func _step(tag: String, node: Node2D, toast: String, color: Color) -> void:
 	_focus_t = 1.4
 
 
-func _fly_doc(file: String) -> void:
-	var piece: CodePiece = pieces[file]
-	var from: Vector2 = DOC_SPOTS[file] + Vector2(0, -10)
+func _fly_doc(file: String, piece: CodePiece) -> void:
+	var from: Vector2 = def.docs[file] + Vector2(0, -10)
 	var to: Vector2 = piece.rects[0].get_center()
 	var s := Sprite2D.new()
 	s.texture = Sprites.doc()
@@ -342,11 +398,10 @@ func _win() -> void:
 	fx.burst(player.position + Vector2(0, -10), Pal.GOLD, 30)
 	hud.toast("GOAL REACHED!", Pal.GOLD, 2.0)
 	var stars := 3 if hud.errors == 0 else (2 if hud.errors <= 3 else 1)
-	var path := "clone" if repo.cloned else "init"
-	Save.record(LEVEL_ID, stars, path)
+	Save.record(def.id, stars, "done")
 	var result := {
-		"stars": stars, "errors": hud.errors, "time": hud.elapsed, "commands": _commands,
-		"path": path, "commits": repo.commits.size(), "paths_done": Save.paths_done(LEVEL_ID),
+		"level": def.id, "name": def.name, "goal_kind": def.goal_kind, "stars": stars, "errors": hud.errors,
+		"time": hud.elapsed, "commands": _commands, "commits": repo.commits.size() - _base_commits,
 	}
 	get_tree().create_timer(1.6).timeout.connect(func(): finished.emit(result))
 
@@ -373,29 +428,26 @@ func show_terminal_prompt() -> bool:
 	return not _terminal_seen
 
 
-## Which station a command line builds at, or -1 when it builds nothing (status, log, help...).
-func _station_for(line: String) -> int:
-	var words := GitRepo.tokenize(line)
-	if words.size() < 2 or words[0] != "git":
-		return -1
-	var sub: String = words[1]
-	if sub == "remote":
-		if words.size() >= 3 and words[2] in ["add", "set-url"]:
-			return STATIONS["remote"]
-		return -1
-	return STATIONS.get(sub, -1)
-
-
-## The furthest station the player stands at: the island under their feet, or the one they last
-## stood on while riding a raft or lift.
-func _station_here() -> int:
-	var best := 0
-	for i in ISLANDS.size():
-		var r: Rect2 = ISLANDS[i]
-		if player.position.x >= r.position.x - 4 and player.position.x <= r.end.x + 4 and player.position.y <= r.position.y + 2:
-			best = i
-	for i in ISLANDS.size():
-		var r2: Rect2 = ISLANDS[i]
-		if absf(_checkpoint.y - r2.position.y) < 2.0 and _checkpoint.x >= r2.position.x and _checkpoint.x <= r2.end.x:
-			best = maxi(best, i)
-	return best
+## The next thing to try in this level, worded as a nudge.
+func level_hint() -> String:
+	var step := next_step()
+	var station: int = def.stations.get(step, -1)
+	var walk := " (walk to the >_ post first)" if station > _station_here() else ""
+	match step:
+		"init":
+			return "hint: this folder isn't a git repository yet. Start one: git init" + walk
+		"clone":
+			return "hint: copy your GitHub repo down: git clone <url>. The address is on the sign." + walk
+		"remote":
+			if not repo.remotes.is_empty():
+				return repo.hint()
+			return "hint: git doesn't know where GitHub is: git remote add origin <url>. The address is on the sign." + walk
+		"add":
+			return "hint: git only saves files you stage: git add <file>, or all at once: git add ." + walk
+		"commit":
+			return "hint: save a snapshot of what you staged: git commit -m \"your message\"" + walk
+		"push":
+			if repo.upstream != "":
+				return "hint: send your commit up: git push" + walk
+			return "hint: send your commit up and remember where: git push -u origin main" + walk
+	return "hint: all done here. Walk to the goal!"

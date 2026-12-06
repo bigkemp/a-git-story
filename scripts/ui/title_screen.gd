@@ -5,13 +5,7 @@ extends Control
 
 signal play_level(id: int)
 
-const LEVELS := [
-	[1, "FIRST PUSH", "init, remote, add, commit, push"],
-	[2, "BRANCH OUT", "branch, switch, merge"],
-	[3, "MERGE CONFLICT", "fix a clash between branches"],
-	[4, "TIME TRAVEL", "restore, reset, revert"],
-	[5, "PULL REQUEST", "fork, pull, push a branch"],
-]
+var LEVELS: Array = []
 const PARADE := ["git init", "git add .", "git commit", "git push"]
 
 var _time := 0.0
@@ -22,6 +16,10 @@ var _selected := 0
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	for i in range(1, Levels.COUNT + 1):
+		var d := Levels.get_level(i)
+		LEVELS.append([i, d.name, d.brief])
+	LEVELS.append_array(Levels.SOON)
 	var bg := CanvasLayer.new()
 	bg.layer = -10
 	add_child(bg)
@@ -63,8 +61,8 @@ func _show_levels() -> void:
 	_clear()
 	for l in LEVELS:
 		var b := PixelButton.new("", Pal.GOLD, 1)
-		b.size = Vector2(80, 92)
-		b.disabled = l[0] != 1
+		b.size = Vector2(62, 92)
+		b.disabled = not is_unlocked(l[0])
 		var id: int = l[0]
 		b.pressed.connect(func(): play_level.emit(id))
 		b.extra_draw = func(btn): _draw_card(btn, l)
@@ -79,6 +77,12 @@ func _show_levels() -> void:
 	_buttons[0].grab_focus.call_deferred()
 
 
+static func is_unlocked(id: int) -> bool:
+	if id > Levels.COUNT:
+		return false
+	return id == 1 or Save.best_stars(id - 1) > 0
+
+
 func _layout() -> void:
 	var vp := get_viewport_rect().size
 	if _mode == "title":
@@ -86,9 +90,9 @@ func _layout() -> void:
 		_buttons[1].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 50))
 	else:
 		var n := LEVELS.size()
-		var total := n * 80 + (n - 1) * 8
+		var total := n * 62 + (n - 1) * 4
 		for i in n:
-			_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + i * 88), 70)
+			_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + i * 66), 70)
 		_buttons[n].position = Vector2(round(vp.x * 0.5 - 30), 180)
 
 
@@ -101,7 +105,7 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 		PixelFont.draw_centered(b, cx, 38 + i * 10, words[i], Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 1, Pal.INK)
 	if b.disabled:
 		b.draw_texture(Sprites.lock(), Vector2(cx - 3, 64))
-		PixelFont.draw_centered(b, cx, 76, "SOON", Pal.STONE_LIGHT)
+		PixelFont.draw_centered(b, cx, 76, "SOON" if id > Levels.COUNT else "LOCKED", Pal.STONE_LIGHT)
 	else:
 		var stars := Save.best_stars(id)
 		for s in 3:
@@ -153,7 +157,10 @@ func _draw() -> void:
 		var f := get_viewport().gui_get_focus_owner()
 		var i := _buttons.find(f)
 		if i >= 0 and i < LEVELS.size():
-			PixelFont.draw_centered(self, vp.x * 0.5, 168, LEVELS[i][2], Pal.LILAC, 1, Pal.INK)
+			var info: String = LEVELS[i][2]
+			if _buttons[i].disabled and LEVELS[i][0] <= Levels.COUNT:
+				info = "finish level %d to unlock" % (LEVELS[i][0] - 1)
+			PixelFont.draw_centered(self, vp.x * 0.5, 168, info, Pal.LILAC, 1, Pal.INK)
 	_draw_parade(vp)
 	PixelFont.draw_right(self, vp.x - 4, vp.y - 10, "v0.1", Pal.DUSK)
 

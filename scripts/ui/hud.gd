@@ -8,6 +8,8 @@ var repo: GitRepo
 var goal := "PUSH TO GITHUB"
 var level_name := "LEVEL 1 - FIRST PUSH"
 var touch_mode := false
+## Shown under the goal on levels that use GitHub, so the address is always in view.
+var github_url := ""
 var errors := 0
 var elapsed := 0.0
 var steps_done: Array = []  # labels of built steps, in order
@@ -63,7 +65,7 @@ func _draw() -> void:
 
 
 func _draw_goal() -> void:
-	var r := Rect2(4, 4, 150, 32)
+	var r := Rect2(4, 4, maxf(150.0, PixelFont.width(goal) + 42.0), 32)
 	_panel(r)
 	PixelFont.draw(self, r.position + Vector2(5, 4), "GOAL", Pal.DUSK)
 	PixelFont.draw(self, r.position + Vector2(33, 4), goal, Pal.GREEN)
@@ -81,6 +83,11 @@ func _draw_goal() -> void:
 		x += 9
 	if errors > 0:
 		PixelFont.draw_right(self, r.end.x - 5, y, "ERR %d" % errors, Pal.RED)
+	if github_url != "":
+		var g := Rect2(4, r.end.y + 5, PixelFont.width(github_url) + 54, 13)
+		_panel(g)
+		PixelFont.draw(self, g.position + Vector2(5, 3), "GITHUB", Pal.LILAC)
+		PixelFont.draw(self, g.position + Vector2(47, 3), github_url, Pal.WHITE)
 	if touch_mode:
 		pause_rect = Rect2(r.end.x + 4, r.position.y, 20, 18)
 		_panel(pause_rect)
@@ -126,8 +133,9 @@ func _draw_status(w: float) -> void:
 		var n: String = repo.remotes.keys()[0]
 		remote_text = "remote: " + n
 		rc = Pal.SKY_BLUE
-	PixelFont.draw(self, Vector2(x, y), remote_text, rc)
-	y += 9
+	if github_url != "":
+		PixelFont.draw(self, Vector2(x, y), remote_text, rc)
+		y += 9
 	var commit_text := "commits: %d" % repo.commits.size()
 	PixelFont.draw(self, Vector2(x, y), commit_text, Pal.ORANGE if repo.commits.size() > 0 else Pal.DUSK)
 	if repo.is_pushed():
