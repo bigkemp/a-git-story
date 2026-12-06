@@ -29,9 +29,13 @@ const ISLANDS := [
 	Rect2(832, 144, 64, ISLAND_BOTTOM - 144),
 ]
 const CLOUD := Rect2(944, 64, 192, 12)
+## Where each path-building command has to be typed: the index of the island at the edge of the
+## gap it bridges. The path can't be built from afar, so no step can be skipped.
+const STATIONS := {"init": 0, "clone": 0, "remote": 1, "add": 2, "commit": 3, "push": 4}
+const STATION_NAMES := ["your folder", "the first bridge's end", "the second bridge's end", "the top of the steps", "the local repo pillar"]
 const GOAL_X := 1060.0
 const START := Vector2(60, 224)
-const DOC_SPOTS := {"README.md": Vector2(102, 224), "app.js": Vector2(158, 224)}
+const DOC_SPOTS := {"README.md": Vector2(92, 224), "app.js": Vector2(138, 224)}
 
 var touch_mode := false
 var repo := GitRepo.new()
@@ -164,8 +168,9 @@ func _welcome() -> void:
 	terminal.print_line("Your project ~/hello-world has two files: README.md and app.js.")
 	terminal.print_line("You made an empty repository on GitHub. Its address is:")
 	terminal.print_line("    " + GitRepo.REMOTE_URL, "ok")
-	terminal.print_line("Goal: push your files to GitHub. Each right command builds")
-	terminal.print_line("the next piece of the path. Type help for commands, hint if stuck.", "hint")
+	terminal.print_line("Goal: push your files to GitHub. Stand by the >_ post at the edge")
+	terminal.print_line("of each gap: the right command there builds the next piece.")
+	terminal.print_line("Type help for commands, hint if stuck.", "hint")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -236,6 +241,16 @@ func _on_command(line: String) -> void:
 	if line.is_empty():
 		return
 	_commands += 1
+	var need := _station_for(line)
+	var here := _station_here()
+	# Only stop a command that would really build something: one git would reject anyway still
+	# gets git's own error, which is the lesson.
+	if need > here and not repo.copy().run(line).builds.is_empty():
+		terminal.print_line("hint: you're too far from where that piece goes.", "hint")
+		terminal.print_line("hint: walk to the edge of the next gap (the dotted outline), then try again.", "hint")
+		Sfx.play("error")
+		_shake = 0.15
+		return
 	var result := repo.run(line)
 	if result.clear:
 		terminal.clear()
@@ -355,3 +370,31 @@ func _toggle_pause() -> void:
 
 func show_terminal_prompt() -> bool:
 	return not _terminal_seen
+
+
+## Which station a command line builds at, or -1 when it builds nothing (status, log, help...).
+func _station_for(line: String) -> int:
+	var words := GitRepo.tokenize(line)
+	if words.size() < 2 or words[0] != "git":
+		return -1
+	var sub: String = words[1]
+	if sub == "remote":
+		if words.size() >= 3 and words[2] in ["add", "set-url"]:
+			return STATIONS["remote"]
+		return -1
+	return STATIONS.get(sub, -1)
+
+
+## The furthest station the player stands at: the island under their feet, or the one they last
+## stood on while riding a raft or lift.
+func _station_here() -> int:
+	var best := 0
+	for i in ISLANDS.size():
+		var r: Rect2 = ISLANDS[i]
+		if player.position.x >= r.position.x - 4 and player.position.x <= r.end.x + 4 and player.position.y <= r.position.y + 2:
+			best = i
+	for i in ISLANDS.size():
+		var r2: Rect2 = ISLANDS[i]
+		if absf(_checkpoint.y - r2.position.y) < 2.0 and _checkpoint.x >= r2.position.x and _checkpoint.x <= r2.end.x:
+			best = maxi(best, i)
+	return best

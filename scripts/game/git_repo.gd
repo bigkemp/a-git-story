@@ -28,6 +28,19 @@ var upstream := ""
 var remote_url := REMOTE_URL
 
 var _out: Array = []
+
+
+## A copy of the repository's state, to try a command without changing anything.
+func copy() -> GitRepo:
+	var g := GitRepo.new()
+	g.initialized = initialized
+	g.cloned = cloned
+	g.remotes = remotes.duplicate()
+	g.files = files.duplicate()
+	g.commits = commits.duplicate()
+	g.pushed_commits = pushed_commits
+	g.upstream = upstream
+	return g
 var _builds: Array = []
 
 

@@ -43,6 +43,29 @@ func type_command(level: Level, line: String) -> void:
 	await wait(0.25)
 
 
+func type_keys(level: Level, line: String) -> void:
+	level.terminal.open()
+	await get_tree().process_frame
+	for ch in line:
+		var e := InputEventKey.new()
+		e.pressed = true
+		e.unicode = ch.unicode_at(0)
+		e.keycode = KEY_SPACE if ch == " " else OS.find_keycode_from_string(ch.to_upper())
+		Input.parse_input_event(e)
+		var up := e.duplicate()
+		up.pressed = false
+		Input.parse_input_event(up)
+		await get_tree().process_frame
+	for pressed in [true, false]:
+		var enter := InputEventKey.new()
+		enter.keycode = KEY_ENTER
+		enter.physical_keycode = KEY_ENTER
+		enter.pressed = pressed
+		Input.parse_input_event(enter)
+		await get_tree().process_frame
+	await wait(0.2)
+
+
 func _run() -> void:
 	await wait(1.2)
 	if not touch and not clone:
@@ -64,6 +87,11 @@ func _run() -> void:
 		await type_command(level, "git clone https://github.com/you/hello-world.git")
 	else:
 		await type_command(level, "git init")
+		# Too early: the remote has to be added from the end of the first bridge.
+		await type_command(level, "git remote add origin https://github.com/you/hello-world.git")
+		level.terminal.close()
+		await wait(0.8)
+		await _walk_to(level, 300.0)
 		await type_command(level, "git remote add origin https://github.com/you/hello-world.git")
 	await wait(0.6)
 	await shot("05_terminal")
@@ -73,15 +101,21 @@ func _run() -> void:
 	await shot("06_bridges")
 	await _walk_to(level, 470.0)
 	await type_command(level, "git add README.md")
-	await type_command(level, "git status")
+	# Real key presses, twice in a row: the second must still reach the terminal.
+	await type_keys(level, "git log")
+	await type_keys(level, "git status")
+	var got := level.terminal.lines.filter(func(l): return l[1] == "cmd").map(func(l): return l[0])
+	print("typed by keys: log=", got.any(func(t): return t.ends_with("git log")), " status=", got.any(func(t): return t.ends_with("git status")))
 	await wait(1.0)
 	await shot("07_staged_one")
 	await type_command(level, "git add app.js")
-	await type_command(level, "git commit")
-	await type_command(level, "git commit -m \"first commit\"")
 	level.terminal.close()
 	await wait(1.4)
 	await _walk_to(level, 640.0)
+	await type_command(level, "git commit")
+	await type_command(level, "git commit -m \"first commit\"")
+	level.terminal.close()
+	await wait(1.2)
 	await shot("08_commit_raft")
 	# Ride the raft: wait for it to come close, step on, ride, step off.
 	await _ride_raft(level)

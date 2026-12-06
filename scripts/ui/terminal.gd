@@ -43,6 +43,8 @@ func _ready() -> void:
 	_line.size = Vector2(200, 12)
 	_line.context_menu_enabled = false
 	_line.caret_blink = false
+	# Stay in edit mode after Enter, so the next command can be typed straight away.
+	_line.keep_editing_on_text_submit = true
 	_line.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_URL
 	_line.text_submitted.connect(_on_submit)
 	_line.text_changed.connect(func(_t): Sfx.play("key", randf_range(0.9, 1.1)))
@@ -61,7 +63,7 @@ func open() -> void:
 	visible = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if not touch_mode:
-		_line.grab_focus()
+		_focus_input()
 	opened.emit()
 
 
@@ -108,7 +110,7 @@ func _on_submit(text: String) -> void:
 	_history_i = _history.size()
 	submitted.emit(line)
 	if not touch_mode:
-		_line.grab_focus()
+		_focus_input.call_deferred()
 
 
 func _input_event_keys(event: InputEventKey) -> bool:
@@ -142,8 +144,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and _input_event_keys(event):
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not _line.has_focus():
-		_line.grab_focus()
+	if event is InputEventKey and event.pressed and not (_line.has_focus() and _line.is_editing()):
+		_focus_input()
 
 
 ## Tab completes the last word against the words this level knows.
@@ -178,7 +180,7 @@ func _gui_input(event: InputEvent) -> void:
 			elif _pressed_chip >= 0 and (_chip_rects[_pressed_chip][0] as Rect2).has_point(p):
 				_tap_chip(_chip_rects[_pressed_chip][1])
 			elif p.y > size.y - panel_height():
-				_line.grab_focus()
+				_focus_input()
 			_pressed_chip = -1
 			accept_event()
 
@@ -193,7 +195,7 @@ func _tap_chip(token: String) -> void:
 			var cut := t.rfind(" ")
 			_line.text = t.substr(0, cut + 1) if cut >= 0 else ""
 		"KEYS":
-			_line.grab_focus()
+			_focus_input()
 			if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 				DisplayServer.virtual_keyboard_show(_line.text)
 		"URL":
@@ -308,3 +310,11 @@ func _draw_chips(panel: Rect2, bottom: float) -> float:
 			cx += cw + 3
 		y += row_h
 	return top_of_chips - 2
+
+
+func _focus_input() -> void:
+	if not is_open:
+		return
+	_line.grab_focus()
+	if not _line.is_editing():
+		_line.edit()

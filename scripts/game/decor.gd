@@ -49,6 +49,7 @@ func _draw() -> void:
 		draw_rect(Rect2(p - Vector2(w * 0.5 + 3, 2), Vector2(w + 6, 11)), Pal.STONE_HI)
 		draw_rect(Rect2(p + Vector2(-2, 10), Vector2(4, 3)), Pal.INK)
 		PixelFont.draw_centered(self, p.x, p.y, text, Pal.GREEN)
+	_station_marker()
 	# The local repo pillar: one node per commit.
 	_repo_chain(Vector2(864, 170), repo.commits.size(), Pal.ORANGE, "LOCAL")
 	_cloud(repo.is_pushed())
@@ -140,3 +141,32 @@ func _disc(center: Vector2, rad: int, c: Color) -> void:
 	for dy in range(-rad, rad + 1):
 		var half := int(sqrt(float(rad * rad - dy * dy)))
 		draw_rect(Rect2(center.x - half, center.y + dy, half * 2 + 1, 1), c)
+
+
+## A little terminal post at the edge of the gap the next command builds.
+func _station_marker() -> void:
+	var repo := level.repo
+	var next := -1
+	if not repo.initialized:
+		next = 0
+	elif not level.pieces["remote"].built:
+		next = 1
+	elif not repo.untracked_files().is_empty() and repo.commits.is_empty():
+		next = 2
+	elif repo.commits.is_empty():
+		next = 3
+	elif not repo.is_pushed():
+		next = 4
+	if next < 0:
+		return
+	var r: Rect2 = Level.ISLANDS[next]
+	var at := Vector2(r.end.x - 9, r.position.y)
+	draw_rect(Rect2(at.x - 1, at.y - 14, 3, 14), Pal.INK)
+	draw_rect(Rect2(at.x, at.y - 14, 1, 14), Pal.STONE_LIGHT)
+	var screen := Rect2(at.x - 8, at.y - 26, 18, 13)
+	draw_rect(screen.grow(1), Pal.INK)
+	draw_rect(screen, Pal.SOIL)
+	var lit := int(_time * 2.0) % 2 == 0
+	PixelFont.draw(self, screen.position + Vector2(2, 2), ">", Pal.GREEN)
+	if lit:
+		draw_rect(Rect2(screen.position + Vector2(9, 8), Vector2(5, 1)), Pal.GREEN)
