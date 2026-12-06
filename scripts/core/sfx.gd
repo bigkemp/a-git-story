@@ -1,12 +1,24 @@
 extends Node
 
-## Tiny chiptune sound effects synthesised at start-up, so the game ships no audio files.
+## Sound: effects and music composed by tools/make_audio.py (assets/audio/*.ogg), with small
+## synthesised fallbacks; and the narrator's voice through the device's own text-to-speech.
 
 const RATE := 22050
 var _streams := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
-var muted := false
+var muted := false:
+	set(v):
+		muted = v
+		_music.volume_db = -80.0 if v else MUSIC_DB
+		if v:
+			stop_voice()
+var voice_on := true
+var _music: AudioStreamPlayer
+var _music_name := ""
+var _voice_id := ""
+const MUSIC_DB := -9.0
+const FILES := ["step", "jump", "land", "appear", "block", "key", "click", "ok", "error", "fall", "push", "win", "star", "page", "door", "hint"]
 
 
 func _ready() -> void:
@@ -26,6 +38,66 @@ func _ready() -> void:
 	_streams["fall"] = _tone([[440, 0.06], [330, 0.06], [220, 0.06], [110, 0.12]], 0.4, "square")
 	_streams["win"] = _tone([[523, 0.09], [659, 0.09], [784, 0.09], [1047, 0.25]], 0.5, "square")
 	_streams["push"] = _tone([[262, 0.05], [392, 0.05], [523, 0.05], [784, 0.05], [1047, 0.12]], 0.45, "square")
+	for f in FILES:
+		var path := "res://assets/audio/sfx_%s.ogg" % f
+		if ResourceLoader.exists(path):
+			_streams[f] = load(path)
+	_music = AudioStreamPlayer.new()
+	_music.volume_db = MUSIC_DB
+	add_child(_music)
+	_pick_voice()
+
+
+## Loops one of the music tracks: "title", "level" or "dungeon".
+func music(name: String) -> void:
+	if name == _music_name:
+		return
+	_music_name = name
+	var path := "res://assets/audio/music_%s.ogg" % name
+	if not ResourceLoader.exists(path):
+		_music.stop()
+		return
+	var stream: AudioStreamOggVorbis = load(path)
+	stream.loop = true
+	var tw := create_tween()
+	tw.tween_property(_music, "volume_db", -40.0, 0.4)
+	tw.tween_callback(func():
+		_music.stream = stream
+		_music.play()
+		_music.volume_db = -40.0)
+	tw.tween_property(_music, "volume_db", -80.0 if muted else MUSIC_DB, 0.8)
+
+
+func _pick_voice() -> void:
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		return
+	var voices := DisplayServer.tts_get_voices_for_language("en")
+	# A deeper storyteller's voice if the device has one.
+	for want in ["Daniel", "George", "Arthur", "Male", "UK", "GB"]:
+		for v in DisplayServer.tts_get_voices():
+			if str(v.get("name", "")).contains(want) and str(v.get("language", "")).begins_with("en"):
+				_voice_id = v.id
+				return
+	if not voices.is_empty():
+		_voice_id = voices[0]
+
+
+## The narrator reads a line aloud (where the device can speak).
+func say(text: String) -> void:
+	if muted or not voice_on or text.is_empty():
+		return
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		return
+	if _voice_id == "":
+		_pick_voice()
+	if _voice_id == "":
+		return
+	DisplayServer.tts_speak(text, _voice_id, 70, 0.85, 0.95, 0, true)
+
+
+func stop_voice() -> void:
+	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		DisplayServer.tts_stop()
 
 
 func play(name: String, pitch: float = 1.0) -> void:
@@ -35,6 +107,7 @@ func play(name: String, pitch: float = 1.0) -> void:
 	_next = (_next + 1) % _players.size()
 	p.stream = _streams[name]
 	p.pitch_scale = pitch
+	p.volume_db = -6.0 if name in ["step", "key"] else -2.0
 	p.play()
 
 

@@ -49,3 +49,7 @@ Save="*res://scripts/core/save.gd"
 [debug]
 
 gdscript/warnings/inference_on_variant=0
+
+[audio]
+
+general/text_to_speech=true

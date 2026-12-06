@@ -15,6 +15,8 @@ var _selected := 0
 
 
 func _ready() -> void:
+	Sfx.music("title")
+	Sfx.stop_voice()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	for i in range(1, Levels.COUNT + 1):
 		var d := Levels.get_level(i)
@@ -52,6 +54,18 @@ func _show_title() -> void:
 		sound.queue_redraw())
 	add_child(sound)
 	_buttons.append(sound)
+	var voice := PixelButton.new("NARRATOR VOICE: ON" if Sfx.voice_on else "NARRATOR VOICE: OFF", Pal.LILAC, 1)
+	voice.size = Vector2(110, 16)
+	voice.pressed.connect(func():
+		Sfx.voice_on = not Sfx.voice_on
+		voice.text = "NARRATOR VOICE: ON" if Sfx.voice_on else "NARRATOR VOICE: OFF"
+		if Sfx.voice_on:
+			Sfx.say("The narrator is with you.")
+		else:
+			Sfx.stop_voice()
+		voice.queue_redraw())
+	add_child(voice)
+	_buttons.append(voice)
 	_layout()
 	play.grab_focus.call_deferred()
 
@@ -90,6 +104,7 @@ func _layout() -> void:
 	if _mode == "title":
 		_buttons[0].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 18))
 		_buttons[1].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 50))
+		_buttons[2].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 72))
 	else:
 		var n := LEVELS.size()
 		var per_row := mini(n, 6) if not Layout.portrait else 4

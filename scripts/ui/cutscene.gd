@@ -31,7 +31,11 @@ func _ready() -> void:
 	layer.add_child(_backdrop)
 	var lines: Array = EPILOGUE if chapter == 0 else Story.intro(chapter)
 	_text = "\n".join(lines)
-	Sfx.play("key")
+	Sfx.play("page")
+	Sfx.music("title")
+	Sfx.stop_voice()
+	var title := "Epilogue" if chapter == 0 else Story.chapter(chapter).replace(" - ", ". ").capitalize()
+	Sfx.say(title + ". " + " ".join(lines))
 
 
 func _process(delta: float) -> void:
@@ -50,7 +54,8 @@ func _advance() -> void:
 	if _typed < _text.length():
 		_typed = _text.length()
 	else:
-		Sfx.play("click")
+		Sfx.play("page")
+		Sfx.stop_voice()
 		done.emit()
 
 

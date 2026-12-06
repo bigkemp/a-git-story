@@ -54,6 +54,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	_toast_t -= delta
 	if not _say.is_empty():
+		if _say_t == 0.0:
+			Sfx.say(_say[0])
 		_say_t += delta
 		if _say_t > _say_len(_say[0]):
 			_say.pop_front()
@@ -91,7 +93,11 @@ const SAY_CPS := 38.0
 
 ## How long a line stays: typing time, then time to read it.
 func _say_len(line: String) -> float:
-	return line.length() / SAY_CPS + 2.2 + line.length() * 0.03
+	var typed := line.length() / SAY_CPS + 2.2 + line.length() * 0.03
+	if Sfx.voice_on and not Sfx.muted:
+		# Leave time for the spoken line too.
+		typed = maxf(typed, line.split(" ").size() * 0.4 + 1.2)
+	return typed
 
 
 ## The narrator: an old terminal with a face, and a parchment box where its words type out.

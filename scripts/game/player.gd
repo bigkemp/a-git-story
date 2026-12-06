@@ -30,6 +30,7 @@ var sprite: Sprite2D
 ## Where dust goes; set by the level.
 var fx: Fx
 var _dust_t := 0.0
+var _last_frame := -1
 var _fall_speed := 0.0
 var _flash := 0.0
 var _shadow_y := 0.0
@@ -104,6 +105,11 @@ func _physics_process(delta: float) -> void:
 		Sfx.play("land")
 		if fx:
 			fx.dust(position, 2 + int(hard * 4.0), 0.0, 0.6 + hard)
+	if on_floor and absf(velocity.x) > 40.0:
+		var frame := int(_anim_time * 12.0) % 4
+		if frame != _last_frame and (frame == 0 or frame == 2):
+			Sfx.play("step", randf_range(0.85, 1.15))
+		_last_frame = frame
 	if on_floor and absf(velocity.x) > 60.0 and fx:
 		_dust_t -= delta
 		if _dust_t <= 0.0:

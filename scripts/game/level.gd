@@ -61,6 +61,7 @@ func _ready() -> void:
 		var fx1: float = minf(def.goal_x + 62.0, g.end.x - 26.0)
 		def["friends"] = [["MIRA", fx1], ["SAM", fx1 + 18.0]]
 	_setup_repo()
+	Sfx.music("dungeon" if def.get("dungeon", false) else "level")
 
 	var bg_layer := CanvasLayer.new()
 	bg_layer.layer = -10
@@ -97,7 +98,9 @@ func _ready() -> void:
 			rects.append(r)
 		piece.setup(rects, p.color, p.style)
 		piece.layer_label = p.get("layer", "")
-		piece.block_placed.connect(func(at): fx.burst(at, piece.color, 6))
+		piece.block_placed.connect(func(at):
+			fx.burst(at, piece.color, 6)
+			Sfx.play("block", randf_range(0.9, 1.15)))
 		add_child(piece)
 		pieces[p.id] = piece
 	for m in def.movers:
@@ -106,7 +109,9 @@ func _ready() -> void:
 		mover.speed = m.speed
 		mover.wait = m.wait
 		mover.layer_label = m.get("layer", "")
-		mover.block_placed.connect(func(at): fx.burst(at, mover.color, 14))
+		mover.block_placed.connect(func(at):
+			fx.burst(at, mover.color, 14)
+			Sfx.play("appear"))
 		add_child(mover)
 		movers[m.id] = mover
 
@@ -851,7 +856,7 @@ func _play_star_pickup() -> void:
 	star.position = g
 	star.z_index = 6
 	add_child(star)
-	Sfx.play("key")
+	Sfx.play("star")
 	var head := player.position + Vector2(0, -26)
 	var tw := create_tween()
 	tw.tween_property(star, "position", head + Vector2(0, -8), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
