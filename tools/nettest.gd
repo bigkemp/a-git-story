@@ -1,0 +1,41 @@
+extends Node
+
+## Two-instance check of the party code over LAN: --nettest=host or --nettest=join.
+## Each starts chapter 1, walks right, and after a few seconds prints what it sees of the other.
+
+var main: Node
+var role := ""
+var _t := 0.0
+var _heard := ""
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--nettest="):
+			role = a.split("=")[1]
+	Net.said.connect(func(t): _heard = t)
+	if role == "host":
+		print("NETTEST host ok=", Net.host_lan())
+	else:
+		await get_tree().create_timer(1.0).timeout
+		print("NETTEST join ok=", Net.join_lan("127.0.0.1"))
+	main.start_level(1)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	var lv = main._screen
+	if lv is Level and is_instance_valid(lv.player) and _t > 2.0 and _t < 4.0:
+		Input.action_press("move_right")
+	elif _t >= 4.0:
+		Input.action_release("move_right")
+	if _t > 5.0 and _t - delta <= 5.0 and role == "host":
+		Net.shout("finished THE TEST")
+	if _t > 7.0:
+		print("NETTEST ", role, " online=", Net.online(), " count=", Net.count(), " players=", Net.players, " heard=", _heard)
+		var g = null
+		for c in main._screen.get_children():
+			if c is Ghosts:
+				g = c
+		print("NETTEST ", role, " ghosts shown=", g._shown if g else "none")
+		get_tree().quit()

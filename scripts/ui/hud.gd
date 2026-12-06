@@ -26,6 +26,10 @@ var _say_t := 0.0
 var _say_bottom := 0.0
 
 
+## The chapter on screen, to count friends in it.
+var level_id := 0
+
+
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -86,6 +90,17 @@ func _draw() -> void:
 		_draw_narrator(w)
 	if _toast_t > 0.0:
 		_draw_toast(w)
+	if Net.online():
+		# The party badge: how many wizards are travelling together.
+		var here := 1
+		for p in Net.players.values():
+			if int(p.get("level", -1)) == level_id:
+				here += 1
+		var label := "PARTY %d  HERE %d" % [Net.count(), here]
+		var bw := PixelFont.width(label) + 8
+		var by := size.y - (40.0 if touch_mode else 24.0)
+		draw_rect(Rect2(4, by, bw, 11), Color(Pal.INK, 0.75))
+		PixelFont.draw(self, Vector2(8, by + 2), label, Pal.LILAC)
 
 
 const SAY_CPS := 38.0

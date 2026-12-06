@@ -6,6 +6,7 @@ extends CharacterBody2D
 
 signal landed
 signal jumped
+signal hard_landed
 
 const RUN_SPEED := 108.0
 const ACCEL := 900.0
@@ -19,6 +20,8 @@ const BUFFER := 0.12
 
 var controls_enabled := true
 var facing := 1
+## The pose drawn this frame, shared with friends online.
+var pose_name := "idle"
 var _coyote := 0.0
 var _buffer := 0.0
 var _anim_time := 0.0
@@ -85,6 +88,7 @@ func _physics_process(delta: float) -> void:
 		Sfx.play("jump")
 		if fx:
 			fx.dust(position, 4, 0.0, 0.8)
+		Input.vibrate_handheld(12)
 
 	if absf(dir) > 0.01:
 		velocity.x = move_toward(velocity.x, dir * RUN_SPEED, ACCEL * delta)
@@ -105,6 +109,9 @@ func _physics_process(delta: float) -> void:
 		Sfx.play("land")
 		if fx:
 			fx.dust(position, 2 + int(hard * 4.0), 0.0, 0.6 + hard)
+		if hard > 0.7:
+			Input.vibrate_handheld(25)
+			hard_landed.emit()
 	if on_floor and absf(velocity.x) > 40.0:
 		var frame := int(_anim_time * 12.0) % 4
 		if frame != _last_frame and (frame == 0 or frame == 2):
@@ -136,6 +143,7 @@ func _animate(delta: float, on_floor: bool) -> void:
 		sprite.position.y = -round(absf(sin((0.9 - _cheer) * 7.0)) * 6.0)
 	else:
 		sprite.position.y = 0.0
+	pose_name = pose
 	sprite.texture = Sprites.hero(pose, _blink > 0.0)
 	sprite.flip_h = facing < 0
 	sprite.offset.x = -6

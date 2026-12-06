@@ -45,6 +45,7 @@ environment/defaults/default_clear_color=Color(0.078, 0.059, 0.051, 1)
 
 Sfx="*res://scripts/core/sfx.gd"
 Save="*res://scripts/core/save.gd"
+Net="*res://scripts/core/net.gd"
 
 [debug]
 

@@ -79,6 +79,20 @@ func _run() -> void:
 		(main._screen as TitleScreen)._show_levels()
 		await wait(0.4)
 		await shot("02_levels")
+	if only == -3:
+		main.show_title()
+		await wait(0.5)
+		await shot("P0_title")
+		main.show_party()
+		await wait(0.6)
+		await shot("P1_party")
+		Net.host_lan()
+		(main._screen as PartyScreen)._build()
+		await wait(0.6)
+		await shot("P2_hosting")
+		Net.leave()
+		get_tree().quit()
+		return
 	if only == -1 or only == -2:
 		for ch in ([1, 4, 6, 12, 0] if only == -2 else [1]):
 			main.play_story(ch)

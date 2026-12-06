@@ -4,6 +4,7 @@ extends Control
 ## Title, then the level list. Behind it the hero runs along a looping row of command blocks.
 
 signal play_level(id: int)
+signal play_together
 
 var LEVELS: Array = []
 const PARADE := ["git init", "git add .", "git commit", "git push"]
@@ -46,6 +47,11 @@ func _show_title() -> void:
 	play.pressed.connect(_show_levels)
 	add_child(play)
 	_buttons.append(play)
+	var party := PixelButton.new("PLAY TOGETHER (%d)" % Net.count() if Net.online() else "PLAY TOGETHER", Pal.LILAC, 1)
+	party.size = Vector2(110, 16)
+	party.pressed.connect(func(): play_together.emit())
+	add_child(party)
+	_buttons.append(party)
 	var sound := PixelButton.new("SOUND: ON" if not Sfx.muted else "SOUND: OFF", Pal.SKY_BLUE, 1)
 	sound.size = Vector2(110, 16)
 	sound.pressed.connect(func():
@@ -128,8 +134,8 @@ func _layout() -> void:
 	var vp := get_viewport_rect().size
 	if _mode == "title":
 		_buttons[0].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 18))
-		_buttons[1].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 50))
-		_buttons[2].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 72))
+		for i in range(1, 4):
+			_buttons[i].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 30 + i * 20))
 	else:
 		var n := _shown.size()
 		var per_row := mini(n, 6) if not Layout.portrait else 4
@@ -225,7 +231,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.9 - SHIPPING", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.10 - TOGETHER", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.

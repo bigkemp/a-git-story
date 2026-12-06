@@ -30,6 +30,11 @@ func _ready() -> void:
 		var ct: Node = load("res://tools/clicktest.gd").new()
 		ct.set("main", self)
 		add_child(ct)
+	for a in args:
+		if a.begins_with("--nettest="):
+			var nt: Node = load("res://tools/nettest.gd").new()
+			nt.set("main", self)
+			add_child(nt)
 	if "--capture" in args:
 		var cap: Node = load("res://tools/capture.gd").new()
 		cap.set("main", self)
@@ -73,7 +78,17 @@ func _swap(node: Node) -> void:
 func show_title() -> void:
 	var t := TitleScreen.new()
 	t.play_level.connect(play_story)
+	t.play_together.connect(show_party)
 	_swap(t)
+
+
+func show_party() -> void:
+	var p := PartyScreen.new()
+	p.back.connect(func():
+		show_title()
+		if Net.online():
+			(_screen as TitleScreen)._show_levels())
+	_swap(p)
 
 
 var current_level := 1

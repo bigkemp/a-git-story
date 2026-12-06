@@ -43,6 +43,7 @@ var backdrop: Backdrop
 ## The >_ post the player was last standing at (-1: none), so arriving pops the terminal once.
 var _at_post := -1
 var _last_next := ""
+var _look := 0.0
 var _hints_asked := 0
 
 
@@ -119,11 +120,16 @@ func _ready() -> void:
 		add_child(mover)
 		movers[m.id] = mover
 
+	var ghosts := Ghosts.new()
+	ghosts.level_id = def.id
+	add_child(ghosts)
+
 	player = Player.new()
 	player.position = def.start
 	_checkpoint = def.start
 	add_child(player)
 	player.landed.connect(_on_landed)
+	player.hard_landed.connect(func(): _shake = maxf(_shake, 0.12))
 	player.fx = fx
 	add_child(fx)
 
@@ -145,10 +151,12 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.repo = repo
 	hud.touch_mode = touch_mode
+	hud.level_id = def.id
 	hud.goal = def.goal
 	hud.level_name = Story.chapter(def.id) if Story.chapter(def.id) != "" else "LEVEL %d - %s" % [def.id, def.name]
 	hud.github_url = GitRepo.REMOTE_URL if def.github else ""
 	ui.add_child(hud)
+	Net.said.connect(_on_friend_said)
 
 	if touch_mode:
 		var touch_layer := CanvasLayer.new()
@@ -281,7 +289,9 @@ func _physics_process(delta: float) -> void:
 		touch.blocked_rects = [hud.pause_rect]
 	if terminal.docked:
 		terminal.status = hud.status_lines()
-	var target := player.position + Vector2(0, -24)
+	# Look ahead where you're running, so you see the gap before you reach it.
+	_look = move_toward(_look, player.facing * 28.0 * clampf(absf(player.velocity.x) / Player.RUN_SPEED, 0.0, 1.0), delta * 60.0)
+	var target := player.position + Vector2(_look, -24)
 	if _focus_t > 0.0:
 		_focus_t -= delta
 		target = target.lerp(_focus, 0.7)
@@ -917,6 +927,7 @@ func _win() -> void:
 	star_taken = true
 	_play_star_pickup()
 	hud.toast("GOAL REACHED!", Pal.GOLD, 2.0)
+	Net.shout("finished " + (Story.chapter(def.id) if Story.chapter(def.id) != "" else def.name))
 	if not def.get("dungeon", false):
 		hud.narrate([Story.win(_sid())])
 	var stars := 3 if hud.errors == 0 else (2 if hud.errors <= 3 else 1)
@@ -1084,3 +1095,8 @@ func level_hint() -> String:
 	if not file_bridge_target_ok():
 		return "hint: the committed bridge can't reach the other side. Change it, e.g. echo \"height = 4\" > bridge.js, then git add and git commit."
 	return "hint: all done here. Walk to the goal!"
+
+
+## A friend online reached a goal (or joined): a ribbon, not a narrator line.
+func _on_friend_said(text: String) -> void:
+	hud.toast(text.to_upper().substr(0, 44), Pal.LILAC, 2.6)

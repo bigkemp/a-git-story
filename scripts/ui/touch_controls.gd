@@ -28,6 +28,7 @@ var _term_finger := -1
 var _term_rect := Rect2()
 var _time := 0.0
 var _used := false
+var _stick_jump := false
 
 
 func _process(delta: float) -> void:
@@ -101,6 +102,9 @@ func _input(event: InputEvent) -> void:
 				_stick_finger = -1
 				Input.action_release("move_left")
 				Input.action_release("move_right")
+				if _stick_jump:
+					_stick_jump = false
+					Input.action_release("jump")
 			elif i == _jump_finger:
 				_jump_finger = -1
 				Input.action_release("jump")
@@ -110,6 +114,15 @@ func _input(event: InputEvent) -> void:
 		if absf(dx) > REACH:
 			_stick_origin.x = _stick_pos.x - signf(dx) * REACH
 		_set_dir(dx)
+		# Flick the stick thumb upward to jump too, so one thumb can run and jump.
+		var dy := _stick_pos.y - _stick_origin.y
+		if dy < -22.0 and not _stick_jump:
+			_stick_jump = true
+			Input.action_press("jump")
+		elif dy > -10.0 and _stick_jump:
+			_stick_jump = false
+			Input.action_release("jump")
+			_stick_origin.y = _stick_pos.y
 		get_viewport().set_input_as_handled()
 
 
@@ -130,14 +143,14 @@ func _draw() -> void:
 	# The stick: where your thumb went down, and the knob following it.
 	if _stick_finger >= 0:
 		_ring(_stick_origin, REACH + 6, Color(Pal.PAPER, 0.25))
-		var knob := _stick_origin + Vector2(clampf(_stick_pos.x - _stick_origin.x, -REACH, REACH), 0)
+		var knob := _stick_origin + Vector2(clampf(_stick_pos.x - _stick_origin.x, -REACH, REACH), clampf(_stick_pos.y - _stick_origin.y, -REACH, 0.0))
 		_disc(knob, 12, Color(Pal.PAPER, 0.55))
 	var ab := _area().end.y
 	if _stick_finger < 0 and (not _used or _time < 6.0):
 		# Until the first touch: show where things are.
 		var c := Vector2(58, ab - 40)
 		_ring(c, 30, Color(Pal.PAPER, 0.18))
-		PixelFont.draw_centered(self, c.x, c.y - 4, "< SLIDE >", Color(Pal.PAPER, 0.6), 1, Pal.INK)
+		PixelFont.draw_centered(self, c.x, c.y - 4, "< SLIDE ^", Color(Pal.PAPER, 0.6), 1, Pal.INK)
 		var j := Vector2(vp.x - 58, ab - 40)
 		_ring(j, 30, Color(Pal.GREEN, 0.25))
 		PixelFont.draw_centered(self, j.x, j.y - 4, "TAP: JUMP", Color(Pal.GREEN, 0.75), 1, Pal.INK)
