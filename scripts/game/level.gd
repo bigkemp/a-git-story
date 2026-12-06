@@ -266,10 +266,15 @@ func _physics_process(delta: float) -> void:
 		_focus_t -= delta
 		target = target.lerp(_focus, 0.7)
 	camera.position = target
-	var panel := float(terminal.panel_height()) if terminal.is_open or terminal.docked else 0.0
+	var panel := float(terminal.panel_height()) if terminal.is_open else 0.0
+	# Phones held upright: with the terminal away, zoom in so the level fills the tall screen.
+	var want_zoom := 1.0
+	if Layout.portrait and not terminal.is_open:
+		want_zoom = 1.4
+	camera.zoom = Vector2.ONE * move_toward(camera.zoom.x, want_zoom, delta * 1.6)
 	camera.offset.y = move_toward(camera.offset.y, panel * 0.5, delta * 400.0)
 	if Layout.portrait:
-		backdrop.bottom_inset = camera.offset.y * 2.0
+		backdrop.bottom_inset = camera.offset.y * 2.0 * camera.zoom.y
 		if touch:
 			touch.bottom_inset = camera.offset.y * 2.0
 	camera.limit_bottom = int(WORLD_BOTTOM + camera.offset.y)

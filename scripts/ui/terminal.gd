@@ -327,9 +327,9 @@ func _tap_chip(token: String) -> void:
 func _process(delta: float) -> void:
 	size = get_viewport_rect().size
 	_time += delta
-	var target := 1.0 if is_open or docked else 0.0
+	var target := 1.0 if is_open else 0.0
 	_slide = move_toward(_slide, target, delta * 7.0)
-	if _slide <= 0.0 and not is_open and not docked:
+	if _slide <= 0.0 and not is_open:
 		visible = false
 	elif not visible:
 		visible = true
