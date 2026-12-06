@@ -205,7 +205,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("pause") and not terminal.is_open:
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
-	elif event is InputEventScreenTouch and event.pressed and touch_mode and hud.pause_rect.has_point(event.position):
+
+
+
+## The pause button is checked before the GUI, because the open (or docked) terminal covers
+## the whole screen and would swallow the tap.
+func _input(event: InputEvent) -> void:
+	if _done or not touch_mode or get_tree().paused:
+		return
+	var tapped := false
+	if event is InputEventScreenTouch and event.pressed:
+		tapped = hud.pause_rect.has_point(event.position)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
+		tapped = hud.pause_rect.has_point(event.position)
+	if tapped:
+		get_viewport().set_input_as_handled()
 		_toggle_pause()
 
 

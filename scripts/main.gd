@@ -26,6 +26,10 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		# Tells the page's loader that the game is up and drawing, so it can hide its status box.
 		JavaScriptBridge.eval("window.gitStoryReady && window.gitStoryReady()", true)
+	if "--clicktest" in args:
+		var ct: Node = load("res://tools/clicktest.gd").new()
+		ct.set("main", self)
+		add_child(ct)
 	if "--capture" in args:
 		var cap: Node = load("res://tools/capture.gd").new()
 		cap.set("main", self)

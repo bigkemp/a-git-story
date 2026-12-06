@@ -269,6 +269,11 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var p: Vector2 = event.position
+		if event.pressed and _close_rect.has_point(p):
+			_pressed_chip = -1
+			close()
+			accept_event()
+			return
 		if event.pressed:
 			_pressed_chip = -1
 			for i in _chip_rects.size():
@@ -358,8 +363,8 @@ func _draw() -> void:
 		draw_rect(_clear_rect, Pal.shade(Pal.YELLOW, 0.4))
 		PixelFont.draw_centered(self, _clear_rect.get_center().x, _clear_rect.position.y + (2 if docked else 4), "CLEAR", Pal.WHITE, 1 if docked else 2)
 	else:
-		_clear_rect = Rect2(bar.end.x - 96, bar.position.y, 56, 11)
-		PixelFont.draw_right(self, bar.end.x - 42, bar.position.y + 2, "CTRL+L clear", Pal.DUSK)
+		_clear_rect = Rect2(bar.end.x - 108, bar.position.y, 72, 11)
+		PixelFont.draw_right(self, bar.end.x - 38, bar.position.y + 2, "CTRL+L clear", Pal.DUSK)
 	if docked:
 		_close_rect = Rect2()
 	elif touch_mode:
@@ -369,8 +374,15 @@ func _draw() -> void:
 		draw_rect(_close_rect, Pal.shade(Pal.RED, 0.45))
 		PixelFont.draw_centered(self, _close_rect.get_center().x, _close_rect.position.y + 4, "CLOSE", Pal.WHITE, 2)
 	else:
-		_close_rect = Rect2(bar.end.x - 34, bar.position.y, 34, 11)
-		PixelFont.draw_right(self, bar.end.x - 4, bar.position.y + 2, "ESC x", Pal.DUSK)
+		# A proper red X button with a roomy hit area.
+		var xb := Rect2(bar.end.x - 13, bar.position.y + 1, 11, 9)
+		draw_rect(xb.grow(1), Pal.INK)
+		draw_rect(xb, Pal.shade(Pal.RED, 0.6))
+		for i in 5:
+			draw_rect(Rect2(xb.position.x + 3 + i, xb.position.y + 2 + i, 1, 1), Pal.WHITE)
+			draw_rect(Rect2(xb.position.x + 7 - i, xb.position.y + 2 + i, 1, 1), Pal.WHITE)
+		PixelFont.draw_right(self, xb.position.x - 4, bar.position.y + 2, "ESC", Pal.DUSK)
+		_close_rect = Rect2(bar.end.x - 34, bar.position.y - 4, 38, 19)
 	# Layout from the bottom up: chips, input line, output.
 	var bottom := panel.end.y - 3
 	_chip_rects.clear()
