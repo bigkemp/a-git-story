@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+<title>$GODOT_PROJECT_NAME</title>
+<style>
+/* VOICE: a night-time pixel game booting in a terminal
+   IDEA: the loader is the game's own shell window
+   PICTURE: the game canvas, full window
+   COLOUR and TYPE: Pixelbound's warm dark (#140f0d), git green, monospace
+   LAYOUT: canvas fills the frame; a centred boot window until the game reports in */
+html, body { margin: 0; padding: 0; height: 100%; background: #140f0d; color: #e7d7b1; overflow: hidden; touch-action: none; }
+#canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+#canvas:focus { outline: none; }
+#boot { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #140f0d; z-index: 5; }
+#boot.gone { display: none; }
+.win { width: min(520px, 92vw); border: 2px solid #0c0a09; background: #1c1613; box-shadow: 0 4px 0 #0c0a09; font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+.bar { background: #3a312c; padding: 4px 8px; display: flex; gap: 6px; align-items: center; color: #d9c9a8; font-size: 12px; }
+.dot { width: 9px; height: 9px; display: inline-block; }
+.body { padding: 12px 14px 14px; }
+h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: 1px; color: #f0c14a; }
+.meter { height: 10px; background: #0c0a09; margin: 10px 0 8px; }
+.meter i { display: block; height: 100%; width: 0; background: #3ecf8e; transition: width .2s; }
+#log { margin: 0; white-space: pre-wrap; max-height: 40vh; overflow: auto; font-size: 12px; }
+.ok { color: #3ecf8e; } .err { color: #e24a4a; } .hint { color: #f0c14a; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas">Your browser does not support the canvas tag.</canvas>
+<div id="boot"><div class="win">
+	<div class="bar"><span class="dot" style="background:#e24a4a"></span><span class="dot" style="background:#f0c14a"></span><span class="dot" style="background:#3ecf8e"></span>&nbsp;bash - loading</div>
+	<div class="body">
+		<h1>A GIT STORY</h1>
+		<div id="step">$ git clone a-git-story</div>
+		<div class="meter"><i id="meter"></i></div>
+		<pre id="log"></pre>
+	</div>
+</div></div>
+<script>
+{
+	const log = document.getElementById('log'), step = document.getElementById('step'), meter = document.getElementById('meter');
+	const line = (text, cls) => { const s = document.createElement('span'); if (cls) s.className = cls; s.textContent = text + '\n'; log.appendChild(s); log.scrollTop = log.scrollHeight; };
+	window.bootLog = line;
+	window.bootStep = (text, frac) => { step.textContent = '$ ' + text; if (frac != null) meter.style.width = Math.round(frac * 100) + '%'; };
+	window.addEventListener('error', (e) => line('error: ' + (e.message || e), 'err'));
+	window.addEventListener('unhandledrejection', (e) => line('error: ' + (e.reason && e.reason.message || e.reason), 'err'));
+	const realError = console.error.bind(console);
+	console.error = (...a) => { realError(...a); line(a.map(String).join(' ').slice(0, 300), 'err'); };
+	window.gitStoryReady = () => { document.getElementById('boot').classList.add('gone'); };
+
+	// The engine and game data ship as base64 text (the host serves only plain web file types and
+	// caps files at 32 MB); the engine is also gzipped. Download with progress, then unpack.
+	const realFetch = window.fetch.bind(window);
+	const SIZES = { 'index.wasm.txt': $WASM_TXT_SIZE, 'index.pck.txt': $PCK_TXT_SIZE };
+	async function unpack(name, gz, type, label) {
+		const r = await realFetch(name);
+		if (!r.ok) { throw new Error(name + ': HTTP ' + r.status); }
+		const total = SIZES[name] || 0, reader = r.body.getReader(), chunks = [];
+		let got = 0;
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			chunks.push(value); got += value.length;
+			if (total) window.bootStep('downloading ' + label + ' ' + (got / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' MB', got / total * 0.9);
+		}
+		window.bootStep('unpacking ' + label, 0.92);
+		const txt = new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+		const bin = atob(txt.trim()), bytes = new Uint8Array(bin.length);
+		for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+		let body = new Blob([bytes]).stream();
+		if (gz) body = body.pipeThrough(new DecompressionStream('gzip'));
+		line(label + ' ok', 'ok');
+		return new Response(body, { status: 200, headers: { 'Content-Type': type } });
+	}
+	window.fetch = function (input, init) {
+		const url = (typeof input === 'string' ? input : (input && input.url) || '').split('?')[0];
+		if (url.endsWith('index.wasm')) return unpack('index.wasm.txt', true, 'application/wasm', 'engine');
+		if (url.endsWith('index.pck')) return unpack('index.pck.txt', false, 'application/octet-stream', 'game data');
+		return realFetch(input, init);
+	};
+
+	const gl = document.createElement('canvas').getContext('webgl2');
+	line('WebGL 2: ' + (gl ? 'yes' : 'NO'), gl ? 'ok' : 'err');
+}
+</script>
+<script src="$GODOT_URL"></script>
+<script>
+{
+	const GODOT_CONFIG = $GODOT_CONFIG;
+	const engine = new Engine(GODOT_CONFIG);
+	const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+	if (missing.length) {
+		window.bootStep('cannot start', 0);
+		window.bootLog('This browser is missing: ' + missing.join(', '), 'err');
+		window.bootLog('Try Chrome, Edge or Firefox with hardware acceleration on.', 'hint');
+	} else {
+		window.bootStep('starting', 0.02);
+		engine.startGame({
+			onProgress: () => {},
+			onPrint: (...a) => console.log(...a),
+			onPrintError: (...a) => window.bootLog(a.join(' ').slice(0, 300), 'err'),
+		}).then(() => {
+			window.bootStep('engine started, opening the title screen', 0.97);
+			setTimeout(() => {
+				if (!document.getElementById('boot').classList.contains('gone')) {
+					window.bootStep('the game did not report in', 1);
+					window.bootLog('canvas ' + document.getElementById('canvas').width + 'x' + document.getElementById('canvas').height + ', window ' + innerWidth + 'x' + innerHeight, 'hint');
+					window.bootLog('Please send a screenshot of this box.', 'hint');
+				}
+			}, 8000);
+		}, (err) => {
+			window.bootStep('failed to start', 0);
+			window.bootLog(String(err && err.message || err), 'err');
+		});
+	}
+}
+</script>
+</body>
+</html>

@@ -20,6 +20,9 @@ func _ready() -> void:
 		# Fill phone and browser screens edge to edge; integer steps leave wide black bars there.
 		get_tree().root.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 	show_title()
+	if OS.has_feature("web"):
+		# Tells the page's loader that the game is up and drawing, so it can hide its status box.
+		JavaScriptBridge.eval("window.gitStoryReady && window.gitStoryReady()", true)
 	if "--capture" in args:
 		var cap: Node = load("res://tools/capture.gd").new()
 		cap.set("main", self)
