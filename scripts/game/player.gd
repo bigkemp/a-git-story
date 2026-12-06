@@ -25,6 +25,7 @@ var _anim_time := 0.0
 var _blink := 0.0
 var _was_on_floor := true
 var _squash := 0.0
+var _cheer := 0.0
 var sprite: Sprite2D
 
 
@@ -102,6 +103,12 @@ func _animate(delta: float, on_floor: bool) -> void:
 		pose = "jump"
 	elif absf(velocity.x) > 10.0:
 		pose = "run_a" if int(_anim_time * 10.0) % 2 == 0 else "run_b"
+	if _cheer > 0.0:
+		_cheer -= delta
+		pose = "jump"
+		sprite.position.y = -round(absf(sin((0.9 - _cheer) * 7.0)) * 6.0)
+	else:
+		sprite.position.y = 0.0
 	sprite.texture = Sprites.hero(pose, _blink > 0.0)
 	sprite.flip_h = facing < 0
 	sprite.offset.x = -6
@@ -109,6 +116,12 @@ func _animate(delta: float, on_floor: bool) -> void:
 	var sx := 1.0 + 0.15 * _squash
 	var sy := 1.0 - 0.15 * _squash
 	sprite.scale = Vector2(sx, sy)
+
+
+## A little hop with arms up, for picking up the goal star.
+func cheer() -> void:
+	_squash = -1.0
+	_cheer = 0.9
 
 
 func stop() -> void:

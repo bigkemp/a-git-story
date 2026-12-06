@@ -191,12 +191,18 @@ func _physics_process(delta: float) -> void:
 		_win()
 
 
-func _at_goal() -> bool:
+## Where the goal star floats: in front of the house's door.
+func goal_point() -> Vector2:
 	if def.goal_kind == "cloud":
 		var c: Rect2 = def.cloud
-		return player.position.x > def.goal_x - 30 and player.position.y <= c.position.y + 1
+		return Vector2(c.position.x + 144, c.position.y - 12)
 	var r: Rect2 = _islands[def.goal_island]
-	return player.position.x > def.goal_x - 30 and absf(player.position.y - r.position.y) < 2.0
+	return Vector2(def.goal_x + 22, r.position.y - 12)
+
+
+func _at_goal() -> bool:
+	var g := goal_point()
+	return absf(player.position.x - g.x) < 8.0 and absf(player.position.y - (g.y + 12)) < 3.0
 
 
 ## The first step of this level not done yet, or "" when all are.
@@ -294,6 +300,20 @@ func _on_command(line: String) -> void:
 			terminal.print_line(level_hint(), "hint")
 	for b in result.builds:
 		_apply_build(b)
+	if result.ok and not result.builds.is_empty():
+		_close_after_build()
+
+
+## A right command closes the terminal a moment later, so you see what it built and can move on.
+var _close_token := 0
+
+
+func _close_after_build() -> void:
+	_close_token += 1
+	var token := _close_token
+	get_tree().create_timer(0.7).timeout.connect(func():
+		if token == _close_token and terminal.is_open and not _done and terminal._line.text.is_empty():
+			terminal.close())
 
 
 func _station_for(words: Array[String]) -> int:
@@ -390,12 +410,15 @@ func _fly_doc(file: String, piece: CodePiece) -> void:
 		s.queue_free())
 
 
+var star_taken := false
+
+
 func _win() -> void:
 	_done = true
 	player.stop()
 	terminal.close()
-	Sfx.play("win")
-	fx.burst(player.position + Vector2(0, -10), Pal.GOLD, 30)
+	star_taken = true
+	_play_star_pickup()
 	hud.toast("GOAL REACHED!", Pal.GOLD, 2.0)
 	var stars := 3 if hud.errors == 0 else (2 if hud.errors <= 3 else 1)
 	Save.record(def.id, stars, "done")
@@ -403,7 +426,37 @@ func _win() -> void:
 		"level": def.id, "name": def.name, "goal_kind": def.goal_kind, "stars": stars, "errors": hud.errors,
 		"time": hud.elapsed, "commands": _commands, "commits": repo.commits.size() - _base_commits,
 	}
-	get_tree().create_timer(1.6).timeout.connect(func(): finished.emit(result))
+	get_tree().create_timer(2.6).timeout.connect(func(): finished.emit(result))
+
+
+## The star hops into the player's hands, the player holds it up, then walks in the door.
+func _play_star_pickup() -> void:
+	var g := goal_point()
+	var star := Sprite2D.new()
+	star.texture = Sprites.star()
+	star.position = g
+	star.z_index = 6
+	add_child(star)
+	Sfx.play("key")
+	var head := player.position + Vector2(0, -26)
+	var tw := create_tween()
+	tw.tween_property(star, "position", head + Vector2(0, -8), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(star, "rotation", TAU, 0.35)
+	tw.parallel().tween_property(star, "scale", Vector2(1.6, 1.6), 0.35)
+	tw.tween_callback(func():
+		Sfx.play("win")
+		fx.burst(star.position, Pal.GOLD, 30)
+		player.cheer())
+	tw.tween_property(star, "position", head, 0.25).set_trans(Tween.TRANS_BACK)
+	tw.parallel().tween_property(star, "scale", Vector2(1.2, 1.2), 0.25)
+	tw.tween_interval(0.7)
+	# Into the house: the player and the star shrink and fade at the door.
+	var door := g + Vector2(0, 12)
+	tw.tween_property(player, "position:x", door.x, 0.25)
+	tw.parallel().tween_property(star, "position", door + Vector2(0, -16), 0.25)
+	tw.tween_property(player, "modulate:a", 0.0, 0.35)
+	tw.parallel().tween_property(star, "modulate:a", 0.0, 0.35)
+	tw.parallel().tween_property(star, "scale", Vector2(0.3, 0.3), 0.35)
 
 
 func _toggle_pause() -> void:

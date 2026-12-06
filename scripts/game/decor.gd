@@ -36,6 +36,24 @@ func _draw() -> void:
 		_cloud(def.cloud, def.goal_x, repo.is_pushed())
 	else:
 		_vault(level.islands()[def.goal_island], def.goal_x, repo.commits.size() > 0)
+	_goal_star()
+
+
+## The star at the house door: faint until every step is done, then bright and bobbing.
+func _goal_star() -> void:
+	if level.star_taken:
+		return
+	var g := level.goal_point()
+	var ready := level.next_step() == ""
+	var tex := Sprites.star()
+	var bob := round(sin(_time * 4.0) * 2.0) if ready else 0.0
+	var at := g - tex.get_size() * 0.5 + Vector2(0, bob)
+	if ready:
+		var glow := 0.25 + 0.15 * sin(_time * 5.0)
+		draw_rect(Rect2(g - Vector2(7, 7) + Vector2(0, bob), Vector2(14, 14)), Color(Pal.GOLD, glow))
+		draw_texture(tex, at)
+	else:
+		draw_texture(tex, at, Color(1, 1, 1, 0.3))
 
 
 func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
@@ -139,9 +157,6 @@ func _vault(island: Rect2, goal_x: float, saved: bool) -> void:
 	draw_rect(banner.grow(1), Pal.INK)
 	draw_rect(banner, Pal.PAPER)
 	PixelFont.draw_centered(self, banner.get_center().x, banner.position.y + 2, "LOCAL REPO", Pal.SOIL)
-	if saved:
-		var gy: float = base - 62 + round(sin(_time * 4.0) * 2.0)
-		draw_texture(Sprites.star(), Vector2(goal_x + 18, gy))
 
 
 func _cloud(r: Rect2, goal_x: float, pushed: bool) -> void:
@@ -188,9 +203,6 @@ func _cloud(r: Rect2, goal_x: float, pushed: bool) -> void:
 		draw_rect(Rect2(p - Vector2(3, 0), Vector2(7, 7)), Pal.INK)
 		draw_rect(Rect2(p - Vector2(2, -1), Vector2(5, 5)), Pal.PURPLE if i < n else Pal.NIGHT_2)
 	PixelFont.draw(self, Vector2(r.position.x + 14, base_y - 24), "origin", Color(Pal.DUSK, 0.9))
-	if pushed:
-		var gy: float = base_y - 18 + round(sin(_time * 4.0) * 2.0)
-		draw_texture(Sprites.star(), Vector2(goal_x - 3, gy))
 
 
 func _disc(center: Vector2, rad: int, c: Color) -> void:

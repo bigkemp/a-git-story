@@ -95,9 +95,11 @@ func _start(id: int) -> Level:
 
 
 func _finish(level: Level, name: String) -> void:
-	await wait(0.4)
+	await wait(0.3)
 	await shot(name + "_goal")
-	await wait(2.4)
+	await wait(0.4)
+	await shot(name + "_star")
+	await wait(2.8)
 	print("level %d finished: %s" % [level.def.id, level._done])
 	await shot(name + "_results")
 
@@ -123,7 +125,7 @@ func _level_1() -> void:
 	await close(level)
 	await shot("L1_c_raft")
 	await _ride(level, level.movers["raft"], 700.0)
-	await _walk_to(level, 770.0)
+	await _walk_goal(level)
 	await _finish(level, "L1_d")
 
 
@@ -140,7 +142,7 @@ func _level_2() -> void:
 	await close(level)
 	await shot("L2_c_lift")
 	await _ride(level, level.movers["lift"], 440.0)
-	await _walk_to(level, 530.0)
+	await _walk_goal(level)
 	await _finish(level, "L2_d")
 
 
@@ -161,8 +163,13 @@ func _level_3() -> void:
 	await cmd(level, "git push")
 	await close(level)
 	await _ride(level, level.movers["lift"], 960.0)
-	await _walk_to(level, 1070.0)
+	await _walk_goal(level)
 	await _finish(level, "L3_c")
+
+
+func _walk_goal(level: Level) -> void:
+	await _walk_to(level, level.goal_point().x - 4.0)
+	await wait(0.3)
 
 
 func _press(action: String, on: bool) -> void:
@@ -178,7 +185,7 @@ func _walk_to(level: Level, x: float) -> void:
 	var stuck := 0.0
 	var last_x := p.position.x
 	var t := 0.0
-	while p.position.x < x and t < 12.0:
+	while p.position.x < x and t < 12.0 and not level._done:
 		_press("move_right", true)
 		var dt := get_physics_process_delta_time()
 		if p.is_on_wall() or (p.is_on_floor() and absf(p.position.x - last_x) < 0.2):
