@@ -118,7 +118,7 @@ class PropLayer:
 					elif roll < 0.52:
 						kind = "mushroom"
 					elif roll < 0.6:
-						kind = "lantern"
+						kind = "torch" if rng.randf() < 0.6 else "lantern"
 					elif roll < 0.66:
 						kind = "crate"
 					elif roll < 0.72:
@@ -126,6 +126,12 @@ class PropLayer:
 					if kind != "":
 						_props.append([kind, Vector2(round(x), r.position.y), rng.randf() * TAU])
 				x += rng.randf_range(12.0, 22.0)
+			# Banners hang on tall walls, one every so often.
+			if r.size.y > 40.0 and r.size.x >= 64.0:
+				var bx := r.position.x + 14.0
+				while bx < r.end.x - 20.0:
+					_props.append(["banner", Vector2(round(bx), r.position.y + 12), rng.randf() * TAU])
+					bx += rng.randf_range(70.0, 120.0)
 
 	func _process(delta: float) -> void:
 		_time += delta
@@ -170,6 +176,30 @@ class PropLayer:
 					draw_rect(Rect2(at.x, at.y - 3, 6, 3), Pal.INK)
 					draw_rect(Rect2(at.x + 1, at.y - 3, 4, 2), Pal.STONE_LIGHT)
 					draw_rect(Rect2(at.x + 1, at.y - 3, 2, 1), Pal.STONE_TOP)
+				"torch":
+					var fl := sin(_time * 11.0 + ph) * 0.5 + sin(_time * 7.3 + ph * 3.0) * 0.5
+					draw_rect(Rect2(at.x, at.y - 10, 3, 10), Pal.INK)
+					draw_rect(Rect2(at.x + 1, at.y - 10, 1, 10), Pal.WOOD_DARK)
+					draw_rect(Rect2(at.x - 1, at.y - 12, 5, 3), Pal.INK)
+					draw_rect(Rect2(at.x, at.y - 12, 3, 2), Pal.STONE_LIGHT)
+					var fh: float = 5.0 + round(fl * 1.5)
+					draw_rect(Rect2(at.x - 6, at.y - 22, 15, 14), Color(Pal.ORANGE, 0.07 + 0.03 * fl))
+					draw_rect(Rect2(at.x - 3, at.y - 18, 9, 8), Color(Pal.ORANGE, 0.12))
+					draw_rect(Rect2(at.x, at.y - 12 - fh, 3, fh), Pal.ORANGE)
+					draw_rect(Rect2(at.x + 1, at.y - 12 - fh + 1, 1, fh - 2), Pal.YELLOW)
+					if fl > 0.6:
+						draw_rect(Rect2(at.x + 1, at.y - 14 - fh, 1, 1), Pal.YELLOW)
+				"banner":
+					var sway := round(sin(_time * 1.6 + ph) * 1.0)
+					var col: Color = [Pal.RUST, Pal.NAVY, Color("6a4fc4"), Pal.MOSS_DARK][int(ph * 10.0) % 4]
+					draw_rect(Rect2(at.x - 2, at.y - 1, 14, 2), Pal.INK)
+					draw_rect(Rect2(at.x - 1, at.y - 1, 12, 1), Pal.GOLD)
+					draw_rect(Rect2(at.x - 1, at.y + 1, 12, 18), Pal.INK)
+					draw_rect(Rect2(at.x, at.y + 1, 10, 17), col)
+					draw_rect(Rect2(at.x + sway, at.y + 18, 4, 3), col)
+					draw_rect(Rect2(at.x + 6 + sway, at.y + 18, 4, 3), col)
+					draw_rect(Rect2(at.x + 3, at.y + 6, 4, 4), Pal.GOLD)
+					draw_rect(Rect2(at.x + 4, at.y + 7, 2, 2), col.lightened(0.3))
 				"lantern":
 					var flick := 0.75 + 0.25 * sin(_time * 9.0 + ph) * sin(_time * 3.7 + ph * 2.0)
 					draw_rect(Rect2(at.x + 1, at.y - 14, 1, 14), Pal.INK)

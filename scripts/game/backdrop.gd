@@ -104,32 +104,40 @@ func _draw() -> void:
 	draw_rect(Rect2(0, vp.y, vp.x, 2000), Pal.VOID)
 
 
+## A far ridge of castles: towers with battlements, lit windows that flicker, and flags.
 func _server_city(scroll: float, vp: Vector2, base: float) -> void:
 	var span := 1200.0
+	var wall := Color("262650")
 	for t in _towers:
-		var x: float = fposmod(t[0] - scroll, span) - 40.0
+		var x: float = round(fposmod(t[0] - scroll, span) - 40.0)
 		if x > vp.x or x + t[1] < 0:
 			continue
 		var w: int = t[1]
 		var h: int = t[2]
 		var top := base - h
-		draw_rect(Rect2(round(x), top, w, vp.y - top), Color("262650"))
-		draw_rect(Rect2(round(x), top, w, 1), Color("34346a"))
-		# Racks: rows of tiny LEDs, some blinking.
-		var row := 0
-		for y in range(int(top) + 4, int(base) + 10, 5):
-			for i in range(int(w / 4)):
-				var seed: float = t[3] + row * 7.0 + i * 3.0
-				var lit := sin(_time * (0.6 + fmod(seed, 1.7)) + seed) > 0.55
-				if fmod(seed, 3.0) < 1.0:
-					continue
-				var c := Pal.GREEN if fmod(seed, 5.0) < 3.5 else Pal.ORANGE
-				draw_rect(Rect2(round(x) + 1 + i * 4, y, 2, 1), Color(c, 0.85 if lit else 0.18))
-			row += 1
+		draw_rect(Rect2(x, top, w, vp.y - top), wall)
+		# Battlements.
+		for i in range(0, w, 4):
+			if (i / 4) % 2 == 0:
+				draw_rect(Rect2(x + i, top - 3, 3, 3), wall)
+		# Pointed roof on the tall ones, with a flag.
 		if h > 30:
-			draw_rect(Rect2(round(x) + w * 0.5, top - 6, 1, 6), Color("262650"))
-			if int(_time * 1.5 + t[3]) % 2 == 0:
-				draw_rect(Rect2(round(x) + w * 0.5, top - 7, 1, 1), Pal.RED)
+			for i in 6:
+				draw_rect(Rect2(x + w * 0.5 - 6 + i, top - 4 - i * 2, 12 - i * 2, 2), Color("2e2e60"))
+			var fx := x + w * 0.5
+			draw_rect(Rect2(fx, top - 22, 1, 8), wall)
+			var wave := int(_time * 3.0 + t[3]) % 2
+			draw_rect(Rect2(fx + 1, top - 22, 5, 3 - wave), Pal.RUST)
+		# Windows: warm, some flickering.
+		var row := 0
+		for y in range(int(top) + 6, int(base) + 6, 9):
+			for i in range(int(w / 6)):
+				var seed: float = t[3] + row * 7.0 + i * 3.0
+				if fmod(seed, 3.0) < 1.2:
+					continue
+				var lit := sin(_time * (0.3 + fmod(seed, 0.9)) + seed) > -0.3
+				draw_rect(Rect2(x + 2 + i * 6, y, 2, 3), Color(Pal.ORANGE if fmod(seed, 2.0) < 1.0 else Pal.YELLOW, 0.75 if lit else 0.15))
+			row += 1
 
 
 func _hills(scroll: float, vp: Vector2, base: float, amp: float, color: Color, period: float) -> void:

@@ -6,19 +6,20 @@ extends Object
 
 static var _cache := {}
 
+## A young wizard: pointed hat with a gold star, hooded face with glowing eyes, a blue robe.
 const HERO_COLORS := {
-	"#": "0c0a09", "O": "e07a3d", "o": "c4522a", "K": "1c1613", "W": "f2f2f2",
-	"B": "3d8bfd", "b": "2a4a6a", "S": "3a312c", "Y": "f0c14a",
+	"#": "0c0a09", "O": "c4522a", "o": "8a3a22", "K": "1c1613", "W": "f0f0a0",
+	"B": "3d6bcd", "b": "2a3a6a", "S": "3a312c", "Y": "f0c14a", "P": "6a4fc4",
 }
 
 const HERO_HEAD := [
-	".....##.....",
-	"....#YY#....",
-	"...######...",
-	"..#OOOOOO#..",
-	".#OOOOOOOO#.",
+	".......##...",
+	"......#PP#..",
+	".....#PPP#..",
+	"....#PPPPP#.",
+	"...#PPYPPPP#",
+	".###########",
 	".#OKKKKKKo#.",
-	".#OKKWKKWo#.",
 	".#OKKWKKWo#.",
 	".#ooKKKKoo#.",
 	"..##oooo##..",
@@ -54,16 +55,16 @@ const HERO_POSES := {
 }
 
 const DOC := [
-	"######..",
-	"#PPPP##.",
-	"#PPPP#p#",
-	"#PLLLpp#",
-	"#PPPPPP#",
-	"#PLLLLP#",
-	"#PPPPPP#",
-	"#PLLLLP#",
-	"#PPPPPP#",
-	"########",
+	".######.",
+	"#pPPPPp#",
+	".#PPPP#.",
+	".#PLLP#.",
+	".#PPPP#.",
+	".#PLLP#.",
+	".#PPPP#.",
+	".#PLLP#.",
+	"#pPPPPp#",
+	".######.",
 ]
 const DOC_COLORS := {"#": "0c0a09", "P": "e7d7b1", "p": "b8a47e", "L": "8f7d5c"}
 
@@ -94,8 +95,8 @@ const LOCK_COLORS := {"#": "0c0a09", ".": "", "G": "8a8a96"}
 ## The hero is 12x16: a spare row on top lets the body bob without changing the sprite's size.
 ## Your companions: the hero's shape in their own colours.
 const FRIEND_COLORS := {
-	"MIRA": {"O": "d27bff", "o": "9a4fc4", "B": "3ecf8e", "b": "2c7a5a", "Y": "f0c14a"},
-	"SAM": {"O": "7ec8ff", "o": "3d8bfd", "B": "e0b15a", "b": "8d6b4a", "Y": "f2f2f2"},
+	"MIRA": {"O": "3ecf8e", "o": "2c7a5a", "B": "5a8f6e", "b": "2c4a3e", "Y": "e7d7b1", "P": "2c7a5a", "W": "a8f0d0"},
+	"SAM": {"O": "8d6b4a", "o": "6e5a3a", "B": "c4522a", "b": "8a3a22", "Y": "f2f2f2", "P": "8a8a96", "W": "ffd080"},
 }
 
 
@@ -110,8 +111,7 @@ static func hero(pose: String, blink: bool = false, who: String = "") -> Texture
 	var spec: Array = HERO_POSES.get(pose, HERO_POSES["idle"])
 	var top: Array = HERO_HEAD.duplicate()
 	if blink:
-		top[6] = ".#OKKKKKKo#."
-		top[7] = ".#OKKWKKWo#."
+		top[7] = ".#OKKKKKKo#."
 	if spec[0] == "up":
 		top[8] = "O#ooKKKKoo#O"
 		top[9] = "#O##oooo##O#"

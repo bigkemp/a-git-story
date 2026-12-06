@@ -176,21 +176,29 @@ func _station_marker() -> void:
 		return
 	var r: Rect2 = level.stand_rect(next)
 	var at := Vector2(r.end.x - 9, r.position.y)
-	# Post with a little foot.
-	draw_rect(Rect2(at.x - 3, at.y - 2, 7, 2), Pal.INK)
-	draw_rect(Rect2(at.x - 2, at.y - 2, 5, 1), Pal.STONE_LIGHT)
-	draw_rect(Rect2(at.x - 1, at.y - 14, 3, 14), Pal.INK)
-	draw_rect(Rect2(at.x, at.y - 14, 1, 14), Pal.STONE_LIGHT)
-	var screen := Rect2(at.x - 8, at.y - 26, 18, 13)
+	# A rune stone: the place where words have power.
+	var stone := Rect2(at.x - 7, at.y - 22, 15, 22)
 	var pulse := 0.5 + 0.5 * sin(_time * 3.0)
-	draw_rect(screen.grow(4), Color(Pal.GREEN, 0.06 + 0.06 * pulse))
-	draw_rect(screen.grow(2), Color(Pal.GREEN, 0.08 + 0.08 * pulse))
-	draw_rect(screen.grow(1), Pal.INK)
-	draw_rect(screen, Pal.SOIL)
-	draw_rect(Rect2(screen.position, Vector2(screen.size.x, 1)), Pal.STONE_HI)
-	PixelFont.draw(self, screen.position + Vector2(2, 3), ">", Pal.GREEN)
+	draw_rect(stone.grow(5), Color(Pal.GREEN, 0.04 + 0.05 * pulse))
+	draw_rect(stone.grow(2), Color(Pal.GREEN, 0.06 + 0.07 * pulse))
+	draw_rect(stone.grow(1), Pal.INK)
+	draw_rect(stone, Pal.STONE_LIGHT)
+	draw_rect(Rect2(stone.position.x, stone.position.y, 1, stone.size.y), Pal.STONE_TOP)
+	draw_rect(Rect2(stone.end.x - 2, stone.position.y + 1, 2, stone.size.y - 1), Pal.STONE_HI)
+	# Rounded top.
+	draw_rect(Rect2(stone.position.x - 1, stone.position.y - 1, 2, 2), Color(0, 0, 0, 0))
+	draw_rect(Rect2(stone.position.x + 2, stone.position.y - 3, stone.size.x - 4, 3), Pal.INK)
+	draw_rect(Rect2(stone.position.x + 3, stone.position.y - 2, stone.size.x - 6, 2), Pal.STONE_LIGHT)
+	var screen := Rect2(at.x - 8, at.y - 26, 18, 13)
+	var rune := Color(Pal.GREEN, 0.6 + 0.4 * pulse)
+	PixelFont.draw(self, Vector2(stone.position.x + 2, stone.position.y + 5), ">", rune)
 	if int(_time * 2.0) % 2 == 0:
-		draw_rect(Rect2(screen.position + Vector2(9, 9), Vector2(5, 1)), Pal.GREEN)
+		draw_rect(Rect2(stone.position.x + 8, stone.position.y + 11, 4, 1), rune)
+	draw_rect(Rect2(stone.position.x + 3, stone.position.y + 16, 9, 1), Color(Pal.GREEN, 0.3))
+	# Motes of light rising off it.
+	for i in 3:
+		var k := fposmod(_time * 0.6 + i * 0.33, 1.0)
+		draw_rect(Rect2(at.x - 5 + i * 5, at.y - 24 - k * 16, 1, 1), Color(Pal.GREEN, 1.0 - k))
 	if level._station_here() >= next or absf(level.player.position.x - at.x) < 40.0:
 		return
 	var bob := round(absf(sin(_time * 4.0)) * -4.0)
