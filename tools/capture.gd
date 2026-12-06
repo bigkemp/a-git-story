@@ -125,7 +125,11 @@ func _level_1() -> void:
 	var got := level.terminal.lines.filter(func(l): return l[1] == "cmd").map(func(l): return l[0])
 	print("typed by keys: add=", got.any(func(t): return t.ends_with("git add README.md")), " status=", got.any(func(t): return t.ends_with("git status")))
 	await wait(0.6)
+	level.terminal.open()
+	level.terminal._line.text = "git "
+	await wait(0.3)
 	await shot("L1_b_terminal")
+	level.terminal._line.text = ""
 	await cmd(level, "git add app.js")
 	await close(level)
 	await _walk_to(level, 480.0)

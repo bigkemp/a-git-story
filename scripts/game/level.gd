@@ -133,6 +133,9 @@ func _ready() -> void:
 		add_child(touch_layer)
 		touch = TouchControls.new()
 		touch_layer.add_child(touch)
+		touch.terminal_pressed.connect(func():
+			if not terminal.is_open and not _done:
+				terminal.open())
 
 	var term_layer := CanvasLayer.new()
 	term_layer.layer = 8
@@ -181,6 +184,8 @@ func _physics_process(delta: float) -> void:
 	if not _done:
 		hud.elapsed += delta
 	player.controls_enabled = not terminal.is_open and not _done
+	if touch:
+		touch.blocked_rects = [hud.pause_rect]
 	var target := player.position + Vector2(0, -24)
 	if _focus_t > 0.0:
 		_focus_t -= delta

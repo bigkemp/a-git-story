@@ -1,75 +1,147 @@
 class_name TouchControls
 extends Node2D
 
-## On-screen buttons for phones and tablets: left, right and jump at the bottom corners, and a
-## terminal button. They press the same input actions as the keyboard.
+## Phone and tablet controls, made for thumbs rather than tiny buttons:
+## - left half of the screen: a floating stick. Put a thumb down anywhere and slide left/right.
+## - right half: touch anywhere to jump (hold for a higher jump).
+## - a big ">_ TERMINAL" button at the bottom middle.
+## They press the same input actions as the keyboard.
 
-var _buttons := {}
+signal terminal_pressed
 
+const DEAD := 7.0        # px of slide before the stick moves you
+const REACH := 26.0      # the stick's base follows the thumb past this, so turning around is quick
+const TERM_SIZE := Vector2(92, 26)
 
-func _ready() -> void:
-	_add("left", "move_left", "<", Pal.STONE_HI)
-	_add("right", "move_right", ">", Pal.STONE_HI)
-	_add("jump", "jump", "^", Pal.shade(Pal.GREEN, 0.35))
-	_add("term", "terminal", ">_", Pal.NIGHT_2)
-	get_viewport().size_changed.connect(_layout)
-	_layout()
-
-
-func _add(id: String, action: String, glyph: String, color: Color) -> void:
-	var b := TouchScreenButton.new()
-	b.action = action
-	b.texture_normal = _texture(glyph, color, false)
-	b.texture_pressed = _texture(glyph, color, true)
-	var shape := CircleShape2D.new()
-	shape.radius = 22
-	b.shape = shape
-	b.shape_centered = true
-	b.passby_press = id != "term"
-	b.visibility_mode = TouchScreenButton.VISIBILITY_ALWAYS
-	add_child(b)
-	_buttons[id] = b
+## Taps inside these are left alone (the HUD's pause button).
+var blocked_rects: Array = []
+var enabled := true
+var _stick_finger := -1
+var _stick_origin := Vector2.ZERO
+var _stick_pos := Vector2.ZERO
+var _jump_finger := -1
+var _term_finger := -1
+var _term_rect := Rect2()
+var _time := 0.0
+var _used := false
 
 
-func _layout() -> void:
+func _process(delta: float) -> void:
+	_time += delta
 	var vp := get_viewport_rect().size
-	var s := 32.0
-	_buttons["left"].position = Vector2(10, vp.y - s - 10)
-	_buttons["right"].position = Vector2(10 + s + 10, vp.y - s - 10)
-	_buttons["jump"].position = Vector2(vp.x - s - 10, vp.y - s - 10)
-	_buttons["term"].position = Vector2(vp.x - s * 2 - 22, vp.y - s - 4)
+	_term_rect = Rect2(Vector2(round(vp.x * 0.5 - TERM_SIZE.x * 0.5), vp.y - TERM_SIZE.y - 6), TERM_SIZE)
+	queue_redraw()
 
 
 func set_moving_visible(v: bool) -> void:
-	for id in ["left", "right", "jump", "term"]:
-		_buttons[id].visible = v
+	enabled = v
+	visible = v
+	if not v:
+		_release_all()
 
 
-func _texture(glyph: String, color: Color, pressed: bool) -> Texture2D:
-	var n := 32
-	var image := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var c := Vector2(n * 0.5 - 0.5, n * 0.5 - 0.5)
-	for y in n:
-		for x in n:
-			var d := Vector2(x, y).distance_to(c)
-			if d <= 15.5:
-				var col := Pal.INK
-				if d <= 14.0:
-					col = color.lightened(0.25) if pressed else color
-					if y < 10 and d <= 13.0:
-						col = col.lightened(0.12)
-				image.set_pixel(x, y, Color(col, 0.85 if not pressed else 0.95))
-	# Glyph, 2x pixel font, centred.
-	var gw := PixelFont.width(glyph, 2)
-	var ox := int((n - gw) / 2.0)
-	var oy := 9 + (1 if pressed else 0)
-	var i := 0
-	for ch in glyph:
-		var rows: Array = PixelFont.GLYPHS.get(ch, [])
-		for ry in rows.size():
-			var line: String = rows[ry]
-			for rx in 5:
-				if line.substr(rx, 1) == "#":
-					image.fill_rect(Rect2i(ox + i * PixelFont.ADVANCE * 2 + rx * 2, oy + ry * 2, 2, 2), Pal.WHITE)
-		i += 1
-	return ImageTexture.create_from_image(image)
+func _release_all() -> void:
+	_stick_finger = -1
+	_jump_finger = -1
+	_term_finger = -1
+	Input.action_release("move_left")
+	Input.action_release("move_right")
+	Input.action_release("jump")
+
+
+func _input(event: InputEvent) -> void:
+	if not enabled:
+		return
+	var vp := get_viewport_rect().size
+	if event is InputEventScreenTouch:
+		var i: int = event.index
+		var p: Vector2 = event.position
+		if event.pressed:
+			for r in blocked_rects:
+				if (r as Rect2).has_point(p):
+					return
+			if _term_rect.grow(4).has_point(p):
+				_term_finger = i
+				get_viewport().set_input_as_handled()
+				return
+			_used = true
+			if p.x < vp.x * 0.5:
+				if _stick_finger < 0:
+					_stick_finger = i
+					_stick_origin = p
+					_stick_pos = p
+			elif _jump_finger < 0:
+				_jump_finger = i
+				Input.action_press("jump")
+			get_viewport().set_input_as_handled()
+		else:
+			if i == _term_finger:
+				_term_finger = -1
+				if _term_rect.grow(10).has_point(p):
+					Sfx.play("click")
+					terminal_pressed.emit()
+			elif i == _stick_finger:
+				_stick_finger = -1
+				Input.action_release("move_left")
+				Input.action_release("move_right")
+			elif i == _jump_finger:
+				_jump_finger = -1
+				Input.action_release("jump")
+	elif event is InputEventScreenDrag and event.index == _stick_finger:
+		_stick_pos = event.position
+		var dx := _stick_pos.x - _stick_origin.x
+		if absf(dx) > REACH:
+			_stick_origin.x = _stick_pos.x - signf(dx) * REACH
+		_set_dir(dx)
+		get_viewport().set_input_as_handled()
+
+
+func _set_dir(dx: float) -> void:
+	if dx < -DEAD:
+		Input.action_release("move_right")
+		Input.action_press("move_left")
+	elif dx > DEAD:
+		Input.action_release("move_left")
+		Input.action_press("move_right")
+	else:
+		Input.action_release("move_left")
+		Input.action_release("move_right")
+
+
+func _draw() -> void:
+	var vp := get_viewport_rect().size
+	# The stick: where your thumb went down, and the knob following it.
+	if _stick_finger >= 0:
+		_ring(_stick_origin, REACH + 6, Color(Pal.PAPER, 0.25))
+		var knob := _stick_origin + Vector2(clampf(_stick_pos.x - _stick_origin.x, -REACH, REACH), 0)
+		_disc(knob, 12, Color(Pal.PAPER, 0.55))
+	elif not _used or _time < 6.0:
+		# Until the first touch: show where things are.
+		var c := Vector2(58, vp.y - 40)
+		_ring(c, 30, Color(Pal.PAPER, 0.18))
+		PixelFont.draw_centered(self, c.x, c.y - 4, "< SLIDE >", Color(Pal.PAPER, 0.6), 1, Pal.INK)
+		var j := Vector2(vp.x - 58, vp.y - 40)
+		_ring(j, 30, Color(Pal.GREEN, 0.25))
+		PixelFont.draw_centered(self, j.x, j.y - 4, "TAP: JUMP", Color(Pal.GREEN, 0.75), 1, Pal.INK)
+	if _jump_finger >= 0:
+		_disc(Vector2(vp.x - 58, vp.y - 40), 14, Color(Pal.GREEN, 0.35))
+	# Terminal button.
+	var r := _term_rect
+	var pressed := _term_finger >= 0
+	draw_rect(Rect2(r.position + Vector2(0, 3), r.size), Pal.INK)
+	draw_rect(r.grow(1), Pal.INK)
+	var col := Pal.NIGHT_2.lightened(0.2) if pressed else Pal.NIGHT_2
+	draw_rect(Rect2(r.position + Vector2(0, 1 if pressed else 0), r.size), Color(col, 0.92))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Pal.NIGHT_2.lightened(0.3))
+	var pulse := 0.75 + 0.25 * sin(_time * 4.0)
+	PixelFont.draw_centered(self, r.get_center().x, r.position.y + 9 + (1 if pressed else 0), ">_ TERMINAL", Color(Pal.GREEN, pulse))
+
+
+func _ring(c: Vector2, rad: float, col: Color) -> void:
+	draw_arc(c, rad, 0, TAU, 32, Pal.INK, 3.0)
+	draw_arc(c, rad, 0, TAU, 32, col, 1.5)
+
+
+func _disc(c: Vector2, rad: float, col: Color) -> void:
+	draw_circle(c, rad + 1, Pal.INK)
+	draw_circle(c, rad, col)

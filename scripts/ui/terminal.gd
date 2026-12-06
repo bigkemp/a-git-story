@@ -56,7 +56,10 @@ func _ready() -> void:
 
 
 func panel_height() -> int:
-	return TOUCH_PANEL_H if touch_mode else PANEL_H
+	if touch_mode:
+		var vh := size.y if size.y > 100.0 else get_viewport_rect().size.y
+		return maxi(TOUCH_PANEL_H, int(vh * 0.78))
+	return PANEL_H
 
 
 func open() -> void:
@@ -151,6 +154,85 @@ func _input(event: InputEvent) -> void:
 		_focus_input()
 
 
+## Touch chips that fit what's typed so far: after "git", its subcommands; after "git switch",
+## the branch names; and so on. Falls back to the level's own chips.
+func suggest() -> Array:
+	var w := GitRepo.tokenize(_line.text)
+	var files: Array = words.filter(func(x): return str(x).contains("."))
+	var branch_names: Array = words.filter(func(x): return not str(x).contains("."))
+	var subs: Array = chips.filter(func(c): return c in ["init", "clone", "remote", "add", "commit", "push", "status", "log", "branch", "switch", "checkout", "merge", "restore"])
+	if w.is_empty():
+		var first: Array = ["git"]
+		if "gh" in chips:
+			first.append("gh")
+		if "cat" in chips:
+			first.append("cat")
+		first.append_array(["hint", "clear"])
+		return first
+	var last: String = w[w.size() - 1]
+	if w[0] == "gh":
+		if w.size() == 1:
+			return ["pr"]
+		if w.size() == 2:
+			return ["create", "merge", "status"]
+		return []
+	if w[0] == "cat":
+		return files if w.size() == 1 else []
+	if w[0] != "git":
+		return chips
+	if w.size() == 1:
+		var s: Array = subs.duplicate()
+		for extra in ["status", "log"]:
+			if not extra in s:
+				s.append(extra)
+		return s
+	var sub: String = w[1]
+	match sub:
+		"add":
+			return ["."] + files
+		"commit":
+			if last in ["-m", "-am"]:
+				return ["\"msg\""]
+			return ["-m", "-am"] if w.size() == 2 else []
+		"push":
+			if w.size() == 2:
+				return ["-u", "origin"]
+			if last == "-u":
+				return ["origin"]
+			if last == "origin":
+				return branch_names
+			return []
+		"remote":
+			if w.size() == 2:
+				return ["add", "-v", "set-url"]
+			if last in ["add", "set-url"]:
+				return ["origin"]
+			if last == "origin":
+				return ["URL"]
+			return []
+		"clone":
+			return ["URL"] if w.size() == 2 else []
+		"switch":
+			if w.size() == 2:
+				return ["-c"] + branch_names
+			return ["feature", "fix"] if last == "-c" else []
+		"branch":
+			return ["feature", "-d"] + branch_names if w.size() == 2 else branch_names
+		"checkout":
+			if w.size() == 2:
+				return ["--ours", "--theirs", "-b"] + branch_names
+			if last in ["--ours", "--theirs"]:
+				return files
+			return ["feature", "fix"] if last == "-b" else []
+		"merge":
+			return branch_names + ["--abort"] if w.size() == 2 else []
+		"log":
+			return ["--oneline"] if w.size() == 2 else []
+		"init", "status":
+			return []
+	return chips
+
+
 ## Tab completes the last word against the words this level knows.
 func _complete() -> void:
 	var words: Array = ["git", "gh", "init", "clone", "remote", "add", "commit", "push", "status", "log", "branch", "switch", "checkout", "merge", "restore", "--ours", "--theirs", "--abort", "pr", "create", "origin", "main", "README.md", "app.js", GitRepo.REMOTE_URL, "help", "hint", "clear", "cat", "echo"]
@@ -241,35 +323,45 @@ func _draw() -> void:
 		var c: Color = [Pal.RED, Pal.YELLOW, Pal.GREEN][i]
 		draw_rect(Rect2(bar.position + Vector2(5 + i * 7, 3), Vector2(5, 5)), c)
 	PixelFont.draw_centered(self, w * 0.5, bar.position.y + 2, "bash - ~/hello-world", Pal.PAPER_SHADE)
-	_close_rect = Rect2(bar.end.x - 34, bar.position.y, 34, 11)
-	PixelFont.draw_right(self, bar.end.x - 4, bar.position.y + 2, "ESC x" if not touch_mode else "CLOSE", Pal.DUSK)
+	if touch_mode:
+		# A real button: big enough for a thumb, hanging off the title bar.
+		_close_rect = Rect2(bar.end.x - 70, bar.position.y, 70, 22)
+		draw_rect(_close_rect.grow(1), Pal.INK)
+		draw_rect(_close_rect, Pal.shade(Pal.RED, 0.45))
+		PixelFont.draw_centered(self, _close_rect.get_center().x, _close_rect.position.y + 4, "CLOSE", Pal.WHITE, 2)
+	else:
+		_close_rect = Rect2(bar.end.x - 34, bar.position.y, 34, 11)
+		PixelFont.draw_right(self, bar.end.x - 4, bar.position.y + 2, "ESC x", Pal.DUSK)
 	# Layout from the bottom up: chips, input line, output.
 	var bottom := panel.end.y - 3
 	_chip_rects.clear()
 	if touch_mode:
 		bottom = _draw_chips(panel, bottom)
-	var input_y := bottom - LINE_H - 1
-	draw_rect(Rect2(panel.position.x + 2, input_y - 2, panel.size.x - 4, LINE_H + 3), Pal.DARK)
+	# On phones the line you're building is drawn twice as big.
+	var sc := 2 if touch_mode else 1
+	var lh := LINE_H * sc
+	var input_y := bottom - lh - 1
+	draw_rect(Rect2(panel.position.x + 2, input_y - 2 * sc, panel.size.x - 4, lh + 3 * sc), Pal.DARK)
 	var prompt := "$ "
-	PixelFont.draw(self, Vector2(panel.position.x + 6, input_y), prompt, Pal.GREEN)
-	var max_chars := int((panel.size.x - 24) / PixelFont.ADVANCE) - 2
+	PixelFont.draw(self, Vector2(panel.position.x + 6, input_y), prompt, Pal.GREEN, sc)
+	var max_chars := int((panel.size.x - 24) / (PixelFont.ADVANCE * sc)) - 2
 	var shown := _line.text
 	var caret := _line.caret_column
 	var first := 0
 	if shown.length() > max_chars:
 		first = maxi(0, caret - max_chars)
 		shown = shown.substr(first, max_chars)
-	var tx := panel.position.x + 6 + PixelFont.width(prompt) + PixelFont.GAP
-	PixelFont.draw(self, Vector2(tx, input_y), shown, Pal.WHITE)
+	var tx := panel.position.x + 6 + PixelFont.width(prompt, sc) + PixelFont.GAP * sc
+	PixelFont.draw(self, Vector2(tx, input_y), shown, Pal.WHITE, sc)
 	if is_open and int(_time * 2.5) % 2 == 0:
-		var cx := tx + (caret - first) * PixelFont.ADVANCE
-		draw_rect(Rect2(cx, input_y - 1, 5, 9), Color(Pal.GREEN, 0.8))
+		var cx := tx + (caret - first) * PixelFont.ADVANCE * sc
+		draw_rect(Rect2(cx, input_y - 1, 5 * sc, 9 * sc), Color(Pal.GREEN, 0.8))
 	if shown.is_empty() and not is_open:
 		pass
 	elif _line.text.is_empty():
-		PixelFont.draw(self, Vector2(tx + 8, input_y), "type a command" if not touch_mode else "tap words below, or KEYS to type", Color(Pal.DUSK, 0.6))
+		PixelFont.draw(self, Vector2(tx + 8, input_y), "type a command" if not touch_mode else "tap the words below", Color(Pal.DUSK, 0.6), sc)
 	# Output, newest at the bottom.
-	var out_top := bar.end.y + 3
+	var out_top := bar.end.y + (14 if touch_mode else 3)
 	var y := input_y - 4 - LINE_H
 	var i2 := lines.size() - 1
 	while i2 >= 0 and y >= out_top:
@@ -280,26 +372,26 @@ func _draw() -> void:
 
 
 func _draw_chips(panel: Rect2, bottom: float) -> float:
-	var tokens: Array = chips.duplicate()
+	var tokens: Array = suggest()
 	tokens.append_array(["DEL", "KEYS", "RUN"])
 	var rows: Array = [[]]
 	var x := 0.0
 	var max_w := panel.size.x - 8
 	for t in tokens:
-		var cw := PixelFont.width(t) + 10.0
+		var cw := maxf(PixelFont.width(t, 2) + 16.0, 40.0)
 		if x + cw > max_w:
 			rows.append([])
 			x = 0.0
 		rows[rows.size() - 1].append(t)
-		x += cw + 3
-	var row_h := 15.0
+		x += cw + 5
+	var row_h := 28.0
 	var y := bottom - rows.size() * row_h
 	var top_of_chips := y
 	for row in rows:
 		var cx := panel.position.x + 4
 		for t in row:
-			var cw := PixelFont.width(t) + 10.0
-			var r := Rect2(cx, y, cw, row_h - 3)
+			var cw := maxf(PixelFont.width(t, 2) + 16.0, 40.0)
+			var r := Rect2(cx, y, cw, row_h - 5)
 			var idx := _chip_rects.size()
 			var accent := Pal.STONE_HI
 			if t == "RUN":
@@ -311,9 +403,9 @@ func _draw_chips(panel: Rect2, bottom: float) -> float:
 			draw_rect(r.grow(1), Pal.INK)
 			draw_rect(r, accent.lightened(0.2) if idx == _pressed_chip else accent)
 			draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), accent.lightened(0.25))
-			PixelFont.draw(self, r.position + Vector2(5, 2), t, Pal.WHITE)
+			PixelFont.draw_centered(self, r.get_center().x, r.position.y + 4, t, Pal.WHITE, 2)
 			_chip_rects.append([r, t])
-			cx += cw + 3
+			cx += cw + 5
 		y += row_h
 	return top_of_chips - 2
 
