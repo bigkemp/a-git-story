@@ -1,0 +1,94 @@
+extends Node
+
+## Sets up input, decides whether to show touch controls, and swaps between the title, the level
+## and the results.
+
+var touch_mode := false
+var _screen: Node
+var _results_layer: CanvasLayer
+
+
+func _ready() -> void:
+	_setup_input()
+	touch_mode = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	var args := OS.get_cmdline_user_args()
+	if "--touch" in args:
+		touch_mode = true
+	if "--desktop" in args:
+		touch_mode = false
+	if OS.has_feature("web") or OS.has_feature("mobile"):
+		# Fill phone and browser screens edge to edge; integer steps leave wide black bars there.
+		get_tree().root.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+	show_title()
+	if "--capture" in args:
+		var cap: Node = load("res://tools/capture.gd").new()
+		cap.set("main", self)
+		add_child(cap)
+
+
+func _input(event: InputEvent) -> void:
+	# A real touch switches a desktop session (say a touch laptop) over to touch controls.
+	if event is InputEventScreenTouch and not touch_mode:
+		touch_mode = true
+		if _screen is Level:
+			start_level(1)
+
+
+func _swap(node: Node) -> void:
+	if _results_layer:
+		_results_layer.queue_free()
+		_results_layer = null
+	if _screen:
+		_screen.queue_free()
+	_screen = node
+	add_child(node)
+
+
+func show_title() -> void:
+	var t := TitleScreen.new()
+	t.play_level.connect(start_level)
+	_swap(t)
+
+
+func start_level(_id: int) -> void:
+	var level := Level.new()
+	level.touch_mode = touch_mode
+	level.finished.connect(_on_finished)
+	level.request_menu.connect(show_title)
+	level.request_restart.connect(start_level.bind(1))
+	_swap(level)
+
+
+func _on_finished(result: Dictionary) -> void:
+	_results_layer = CanvasLayer.new()
+	_results_layer.layer = 30
+	add_child(_results_layer)
+	var r := ResultsScreen.new()
+	r.result = result
+	r.replay.connect(start_level.bind(1))
+	r.menu.connect(func():
+		show_title()
+		(_screen as TitleScreen)._show_levels())
+	_results_layer.add_child(r)
+
+
+func _setup_input() -> void:
+	var map := {
+		"move_left": [KEY_LEFT, KEY_A],
+		"move_right": [KEY_RIGHT, KEY_D],
+		"jump": [KEY_SPACE, KEY_UP, KEY_W, KEY_Z],
+		"terminal": [KEY_ENTER, KEY_KP_ENTER, KEY_T, KEY_QUOTELEFT],
+		"pause": [KEY_ESCAPE, KEY_P],
+	}
+	for action in map:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		for key in map[action]:
+			var e := InputEventKey.new()
+			e.physical_keycode = key
+			InputMap.action_add_event(action, e)
+	var pads := {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT, "jump": JOY_BUTTON_A, "terminal": JOY_BUTTON_Y, "pause": JOY_BUTTON_START}
+	for action in pads:
+		var j := InputEventJoypadButton.new()
+		j.button_index = pads[action]
+		InputMap.action_add_event(action, j)

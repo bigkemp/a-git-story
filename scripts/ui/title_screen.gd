@@ -1,0 +1,179 @@
+class_name TitleScreen
+extends Control
+
+## Title, then the level list. Behind it the hero runs along a looping row of command blocks.
+
+signal play_level(id: int)
+
+const LEVELS := [
+	[1, "FIRST PUSH", "init, remote, add, commit, push"],
+	[2, "BRANCH OUT", "branch, switch, merge"],
+	[3, "MERGE CONFLICT", "fix a clash between branches"],
+	[4, "TIME TRAVEL", "restore, reset, revert"],
+	[5, "PULL REQUEST", "fork, pull, push a branch"],
+]
+const PARADE := ["git init", "git add .", "git commit", "git push"]
+
+var _time := 0.0
+var _mode := "title"  # "title" | "levels"
+var _buttons: Array[PixelButton] = []
+var _selected := 0
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bg := CanvasLayer.new()
+	bg.layer = -10
+	add_child(bg)
+	var backdrop := Backdrop.new()
+	backdrop.drift = 12.0
+	bg.add_child(backdrop)
+	_show_title()
+	get_viewport().size_changed.connect(_layout)
+
+
+func _clear() -> void:
+	for b in _buttons:
+		b.queue_free()
+	_buttons.clear()
+
+
+func _show_title() -> void:
+	_mode = "title"
+	_clear()
+	var play := PixelButton.new("PLAY", Pal.GREEN, 2)
+	play.size = Vector2(110, 24)
+	play.pressed.connect(_show_levels)
+	add_child(play)
+	_buttons.append(play)
+	var sound := PixelButton.new("SOUND: ON" if not Sfx.muted else "SOUND: OFF", Pal.SKY_BLUE, 1)
+	sound.size = Vector2(110, 16)
+	sound.pressed.connect(func():
+		Sfx.muted = not Sfx.muted
+		sound.text = "SOUND: ON" if not Sfx.muted else "SOUND: OFF"
+		sound.queue_redraw())
+	add_child(sound)
+	_buttons.append(sound)
+	_layout()
+	play.grab_focus.call_deferred()
+
+
+func _show_levels() -> void:
+	_mode = "levels"
+	_clear()
+	for l in LEVELS:
+		var b := PixelButton.new("", Pal.GOLD, 1)
+		b.size = Vector2(80, 92)
+		b.disabled = l[0] != 1
+		var id: int = l[0]
+		b.pressed.connect(func(): play_level.emit(id))
+		b.extra_draw = func(btn): _draw_card(btn, l)
+		add_child(b)
+		_buttons.append(b)
+	var back := PixelButton.new("BACK", Pal.ORANGE, 1)
+	back.size = Vector2(60, 16)
+	back.pressed.connect(_show_title)
+	add_child(back)
+	_buttons.append(back)
+	_layout()
+	_buttons[0].grab_focus.call_deferred()
+
+
+func _layout() -> void:
+	var vp := get_viewport_rect().size
+	if _mode == "title":
+		_buttons[0].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 18))
+		_buttons[1].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 50))
+	else:
+		var n := LEVELS.size()
+		var total := n * 80 + (n - 1) * 8
+		for i in n:
+			_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + i * 88), 70)
+		_buttons[n].position = Vector2(round(vp.x * 0.5 - 30), 180)
+
+
+func _draw_card(b: PixelButton, l: Array) -> void:
+	var id: int = l[0]
+	var cx := b.size.x * 0.5
+	PixelFont.draw_centered(b, cx, 8, str(id), Pal.GOLD if not b.disabled else Pal.STONE_LIGHT, 3, Pal.INK)
+	var words: PackedStringArray = (l[1] as String).split(" ")
+	for i in words.size():
+		PixelFont.draw_centered(b, cx, 38 + i * 10, words[i], Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 1, Pal.INK)
+	if b.disabled:
+		b.draw_texture(Sprites.lock(), Vector2(cx - 3, 64))
+		PixelFont.draw_centered(b, cx, 76, "SOON", Pal.STONE_LIGHT)
+	else:
+		var stars := Save.best_stars(id)
+		for s in 3:
+			var t := Sprites.star()
+			b.draw_texture(t, Vector2(cx - 13 + s * 9, 66), Color.WHITE if s < stars else Color(0.2, 0.2, 0.25))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause") and _mode == "levels":
+		_show_title()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var dir := 0
+		if event.keycode in [KEY_LEFT, KEY_A, KEY_UP, KEY_W]:
+			dir = -1
+		elif event.keycode in [KEY_RIGHT, KEY_D, KEY_DOWN, KEY_S]:
+			dir = 1
+		if dir != 0:
+			var focus := get_viewport().gui_get_focus_owner()
+			var i := _buttons.find(focus)
+			i = posmod(i + dir, _buttons.size())
+			_buttons[i].grab_focus()
+			Sfx.play("key")
+			get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	queue_redraw()
+
+
+func _draw() -> void:
+	var vp := get_viewport_rect().size
+	if _mode == "title":
+		var bob := round(sin(_time * 1.6) * 2.0)
+		PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 4)
+		PixelFont.draw_centered(self, vp.x * 0.5, 82, "a puzzle platformer where commands build the path", Pal.LILAC, 1, Pal.INK)
+		# Tiny commit graph under the title.
+		var colors := [Pal.GREEN, Pal.YELLOW, Pal.ORANGE, Pal.PURPLE]
+		for i in 4:
+			var p := Vector2(vp.x * 0.5 - 45 + i * 30, 104)
+			if i < 3:
+				draw_rect(Rect2(p.x + 4, p.y + 3, 26, 1), Pal.DUSK)
+			draw_rect(Rect2(p - Vector2(1, 1), Vector2(9, 9)), Pal.INK)
+			var lit := int(_time * 2.0) % 5 > i
+			draw_rect(Rect2(p, Vector2(7, 7)), colors[i] if lit else Pal.NIGHT_2)
+	else:
+		PixelFont.draw_title(self, vp.x * 0.5, 22, "CHOOSE A LEVEL", Pal.WHITE, Pal.GOLD, 2)
+		var f := get_viewport().gui_get_focus_owner()
+		var i := _buttons.find(f)
+		if i >= 0 and i < LEVELS.size():
+			PixelFont.draw_centered(self, vp.x * 0.5, 168, LEVELS[i][2], Pal.LILAC, 1, Pal.INK)
+	_draw_parade(vp)
+	PixelFont.draw_right(self, vp.x - 4, vp.y - 10, "v0.1", Pal.DUSK)
+
+
+## The hero runs along an endless row of command blocks at the bottom of the screen.
+func _draw_parade(vp: Vector2) -> void:
+	var ground := vp.y - 26
+	var scroll := fmod(_time * 40.0, 96.0 * PARADE.size())
+	var x := -scroll
+	var i := 0
+	while x < vp.x + 96:
+		var label: String = PARADE[i % PARADE.size()]
+		var cmd := label.get_slice(" ", 1)
+		var c: Color = Pal.COMMAND.get(cmd, Pal.GREEN)
+		var r := Rect2(x, ground, 92, 8)
+		draw_rect(r.grow(1), Pal.INK)
+		draw_rect(r, Pal.shade(c, 0.35))
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 3)), c)
+		PixelFont.draw(self, Vector2(x + 4, ground + 11), label, Color(c, 0.8))
+		x += 96
+		i += 1
+	var pose := "run_a" if int(_time * 10.0) % 2 == 0 else "run_b"
+	draw_texture(Sprites.hero(pose), Vector2(round(vp.x * 0.3), ground - 15))

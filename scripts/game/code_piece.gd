@@ -1,0 +1,161 @@
+class_name CodePiece
+extends StaticBody2D
+
+## A stretch of path made of code blocks that a git command builds. Before it is built it shows as
+## a faint dotted outline with a "?" so the player can see where something is missing. Building
+## pops the blocks in one by one, left to right, and turns on the collision.
+
+signal block_placed(at: Vector2)
+
+const BLOCK_W := 16.0
+
+var rects: Array[Rect2] = []
+var color := Pal.GREEN
+var label := ""
+var built := false
+var style := "bridge"  # "bridge" | "steps" | "cable"
+var _blocks: Array = []  # [Rect2, appear_time]
+var _time := 0.0
+var _build_start := -1.0
+var _shapes: Array[CollisionShape2D] = []
+var _glitch := 0.0
+
+
+func setup(piece_rects: Array[Rect2], piece_color: Color, piece_style: String = "bridge") -> void:
+	rects = piece_rects
+	color = piece_color
+	style = piece_style
+	collision_layer = 1
+	collision_mask = 0
+	for r in rects:
+		var shape := CollisionShape2D.new()
+		var rs := RectangleShape2D.new()
+		rs.size = r.size
+		shape.shape = rs
+		shape.position = r.get_center()
+		shape.disabled = true
+		if style == "bridge" or style == "cable":
+			shape.one_way_collision = false
+		add_child(shape)
+		_shapes.append(shape)
+	# Split each rect into 16px blocks for the build animation.
+	var i := 0
+	for r in rects:
+		var x := r.position.x
+		while x < r.end.x - 0.5:
+			var w := minf(BLOCK_W, r.end.x - x)
+			_blocks.append([Rect2(x, r.position.y, w, r.size.y), i])
+			x += w
+			i += 1
+
+
+func build(text: String, piece_color: Color = Color(0, 0, 0, 0)) -> void:
+	if built:
+		return
+	built = true
+	label = text
+	if piece_color.a > 0.0:
+		color = piece_color
+	_build_start = _time
+	for s in _shapes:
+		s.set_deferred("disabled", false)
+
+
+func glitch() -> void:
+	_glitch = 0.8
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	if _glitch > 0.0:
+		_glitch -= delta
+	if built and _build_start >= 0.0:
+		# Emit a spark/sound as each block lands.
+		for b in _blocks:
+			var t: float = _time - _build_start - b[1] * 0.06
+			if t >= 0.12 and t - delta < 0.12:
+				block_placed.emit(b[0].get_center())
+				Sfx.play("block", 1.0 + b[1] * 0.04)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if not built:
+		_draw_ghost()
+		return
+	for b in _blocks:
+		var r: Rect2 = b[0]
+		var t: float = _time - _build_start - b[1] * 0.06
+		if t < 0.0:
+			continue
+		var k := clampf(t / 0.12, 0.0, 1.0)
+		var drop := (1.0 - k) * -14.0
+		var rr := Rect2(r.position + Vector2(0, round(drop)), r.size)
+		_draw_block(rr, b[1], t)
+	if label != "":
+		var top := rects[0].position.y
+		for r in rects:
+			top = minf(top, r.position.y)
+		var cx := (rects[0].position.x + rects[rects.size() - 1].end.x) * 0.5
+		var w := PixelFont.width(label)
+		var pos := Vector2(round(cx - w * 0.5), top - 14)
+		if style == "steps":
+			pos = Vector2(rects[0].position.x, rects[0].end.y + 4)
+		var k2 := clampf((_time - _build_start - 0.3) / 0.3, 0.0, 1.0)
+		if k2 > 0.0:
+			draw_rect(Rect2(pos - Vector2(3, 2), Vector2(w + 6, 11)), Color(Pal.INK, 0.8 * k2))
+			PixelFont.draw(self, pos, label, Color(color, k2))
+
+
+func _draw_block(r: Rect2, index: int, t: float) -> void:
+	var c := color
+	draw_rect(r, Pal.INK)
+	var inner := r.grow(-1)
+	draw_rect(inner, Pal.shade(c, 0.35))
+	draw_rect(Rect2(inner.position, Vector2(inner.size.x, 3)), c)
+	draw_rect(Rect2(inner.position, Vector2(inner.size.x, 1)), Pal.light(c, 0.4))
+	# A little glyph per block so it reads as code: brackets, dots, a cursor.
+	var g := index % 4
+	var gp := inner.position + Vector2(3, 4)
+	if inner.size.y >= 7:
+		var dark := Pal.shade(c, 0.6)
+		match g:
+			0:
+				draw_rect(Rect2(gp, Vector2(1, 3)), dark)
+				draw_rect(Rect2(gp + Vector2(8, 0), Vector2(1, 3)), dark)
+			1:
+				draw_rect(Rect2(gp + Vector2(1, 1), Vector2(6, 1)), dark)
+			2:
+				draw_rect(Rect2(gp + Vector2(2, 1), Vector2(1, 1)), dark)
+				draw_rect(Rect2(gp + Vector2(5, 1), Vector2(1, 1)), dark)
+			3:
+				draw_rect(Rect2(gp + Vector2(0, 1), Vector2(4, 1)), dark)
+	# Fresh blocks flash white.
+	if t < 0.25:
+		draw_rect(r, Color(1, 1, 1, (0.25 - t) * 3.0))
+	if style == "cable" and inner.size.y > 0:
+		draw_rect(Rect2(r.position.x, r.position.y - 10, 1, 10), Pal.INK)
+
+
+func _draw_ghost() -> void:
+	var a := 0.45 + 0.15 * sin(_time * 3.0)
+	var c := Color(Pal.DUSK, a)
+	if _glitch > 0.0:
+		c = Color(Pal.RED, 0.6 * _glitch + 0.2)
+	for r in rects:
+		var jitter := Vector2(randf_range(-2, 2), 0) if _glitch > 0.0 else Vector2.ZERO
+		var rr := Rect2(r.position + jitter, r.size)
+		var x := rr.position.x
+		while x < rr.end.x:
+			draw_rect(Rect2(x, rr.position.y, 2, 1), c)
+			draw_rect(Rect2(x, rr.end.y - 1, 2, 1), c)
+			x += 4
+		var y := rr.position.y
+		while y < rr.end.y:
+			draw_rect(Rect2(rr.position.x, y, 1, 2), c)
+			draw_rect(Rect2(rr.end.x - 1, y, 1, 2), c)
+			y += 4
+	var first := rects[0]
+	var last := rects[rects.size() - 1]
+	var center := Vector2((first.position.x + last.end.x) * 0.5, minf(first.position.y, last.position.y) - 12)
+	PixelFont.draw_centered(self, center.x, center.y + 2.0 * sin(_time * 2.0), "?", Color(Pal.DUSK, a + 0.2))

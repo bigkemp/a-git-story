@@ -1,0 +1,141 @@
+class_name Hud
+extends Control
+
+## The level's heads-up display: the goal at the top left, a live `git status` card at the top
+## right, a key hint, and short toasts in the middle.
+
+var repo: GitRepo
+var goal := "PUSH TO GITHUB"
+var level_name := "LEVEL 1 - FIRST PUSH"
+var touch_mode := false
+var errors := 0
+var elapsed := 0.0
+var steps_done: Array = []  # labels of built steps, in order
+var _toast := ""
+var _toast_color := Pal.WHITE
+var _toast_t := 0.0
+var _time := 0.0
+var _intro := 3.0
+var pause_rect := Rect2()
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func toast(text: String, color: Color = Pal.WHITE, duration: float = 1.6) -> void:
+	_toast = text
+	_toast_color = color
+	_toast_t = duration
+
+
+func _process(delta: float) -> void:
+	size = get_viewport_rect().size
+	_time += delta
+	_toast_t -= delta
+	_intro -= delta
+	queue_redraw()
+
+
+func _draw() -> void:
+	var w := size.x
+	_draw_goal()
+	_draw_status(w)
+	if not touch_mode and elapsed < 40.0:
+		var hint := "ENTER: TERMINAL   ARROWS/WASD: MOVE   SPACE: JUMP"
+		PixelFont.draw(self, Vector2(6, size.y - 11), hint, Color(Pal.PAPER, 0.55), 1, Pal.INK)
+	# Intro card.
+	if _intro > 0.0:
+		var a := clampf(_intro, 0.0, 1.0)
+		var cy := size.y * 0.36
+		draw_rect(Rect2(0, cy - 4, w, 34), Color(Pal.INK, 0.75 * a))
+		PixelFont.draw_title(self, w * 0.5, cy, level_name, Color(Pal.WHITE, a), Color(Pal.GOLD, a), 2)
+		PixelFont.draw_centered(self, w * 0.5, cy + 20, "GOAL: " + goal, Color(Pal.GREEN, a), 1, Color(Pal.INK, a))
+	if size.y > size.x:
+		PixelFont.draw_centered(self, w * 0.5, size.y * 0.5 + 60, "TURN YOUR PHONE SIDEWAYS FOR MORE ROOM", Pal.YELLOW, 1, Pal.INK)
+	if _toast_t > 0.0:
+		var a2 := clampf(_toast_t * 2.0, 0.0, 1.0)
+		var ty := size.y * 0.28 - (1.0 - a2) * 6.0
+		var tw := PixelFont.width(_toast, 2)
+		draw_rect(Rect2(w * 0.5 - tw * 0.5 - 6, ty - 4, tw + 12, 24), Color(Pal.INK, 0.7 * a2))
+		PixelFont.draw_centered(self, w * 0.5, ty, _toast, Color(_toast_color, a2), 2, Color(Pal.INK, a2))
+
+
+func _draw_goal() -> void:
+	var r := Rect2(4, 4, 150, 32)
+	_panel(r)
+	PixelFont.draw(self, r.position + Vector2(5, 4), "GOAL", Pal.DUSK)
+	PixelFont.draw(self, r.position + Vector2(33, 4), goal, Pal.GREEN)
+	# One pip per command built so far.
+	var x := r.position.x + 5
+	var y := r.position.y + 17
+	var mins := int(elapsed) / 60
+	var secs := int(elapsed) % 60
+	PixelFont.draw(self, Vector2(x, y), "%d:%02d" % [mins, secs], Pal.PAPER_SHADE)
+	x += 34
+	for label in steps_done:
+		var c: Color = Pal.COMMAND.get(label, Pal.WHITE)
+		draw_rect(Rect2(x, y, 7, 7), Pal.INK)
+		draw_rect(Rect2(x + 1, y + 1, 5, 5), c)
+		x += 9
+	if errors > 0:
+		PixelFont.draw_right(self, r.end.x - 5, y, "ERR %d" % errors, Pal.RED)
+	if touch_mode:
+		pause_rect = Rect2(r.end.x + 4, r.position.y, 20, 18)
+		_panel(pause_rect)
+		draw_rect(Rect2(pause_rect.position + Vector2(7, 5), Vector2(2, 8)), Pal.PAPER)
+		draw_rect(Rect2(pause_rect.position + Vector2(11, 5), Vector2(2, 8)), Pal.PAPER)
+
+
+func _draw_status(w: float) -> void:
+	if repo == null:
+		return
+	var r := Rect2(w - 124, 4, 120, 60)
+	_panel(r)
+	var x := r.position.x + 5
+	var y := r.position.y + 4
+	PixelFont.draw(self, Vector2(x, y), "~/hello-world", Pal.LILAC)
+	if repo.initialized:
+		draw_rect(Rect2(r.end.x - 30, y - 1, 26, 9), Pal.shade(Pal.GREEN, 0.5))
+		PixelFont.draw(self, Vector2(r.end.x - 28, y), "main", Pal.WHITE)
+	y += 11
+	for f in repo.files:
+		var state: String = repo.files[f]
+		var tag := "?"
+		var c := Pal.RED
+		if not repo.initialized:
+			tag = " "
+			c = Pal.PAPER_SHADE
+		elif state == "staged":
+			tag = "A"
+			c = Pal.GREEN
+		elif state == "committed":
+			tag = "*"
+			c = Pal.SKY_BLUE if repo.is_pushed() else Pal.ORANGE
+		PixelFont.draw(self, Vector2(x, y), tag, c)
+		PixelFont.draw(self, Vector2(x + 10, y), f, c if repo.initialized else Pal.PAPER_SHADE)
+		y += 9
+	y += 2
+	if not repo.initialized:
+		PixelFont.draw(self, Vector2(x, y), "not a git repo", Pal.DUSK)
+		return
+	var remote_text := "remote: -"
+	var rc := Pal.DUSK
+	if not repo.remotes.is_empty():
+		var n: String = repo.remotes.keys()[0]
+		remote_text = "remote: " + n
+		rc = Pal.SKY_BLUE
+	PixelFont.draw(self, Vector2(x, y), remote_text, rc)
+	y += 9
+	var commit_text := "commits: %d" % repo.commits.size()
+	PixelFont.draw(self, Vector2(x, y), commit_text, Pal.ORANGE if repo.commits.size() > 0 else Pal.DUSK)
+	if repo.is_pushed():
+		PixelFont.draw_right(self, r.end.x - 5, y, "PUSHED", Pal.PURPLE)
+
+
+func _panel(r: Rect2) -> void:
+	draw_rect(Rect2(r.position + Vector2(0, 2), r.size), Pal.INK)
+	draw_rect(r.grow(1), Pal.INK)
+	draw_rect(r, Color(Pal.SOIL, 0.92))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Pal.STONE_HI)
