@@ -4,6 +4,7 @@ extends SceneTree
 
 var failures := 0
 var checks := 0
+const FIRSTC := {"msg": "first", "files": {"README.md": "r\n"}}
 
 
 func _init() -> void:
@@ -15,6 +16,7 @@ func _init() -> void:
 	_three_way()
 	_conflict()
 	_pull_request()
+	_undo()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -163,3 +165,54 @@ func _pull_request() -> void:
 	g2.pr_approve(1)
 	expect(kinds(g2.run("gh pr merge --merge")) == ["pr_merge"], "PR merged")
 	expect(g2.history(g2.remote_branches["main"]).size() == 3, "GitHub main has the merge")
+
+
+func _undo() -> void:
+	# restore and restore --staged
+	var g := GitRepo.new()
+	g.setup({"initialized": true, "history": [{"msg": "bridge", "files": {"bridge.js": "height = 4\n"}}],
+		"after": {"bridge.js": "height = 0\n", "passwords.txt": "hunter2\n"}})
+	g.run("git add passwords.txt")
+	expect(g.files["passwords.txt"] == "staged", "secret staged")
+	expect(kinds(g.run("git restore --staged passwords.txt")) == ["unstage"] and g.files["passwords.txt"] == "untracked", "unstaged")
+	g.run("git restore bridge.js")
+	expect(g.working["bridge.js"] == "height = 4\n", "restore discards the edit")
+	# revert
+	var r := GitRepo.new()
+	r.setup({"initialized": true, "remote": true, "pushed": ["main"], "no_force": ["main"], "history": [
+		{"msg": "add bridge", "files": {"bridge.js": "height = 4\n"}},
+		{"msg": "speed it up", "files": {"bridge.js": "height = 0\n"}}]})
+	r.remote_branches["main"] = r.tip("main")
+	expect(kinds(r.run("git revert HEAD")).has("revert"), "revert builds")
+	expect(r.head_tree()["bridge.js"] == "height = 4\n" and r.commits.size() == 3, "revert adds an undo commit")
+	expect(kinds(r.run("git push")) == ["push"], "push after revert")
+	# reset then push is rejected; force is refused
+	var s := GitRepo.new()
+	s.setup({"initialized": true, "remote": true, "pushed": ["main"], "no_force": ["main"], "history": [
+		{"msg": "add bridge", "files": {"bridge.js": "height = 4\n"}},
+		{"msg": "speed it up", "files": {"bridge.js": "height = 0\n"}}]})
+	expect(kinds(s.run("git reset --hard HEAD~1")) == ["reset"] and s.working["bridge.js"] == "height = 4\n", "reset --hard")
+	expect(not s.run("git push").ok, "push after reset is rejected")
+	expect(not s.run("git push --force").ok, "force push refused")
+	expect(s.resolve("origin/main") > 0 and s.run("git reset --hard origin/main").ok, "reset to origin/main")
+	# pull
+	var p := GitRepo.new()
+	p.setup({"initialized": true, "remote": true, "pushed": ["main"], "history": [FIRSTC],
+		"remote_ahead": [{"msg": "add ladder", "files": {"ladder.js": "l\n"}}]})
+	p.run("echo b > bridge.js")
+	p.run("git add bridge.js")
+	p.run("git commit -m bridge")
+	expect(not p.run("git push").ok, "push rejected when behind")
+	expect(kinds(p.run("git pull")) == ["merge"], "pull merges")
+	expect(p.head_tree().has("ladder.js") and p.head_tree().has("bridge.js"), "both after pull")
+	expect(kinds(p.run("git push")) == ["push"], "push after pull")
+	# stash
+	var t := GitRepo.new()
+	t.setup({"initialized": true, "history": [
+		{"msg": "first", "files": {"config.js": "speed = 1\n"}},
+		{"branch": "ladder", "from": "main", "msg": "ladder", "files": {"ladder.js": "l\n", "config.js": "speed = 2\n"}}],
+		"after": {"config.js": "speed = 9 // wip\n"}})
+	expect(not t.run("git switch ladder").ok, "switch blocked by local changes")
+	expect(kinds(t.run("git stash")) == ["stash"] and t.working["config.js"] == "speed = 1\n", "stash saves")
+	expect(t.run("git switch ladder").ok and t.run("git switch main").ok, "switch after stash")
+	expect(kinds(t.run("git stash pop")) == ["stash_pop"] and t.working["config.js"] == "speed = 9 // wip\n", "pop brings it back")

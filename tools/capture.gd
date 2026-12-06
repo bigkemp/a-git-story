@@ -96,6 +96,16 @@ func _run() -> void:
 		await _level_6()
 	if only == 0 or only == 7:
 		await _level_7()
+	if only == 0 or only == 8:
+		await _level_8()
+	if only == 0 or only == 9:
+		await _level_9()
+	if only == 0 or only == 10:
+		await _level_10()
+	if only == 0 or only == 11:
+		await _level_11()
+	if only == 0 or only == 12:
+		await _level_12()
 	get_tree().quit()
 
 
@@ -271,6 +281,88 @@ func _level_7() -> void:
 	await close(level)
 	await _walk_goal(level)
 	await _finish(level, "L7_e")
+
+
+func _level_8() -> void:
+	var level := await _start(8)
+	await shot("L8_a_start")
+	await cmd(level, "git status")
+	await wait(0.3)
+	await shot("L8_b_status")
+	await cmd(level, "git restore --staged passwords.txt")
+	await cmd(level, "git restore bridge.js")
+	await close(level)
+	await shot("L8_c_fixed")
+	await _walk_goal(level)
+	await _finish(level, "L8_d")
+
+
+func _level_9() -> void:
+	var level := await _start(9)
+	await shot("L9_a_start")
+	await cmd(level, "git reset --hard HEAD~1")
+	await cmd(level, "git push")  # rejected: behind GitHub
+	await wait(0.3)
+	await shot("L9_b_rejected")
+	await cmd(level, "git reset --hard origin/main")
+	await cmd(level, "git revert HEAD")
+	await close(level)
+	await shot("L9_c_reverted")
+	await _walk_to(level, 360.0)
+	await cmd(level, "git push")
+	await close(level)
+	await _ride(level, level.movers["lift"], 480.0)
+	await _walk_goal(level)
+	await _finish(level, "L9_d")
+
+
+func _level_10() -> void:
+	var level := await _start(10)
+	await shot("L10_a_start")
+	await cmd(level, "git log --oneline")
+	await wait(0.3)
+	await shot("L10_b_log")
+	await cmd(level, "git reset --hard HEAD~2")
+	await close(level)
+	await shot("L10_c_reset")
+	await _walk_goal(level)
+	await _finish(level, "L10_d")
+
+
+func _level_11() -> void:
+	var level := await _start(11)
+	await shot("L11_a_start")
+	await cmd(level, "git push")  # rejected: Maya pushed first
+	await wait(0.3)
+	await shot("L11_b_rejected")
+	await close(level)
+	await _walk_to(level, 300.0)
+	await cmd(level, "git pull")
+	await close(level)
+	await shot("L11_c_pulled")
+	await _walk_to(level, 460.0)
+	await cmd(level, "git push")
+	await close(level)
+	await _ride(level, level.movers["lift"], 580.0)
+	await _walk_goal(level)
+	await _finish(level, "L11_d")
+
+
+func _level_12() -> void:
+	var level := await _start(12)
+	await shot("L12_a_start")
+	await cmd(level, "git switch ladder")  # blocked by the edit
+	await cmd(level, "git stash")
+	await cmd(level, "git switch ladder")
+	await close(level)
+	await shot("L12_b_ladder")
+	await _walk_to(level, 380.0)
+	await cmd(level, "git switch main")
+	await cmd(level, "git stash pop")
+	await close(level)
+	await shot("L12_c_back")
+	await _walk_goal(level)
+	await _finish(level, "L12_d")
 
 
 func _walk_goal(level: Level) -> void:

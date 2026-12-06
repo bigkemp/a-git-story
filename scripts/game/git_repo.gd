@@ -15,7 +15,7 @@ const PROJECT := "hello-world"
 const REMOTE_URL := "https://github.com/you/hello-world.git"
 const BRANCH := "main"
 const KNOWN_SUBCOMMANDS := ["init", "clone", "remote", "add", "commit", "push", "status", "log", "help", "branch", "checkout", "switch", "merge", "pull", "fetch", "reset", "restore", "rebase", "diff", "stash", "config", "rm", "mv", "tag", "revert", "cherry-pick", "show"]
-const LATER_LEVELS := ["pull", "fetch", "reset", "rebase", "stash", "revert", "tag", "rm", "mv", "cherry-pick", "show"]
+const LATER_LEVELS := ["rebase", "tag", "rm", "mv", "cherry-pick", "show"]
 const MARKER := "<<<<<<<"
 const DEFAULT_FILES := {
 	"README.md": "# hello-world\nMy first project on GitHub.\n",
@@ -48,6 +48,11 @@ var unmerged := {}
 var _pre_merge := {}
 ## GitHub pull requests: {num, head, base, title, state: open|merged, checks: pending|pass, approved}
 var prs: Array = []
+## Branches GitHub refuses a force push to.
+var no_force: Array = []
+## git stash: newest first, each {working, index, msg} holding only the files that changed.
+var stash_stack: Array = []
+var stash_pops := 0
 var remote_url := REMOTE_URL
 
 var _out: Array = []
@@ -120,6 +125,9 @@ func copy() -> GitRepo:
 	g.unmerged = unmerged.duplicate(true)
 	g._pre_merge = _pre_merge.duplicate(true)
 	g.prs = prs.duplicate(true)
+	g.no_force = no_force.duplicate()
+	g.stash_stack = stash_stack.duplicate(true)
+	g.stash_pops = stash_pops
 	return g
 
 
@@ -143,6 +151,15 @@ func setup(s: Dictionary) -> void:
 			else:
 				tree[f] = c.files[f]
 		branches[b] = _new_commit(c.msg, [branches[b]] if branches[b] > 0 else [], tree)
+	# Commits made after the last push: on this computer only.
+	for b in s.get("pushed", []):
+		remote_branches[b] = branches[b]
+	for c in s.get("local", []):
+		var lb: String = c.get("branch", BRANCH)
+		var ltree: Dictionary = _tree_of(branches[lb]).duplicate()
+		for f in c.files:
+			ltree[f] = c.files[f]
+		branches[lb] = _new_commit(c.msg, [branches[lb]], ltree)
 	head = s.get("head", BRANCH)
 	var tree2 := head_tree()
 	index = tree2.duplicate()
@@ -150,11 +167,24 @@ func setup(s: Dictionary) -> void:
 	if s.get("remote", false):
 		remotes["origin"] = REMOTE_URL
 	for b in s.get("pushed", []):
-		remote_branches[b] = branches[b]
 		upstreams[b] = "origin/" + b
 	protected = s.get("protected", []).duplicate()
+	no_force = s.get("no_force", []).duplicate()
+	# Work a teammate pushed that this clone hasn't seen yet.
+	for c in s.get("remote_ahead", []):
+		var rb: String = c.get("branch", BRANCH)
+		var rt: int = remote_branches.get(rb, 0)
+		var rtree: Dictionary = _tree_of(rt).duplicate()
+		for f in c.files:
+			if c.files[f] == null:
+				rtree.erase(f)
+			else:
+				rtree[f] = c.files[f]
+		remote_branches[rb] = _new_commit(c.msg, [rt] if rt > 0 else [], rtree)
 	for f in s.get("after", {}):
 		working[f] = s.after[f]
+	for f in s.get("staged", []):
+		index[f] = working[f]
 
 
 func run(line: String) -> Dictionary:
@@ -413,7 +443,264 @@ func _git(args: Array) -> bool:
 		"diff":
 			_diff()
 			return true
+		"revert":
+			return _revert(rest)
+		"reset":
+			return _reset(rest)
+		"pull":
+			return _pull(rest)
+		"fetch":
+			_say("From github.com:you/%s" % PROJECT)
+			_say("(origin's branches are up to date in this world)", "hint")
+			return true
+		"stash":
+			return _stash(rest)
 	return true
+
+
+## A commit named the ways git accepts: HEAD, HEAD~2, HEAD^, a branch, origin/<branch>, a hash.
+## Returns 0 for "no such commit".
+func resolve(rev: String) -> int:
+	var base := rev
+	var back := 0
+	var tilde := rev.find("~")
+	if tilde >= 0:
+		base = rev.substr(0, tilde)
+		var n := rev.substr(tilde + 1)
+		back = int(n) if n.is_valid_int() else 1
+	else:
+		while base.ends_with("^"):
+			base = base.trim_suffix("^")
+			back += 1
+	var id := 0
+	if base == "HEAD" or base == "@":
+		id = tip(head)
+	elif branches.has(base):
+		id = tip(base)
+	elif base.begins_with("origin/") and remote_branches.has(base.substr(7)):
+		id = remote_branches[base.substr(7)]
+	elif base.length() >= 4:
+		for i in range(1, objects.size() + 1):
+			if short_hash(i).begins_with(base.to_lower()):
+				id = i
+				break
+	for k in back:
+		var ps := commit_parents(id)
+		if ps.is_empty():
+			return 0
+		id = ps[0]
+	return id
+
+
+func _local_changes() -> Array:
+	var out: Array = []
+	var f := files
+	for k in f:
+		if f[k] in ["staged", "modified", "conflict"]:
+			out.append(k)
+	return out
+
+
+func _revert(args: Array) -> bool:
+	var positional: Array = args.filter(func(a): return not str(a).begins_with("-"))
+	if positional.is_empty():
+		_say("usage: git revert <commit>", "err")
+		_say("hint: to undo the last commit: git revert HEAD", "hint")
+		return false
+	if merging():
+		_say("error: Reverting is not possible because you have unmerged files.", "err")
+		return false
+	var id := resolve(positional[0])
+	if id == 0:
+		_say("fatal: bad revision '%s'" % positional[0], "err")
+		return false
+	if not ancestors(tip(head)).has(id):
+		_say("error: commit %s is not on this branch" % short_hash(id), "err")
+		return false
+	var ps := commit_parents(id)
+	if ps.size() > 1:
+		_say("error: commit %s is a merge but no -m option was given." % short_hash(id), "err")
+		return false
+	var before := _tree_of(ps[0]) if not ps.is_empty() else {}
+	var after := _tree_of(id)
+	var now := head_tree()
+	var changes := _local_changes()
+	var touched: Array = []
+	for f in _all_names([before, after]):
+		if before.get(f) != after.get(f):
+			touched.append(f)
+	for f in touched:
+		if f in changes:
+			_say("error: your local changes would be overwritten by revert.", "err")
+			_say("hint: commit your changes or stash them to proceed.", "hint")
+			return false
+	var tree := now.duplicate()
+	for f in touched:
+		if now.get(f) != after.get(f):
+			_say("error: could not revert %s... %s" % [short_hash(id), commit_msg(id)], "err")
+			_say("hint: %s changed again after that commit, so git can't undo it on its own." % f, "hint")
+			return false
+		if before.has(f):
+			tree[f] = before[f]
+		else:
+			tree.erase(f)
+	for f in touched:
+		_set_file(f, tree.get(f))
+	var msg := "Revert \"%s\"" % commit_msg(id)
+	var nid := _new_commit(msg, [tip(head)], tree)
+	branches[head] = nid
+	_say("(no editor in this world: using git's revert message)", "hint")
+	_say("[%s %s] %s" % [head, short_hash(nid), msg], "ok")
+	_say(" %d file%s changed" % [touched.size(), "" if touched.size() == 1 else "s"])
+	_builds.append({"kind": "commit", "count": commits.size(), "id": nid, "message": msg, "branch": head, "merge": false})
+	_builds.append({"kind": "revert", "id": nid})
+	return true
+
+
+func _reset(args: Array) -> bool:
+	var mode := "mixed"
+	var positional: Array = []
+	for a in args:
+		match a:
+			"--hard":
+				mode = "hard"
+			"--soft":
+				mode = "soft"
+			"--mixed":
+				mode = "mixed"
+			"--":
+				pass
+			_:
+				if not str(a).begins_with("-"):
+					positional.append(a)
+	# git reset <file>: unstage it.
+	if not positional.is_empty() and _known_file(positional[0]) and resolve(positional[0]) == 0:
+		return _restore_paths(positional, "", true)
+	var target := "HEAD" if positional.is_empty() else str(positional[0])
+	var id := resolve(target)
+	if id == 0:
+		_say("fatal: ambiguous argument '%s': unknown revision or path not in the working tree." % target, "err")
+		if target.begins_with("HEAD~"):
+			_say("hint: this branch doesn't have that many commits (see git log --oneline)", "hint")
+		return false
+	var tree := _tree_of(id)
+	var old_tree := head_tree()
+	branches[head] = id
+	merge_head = 0
+	merge_branch = ""
+	unmerged = {}
+	_pre_merge = {}
+	if mode == "soft":
+		pass
+	elif mode == "mixed":
+		index = tree.duplicate()
+		_say("Unstaged changes after reset:")
+		for f in _all_names([working, tree]):
+			if working.get(f) != tree.get(f) and (working.has(f) and tree.has(f) or old_tree.has(f)):
+				_say("M\t%s" % f)
+	else:
+		# --hard: tracked files go back to the commit; untracked files stay.
+		for f in _all_names([old_tree, tree, index]):
+			_set_file(f, tree.get(f))
+		_say("HEAD is now at %s %s" % [short_hash(id), commit_msg(id)], "ok")
+	_builds.append({"kind": "reset", "mode": mode, "id": id})
+	return true
+
+
+func _pull(args: Array) -> bool:
+	if remotes.is_empty():
+		_say("fatal: No remote repository specified.  Please, specify either a URL or a", "err")
+		_say("remote name from which new revisions should be fetched.", "err")
+		return false
+	var positional: Array = args.filter(func(a): return not str(a).begins_with("-"))
+	var branch := ""
+	if positional.size() >= 2:
+		branch = positional[1]
+	elif upstream != "":
+		branch = upstream.get_slice("/", 1)
+	else:
+		_say("There is no tracking information for the current branch.", "err")
+		_say("Please specify which branch you want to merge with.")
+		_say("    git pull origin %s" % head)
+		return false
+	if not remote_branches.has(branch):
+		_say("fatal: couldn't find remote ref %s" % branch, "err")
+		return false
+	var theirs: int = remote_branches[branch]
+	_say("From github.com:you/%s" % PROJECT)
+	_say(" * branch            %s     -> FETCH_HEAD" % branch)
+	if is_ancestor(theirs, tip(head)):
+		_say("Already up to date.")
+		return true
+	if not is_ancestor(tip(head), theirs):
+		_say("(pull.rebase is false here, so git pull merges)", "hint")
+	return _merge_id(theirs, "origin/" + branch, false, "Merge branch '%s' of github.com:you/%s" % [branch, PROJECT])
+
+
+func _stash(args: Array) -> bool:
+	var sub: String = args[0] if not args.is_empty() else "push"
+	match sub:
+		"push", "save", "-u":
+			var changed: Array = _local_changes()
+			if changed.is_empty():
+				_say("No local changes to save")
+				return true
+			var tree := head_tree()
+			var entry := {"working": {}, "index": {}, "msg": "WIP on %s: %s %s" % [head, short_hash(tip(head)), commit_msg(tip(head))]}
+			for f in changed:
+				entry.working[f] = working.get(f)
+				entry.index[f] = index.get(f)
+				_set_file(f, tree.get(f))
+			stash_stack.push_front(entry)
+			_say("Saved working directory and index state %s" % entry.msg, "ok")
+			_builds.append({"kind": "stash"})
+			return true
+		"list":
+			for i in stash_stack.size():
+				_say("stash@{%d}: %s" % [i, stash_stack[i].msg])
+			return true
+		"pop", "apply":
+			if stash_stack.is_empty():
+				_say("error: No stash entries found.", "err")
+				return false
+			var entry2: Dictionary = stash_stack[0]
+			var blocked: Array = []
+			for f in entry2.working:
+				if f in _local_changes():
+					blocked.append(f)
+			if not blocked.is_empty():
+				_say("error: Your local changes to the following files would be overwritten by merge:", "err")
+				for f in blocked:
+					_say("        %s" % f, "err")
+				_say("Please commit your changes or stash them before you merge.", "err")
+				return false
+			for f in entry2.working:
+				if entry2.working[f] == null:
+					working.erase(f)
+				else:
+					working[f] = entry2.working[f]
+				if entry2.index[f] != head_tree().get(f) and entry2.index[f] != null:
+					index[f] = entry2.index[f]
+			_say("On branch %s" % head)
+			_say("Changes not staged for commit:")
+			for f in entry2.working:
+				_say("        modified:   %s" % f, "err")
+			if sub == "pop":
+				stash_stack.pop_front()
+				stash_pops += 1
+				_say("Dropped refs/stash@{0}", "ok")
+			_builds.append({"kind": "stash_pop"})
+			return true
+		"drop", "clear":
+			if stash_stack.is_empty():
+				_say("error: No stash entries found.", "err")
+				return false
+			stash_stack.pop_front()
+			_say("Dropped refs/stash@{0}")
+			return true
+	_say("error: unknown subcommand: %s" % sub, "err")
+	_say("usage: git stash [push | pop | list | drop]")
+	return false
 
 
 func _git_init(_args: Array) -> bool:
@@ -656,10 +943,13 @@ func _commit(args: Array) -> bool:
 
 func _push(args: Array) -> bool:
 	var set_upstream := false
+	var force := false
 	var positional: Array = []
 	for a in args:
 		if a in ["-u", "--set-upstream"]:
 			set_upstream = true
+		elif a in ["-f", "--force", "--force-with-lease"]:
+			force = true
 		elif str(a).begins_with("-"):
 			continue
 		else:
@@ -717,6 +1007,26 @@ func _push(args: Array) -> bool:
 		if set_upstream:
 			upstreams[branch] = "%s/%s" % [remote_name, branch]
 		return true
+	if not is_ancestor(remote_tip, local_tip) and force:
+		if branch in no_force or branch in protected:
+			_say("remote: error: GH006: Protected branch update failed for refs/heads/%s." % branch, "err")
+			_say("remote: error: Cannot force-push to this branch", "err")
+			_say("To %s" % url)
+			_say(" ! [remote rejected] %s -> %s (protected branch hook declined)" % [branch, branch], "err")
+			_say("hint: others already have those commits. Undo with a new commit instead: git revert", "hint")
+			return false
+		_say("To %s" % url)
+		_say(" + %s...%s %s -> %s (forced update)" % [short_hash(remote_tip), short_hash(local_tip), branch, branch], "ok")
+		remote_branches[branch] = local_tip
+		_builds.append({"kind": "push", "branch": branch})
+		return true
+	if not is_ancestor(remote_tip, local_tip) and is_ancestor(local_tip, remote_tip):
+		_say("To %s" % url)
+		_say(" ! [rejected]        %s -> %s (non-fast-forward)" % [branch, branch], "err")
+		_say("error: failed to push some refs to '%s'" % url, "err")
+		_say("hint: Updates were rejected because the tip of your current branch is behind", "hint")
+		_say("hint: its remote counterpart. If you meant to undo a pushed commit, use git revert.", "hint")
+		return false
 	if not is_ancestor(remote_tip, local_tip):
 		_say("To %s" % url)
 		_say(" ! [rejected]        %s -> %s (fetch first)" % [branch, branch], "err")
@@ -783,6 +1093,7 @@ func _status() -> void:
 	if not staged.is_empty():
 		_say("")
 		_say("Changes to be committed:")
+		_say("  (use \"git restore --staged <file>...\" to unstage)")
 		for f in staged:
 			_say("        %s   %s" % ["modified:" if tree.has(f) else "new file:", f], "ok")
 	if not unmerged.is_empty():
@@ -796,6 +1107,7 @@ func _status() -> void:
 		_say("")
 		_say("Changes not staged for commit:")
 		_say("  (use \"git add <file>...\" to update what will be committed)")
+		_say("  (use \"git restore <file>...\" to discard changes in working directory)")
 		for f in modified:
 			_say("        modified:   %s" % f, "err")
 	var untracked := state.keys().filter(func(f): return state[f] == "untracked")
@@ -1169,6 +1481,10 @@ func _merge(args: Array) -> bool:
 			_say("Did you mean this?")
 			_say("        %s" % near)
 		return false
+	return _merge_id(theirs_id, name, no_ff, "Merge branch '%s'" % name)
+
+
+func _merge_id(theirs_id: int, name: String, no_ff: bool, merge_msg: String) -> bool:
 	var ours_id := tip(head)
 	if is_ancestor(theirs_id, ours_id):
 		_say("Already up to date.")
@@ -1234,7 +1550,7 @@ func _merge(args: Array) -> bool:
 	for f in changed:
 		if ours.get(f) != index.get(f):
 			_say(" %s | 3 +++" % f)
-	var id := _new_commit("Merge branch '%s'" % name, [ours_id, theirs_id], index)
+	var id := _new_commit(merge_msg, [ours_id, theirs_id], index)
 	branches[head] = id
 	merge_head = 0
 	merge_branch = ""

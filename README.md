@@ -37,6 +37,11 @@ post at the edge of its gap.
 | 5 Merge | Get the ladder and the bridge onto main | `git merge ladder` (fast-forward), `git merge bridge` (merge commit) |
 | 6 Conflict | Fix a merge conflict | `git merge`, `cat`, `git checkout --theirs`, `git add`, `git commit` |
 | 7 Pull Request | Merge a fix into protected main | `git switch -c`, `git push -u origin <branch>`, `gh pr create`, `gh pr merge` |
+| 8 Undo | Throw away a bad edit, unstage a secret | `git restore <file>`, `git restore --staged <file>` |
+| 9 Rollback | Undo a commit that's already on GitHub | `git revert HEAD`, `git push` (force push is refused) |
+| 10 Time Travel | Drop two unpushed commits | `git log --oneline`, `git reset --hard HEAD~2` |
+| 11 Behind | Push after a teammate pushed first | `git push` (rejected), `git pull`, `git push` |
+| 12 Stash | Park unfinished work, switch, come back | `git stash`, `git switch`, `git stash pop` |
 
 Branch levels use layers: a piece on a branch is only solid while that branch (or the file it
 needs) is checked out, so `git switch main` makes branch-only platforms fade to outlines.

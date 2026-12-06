@@ -90,15 +90,18 @@ func _layout() -> void:
 		_buttons[1].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 50))
 	else:
 		var n := LEVELS.size()
-		var per_row := n if not Layout.portrait else 3
-		var total := per_row * 62 + (per_row - 1) * 4
-		var top := 70.0 if not Layout.portrait else 52.0
+		var per_row := mini(n, 6) if not Layout.portrait else 4
+		var cw := 62.0 if not Layout.portrait else 56.0
+		var gap := 4.0 if not Layout.portrait else 3.0
+		var total := per_row * cw + (per_row - 1) * gap
+		var top := 42.0 if not Layout.portrait else 52.0
 		for i in n:
 			var col := i % per_row
 			var row := i / per_row
-			_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + col * 66), top + row * 98)
+			_buttons[i].size = Vector2(cw, 92)
+			_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + col * (cw + gap)), top + row * 96)
 		var rows := (n + per_row - 1) / per_row
-		_buttons[n].position = Vector2(round(vp.x * 0.5 - 30), 180 if not Layout.portrait else top + rows * 98 + 22)
+		_buttons[n].position = Vector2(round(vp.x * 0.5 - 30), top + rows * 96 + 18)
 
 
 func _draw_card(b: PixelButton, l: Array) -> void:
@@ -170,11 +173,10 @@ func _draw() -> void:
 			var info: String = LEVELS[i][2]
 			if _buttons[i].disabled and LEVELS[i][0] <= Levels.COUNT:
 				info = "finish level %d to unlock" % (LEVELS[i][0] - 1)
-			var info_y := 168.0
-			if Layout.portrait:
-				info_y = _buttons[LEVELS.size()].position.y - 14
+			var info_y := _buttons[LEVELS.size()].position.y - 13
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
-	_draw_parade(vp)
+	if _mode == "title" or Layout.portrait:
+		_draw_parade(vp)
 	PixelFont.draw_right(self, vp.x - 4, vp.y - 10, "v0.4", Pal.DUSK)
 
 

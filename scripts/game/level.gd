@@ -29,6 +29,8 @@ var _base_commits := 0
 var _base_remote := {}
 ## file -> {sig, nodes: Array[CodePiece]} for bridges whose height comes from a file.
 var _file_bridges := {}
+## Branches the player has switched to (for steps like "visit:ladder").
+var _visited := {}
 var _checkpoint := Vector2.ZERO
 var _focus := Vector2.ZERO
 var _focus_t := 0.0
@@ -231,6 +233,10 @@ func next_step() -> String:
 
 
 func _step_done(step: String) -> bool:
+	if step.begins_with("visit:"):
+		return _visited.has(step.substr(6)) or repo.stash_pops > 0
+	if step.begins_with("back:"):
+		return (_visited.size() > 0 and repo.head == step.substr(5)) or repo.stash_pops > 0
 	if step.begins_with("merge:"):
 		var br := step.substr(6)
 		return not repo.branches.has(br) or (repo.is_ancestor(repo.tip(br), repo.tip(repo.head)) and not repo.merging())
@@ -261,6 +267,19 @@ func _step_done(step: String) -> bool:
 			return _merged_in() or (repo.merging() and repo.unmerged.is_empty())
 		"commit_merge":
 			return _merged_in()
+		"unstage":
+			return not repo.staged_files().any(func(f): return f in def.get("secrets", []))
+		"restore", "reset":
+			return file_bridge_target_ok()
+		"revert":
+			# Fixed with a new commit on top of what's on GitHub, not by rewriting it.
+			return file_bridge_target_ok() and repo.is_ancestor(_base_remote.get(GitRepo.BRANCH, 0), repo.tip(repo.head))
+		"pull":
+			return repo.is_ancestor(repo.remote_branches.get(GitRepo.BRANCH, 0), repo.tip(repo.head))
+		"stash":
+			return not repo.stash_stack.is_empty() or repo.stash_pops > 0
+		"pop":
+			return repo.stash_pops > 0
 	return true
 
 
@@ -380,7 +399,7 @@ func _close_after_build() -> void:
 
 func _builds_piece(builds: Array) -> bool:
 	for b in builds:
-		if b.kind in ["init", "clone", "remote", "add", "commit", "push", "pr_merge"]:
+		if b.kind in ["init", "clone", "remote", "add", "commit", "push", "pr_merge", "revert", "reset", "stash", "stash_pop", "unstage", "edit", "merge"]:
 			return true
 	return false
 
@@ -413,7 +432,8 @@ func _station_here() -> int:
 const TOASTS := {
 	"init": ["REPO CREATED!", Pal.GREEN], "clone": ["CLONED!", Pal.ICE], "remote": ["REMOTE LINKED!", Pal.SKY_BLUE],
 	"branch": ["BRANCH CREATED!", Pal.TEAL], "merge": ["MERGED!", Pal.BLUE], "conflict": ["CONFLICT!", Pal.RED],
-	"merge_abort": ["MERGE ABORTED", Pal.YELLOW], "pr_open": ["PR OPENED!", Pal.LILAC], "pr_merge": ["PR MERGED!", Pal.PURPLE],
+	"merge_abort": ["MERGE ABORTED", Pal.YELLOW], "revert": ["REVERTED!", Pal.GREEN], "reset": ["HEAD MOVED", Pal.YELLOW],
+	"stash": ["STASHED!", Pal.LILAC], "stash_pop": ["WORK RESTORED!", Pal.LILAC], "unstage": ["UNSTAGED!", Pal.GREEN], "pr_open": ["PR OPENED!", Pal.LILAC], "pr_merge": ["PR MERGED!", Pal.PURPLE],
 }
 
 
@@ -454,6 +474,7 @@ func _apply_build(b: Dictionary) -> void:
 				Sfx.play("push")
 			return
 		"switch":
+			_visited[b.branch] = true
 			hud.toast("ON " + str(b.branch).to_upper(), Pal.TEAL)
 			Sfx.play("ok")
 			if not "switch" in hud.steps_done:
@@ -513,6 +534,8 @@ func _cond(w: Dictionary) -> bool:
 		return false
 	if w.has("file") and not repo.head_tree().has(w.file):
 		return false
+	if w.has("staged") and not (repo.index.has(w.staged) and repo.index[w.staged] != repo.head_tree().get(w.staged)):
+		return false
 	return true
 
 
@@ -528,6 +551,9 @@ static func parse_height(content) -> int:
 func _refresh_file_bridge(fb: Dictionary, animate: bool) -> void:
 	var f: String = fb.file
 	var committed := parse_height(repo.head_tree().get(f))
+	if fb.get("source", "") == "working":
+		# This bridge is built from the file as it is on disk, saved or not.
+		committed = parse_height(repo.working.get(f))
 	var work := parse_height(repo.working.get(f))
 	var sig := "%d|%d|%s" % [committed, work, str(repo.unmerged.get(f, ""))]
 	var state: Dictionary = _file_bridges.get(f, {"sig": "", "nodes": []})
@@ -574,7 +600,8 @@ func _refresh_file_bridge(fb: Dictionary, animate: bool) -> void:
 
 func file_bridge_target_ok() -> bool:
 	for fb in def.get("file_bridges", []):
-		if parse_height(repo.head_tree().get(fb.file)) != fb.target:
+		var content = repo.working.get(fb.file) if fb.get("source", "") == "working" else repo.head_tree().get(fb.file)
+		if parse_height(content) != fb.target:
 			return false
 	return true
 
@@ -718,6 +745,10 @@ func level_hint() -> String:
 	var step := next_step()
 	var station: int = def.stations.get(step.get_slice(":", 0), -1)
 	var walk := " (walk to the >_ post first)" if station > _station_here() else ""
+	if step.begins_with("visit:"):
+		return "hint: your unfinished edit blocks the switch. Put it aside first: git stash, then git switch %s" % step.substr(6) if repo.stash_stack.is_empty() else "hint: your work is stashed. Now: git switch %s" % step.substr(6)
+	if step.begins_with("back:"):
+		return "hint: you're up! Go back to your own branch: git switch %s" % step.substr(5)
 	if step.begins_with("merge:"):
 		var br := step.substr(6)
 		if repo.head != GitRepo.BRANCH and not repo.merging():
@@ -764,6 +795,22 @@ func level_hint() -> String:
 			return "hint: tell git the conflict is fixed: git add bridge.js"
 		"commit_merge":
 			return "hint: finish the merge: git commit (git fills in the message)"
+		"unstage":
+			return "hint: passwords.txt is staged, so it would go in the next commit. Unstage it: git restore --staged passwords.txt"
+		"restore":
+			return "hint: your edit to bridge.js broke it. Throw the edit away: git restore bridge.js"
+		"reset":
+			return "hint: the last two commits broke the bridge, and you never pushed them. See them with git log --oneline, then go back: git reset --hard HEAD~2"
+		"revert":
+			if file_bridge_target_ok():
+				return "hint: you rewrote history that's already on GitHub. Go back to it (git reset --hard origin/main), then undo with a new commit: git revert HEAD"
+			return "hint: the bad commit is already on GitHub, so don't rewrite history. Undo it with a new commit: git revert HEAD"
+		"pull":
+			return "hint: GitHub has a commit you don't. Bring it down first: git pull" + walk
+		"stash":
+			return "hint: you have an unfinished edit. Put it aside without committing: git stash"
+		"pop":
+			return "hint: get your unfinished work back: git stash pop"
 	if not file_bridge_target_ok():
 		return "hint: the committed bridge can't reach the other side. Change it, e.g. echo \"height = 4\" > bridge.js, then git add and git commit."
 	return "hint: all done here. Walk to the goal!"

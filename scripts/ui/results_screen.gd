@@ -102,7 +102,12 @@ func _draw() -> void:
 		4: "main stayed safe while you worked on a branch.",
 		5: "First a fast-forward, then a real merge commit.",
 		6: "Both sides changed one line, so you picked one.",
-		7: "That's the everyday GitHub flow. More soon!",
+		7: "That's the everyday GitHub flow.",
+		8: "git status always says how to undo things.",
+		9: "Pushed already? Revert. Never rewrite shared history.",
+		10: "Not pushed yet? reset is fine. Untracked files stay.",
+		11: "Pull first, then push. Teams do this all day.",
+		12: "Stash parks unfinished work without a commit.",
 	}
 	var tip: String = tips.get(result.get("level", 1), "")
 	if result.get("errors", 0) > 0:

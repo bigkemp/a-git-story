@@ -7,7 +7,7 @@ extends Object
 ##
 ## Piece "on" keys: init, clone, remote, add:<file>. Mover "on" keys: commit, push.
 
-const COUNT := 7
+const COUNT := 12
 const BOTTOM := 460.0
 const URL := GitRepo.REMOTE_URL
 
@@ -40,6 +40,16 @@ static func get_level(id: int) -> Dictionary:
 			return _conflict()
 		7:
 			return _pull_request()
+		8:
+			return _undo()
+		9:
+			return _rollback()
+		10:
+			return _time_travel()
+		11:
+			return _behind()
+		12:
+			return _stash()
 	return _first_commit()
 
 
@@ -316,5 +326,187 @@ static func _pull_request() -> Dictionary:
 			["GitHub is protected: nobody pushes to it directly.", "out"],
 			["Goal: commit the fix on a branch, push the branch, open a pull request,", "out"],
 			["and merge it once it's approved. gh is GitHub's command line tool.", "hint"],
+		],
+	}
+
+
+const NO_GITHUB := {
+	"remote": "hint: no GitHub in this level.",
+	"push": "hint: no GitHub in this level.",
+	"clone": "hint: your repository is already here.",
+	"pull": "hint: no GitHub in this level.",
+}
+
+
+## Level 8: two mistakes not saved yet: a bad edit on disk, and a secret staged by accident.
+static func _undo() -> Dictionary:
+	return {
+		"id": 8, "name": "UNDO", "goal": "UNDO TWO MISTAKES", "brief": "restore, unstage",
+		"win_title": "MISTAKES UNDONE!",
+		"world_w": 512.0, "start": Vector2(40, 176), "github": false,
+		"islands": [_island(0, 176, 176), _island(336, 176, 176)],
+		"docs": {"bridge.js": Vector2(76, 176), "passwords.txt": Vector2(146, 176)},
+		"setup": {"initialized": true, "history": [{"msg": "add the bridge", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "bridge.js": "height = 4\n"}}],
+			"after": {"bridge.js": "height = 0  // trying something\n", "passwords.txt": "admin: hunter2\n"}, "staged": ["passwords.txt"]},
+		"pieces": [
+			{"id": "wall", "while": {"staged": "passwords.txt"}, "rects": [Rect2(392, 96, 16, 80)], "color": Pal.RED, "style": "bridge", "label": "", "layer": "safe"},
+		],
+		"movers": [],
+		"file_bridges": [{"file": "bridge.js", "x": 176.0, "w": 160.0, "y0": 256.0, "dy": 20.0, "target": 4, "source": "working"}],
+		"secrets": ["passwords.txt"],
+		"stations": {"restore": 0, "reset": 0, "checkout": 0},
+		"steps": ["unstage", "restore"],
+		"goal_island": 1, "goal_x": 430.0, "goal_kind": "vault", "vault_label": "MAIN",
+		"repo_chain": Vector2(20, 60),
+		"chips": ["git", "status", "restore", "--staged", "passwords.txt", "bridge.js", "diff", "cat", "hint"],
+		"blocked": NO_GITHUB.merged({
+			"commit": "hint: no commit needed here: just undo the two mistakes (see git status).",
+		}),
+		"welcome": [
+			["A GIT STORY  -  Level 8: Undo", "title"],
+			["", "out"],
+			["You were trying things in bridge.js and broke the bridge.", "out"],
+			["And you staged passwords.txt by accident. A secret must never get committed!", "out"],
+			["Goal: throw away the bridge.js edit and unstage passwords.txt.", "out"],
+			["git status tells you how to undo each one.", "hint"],
+		],
+	}
+
+
+## Level 9: a bad commit is already on GitHub. Undo it with a new commit (revert), then push.
+static func _rollback() -> Dictionary:
+	return {
+		"id": 9, "name": "ROLLBACK", "goal": "ROLL BACK A PUSHED COMMIT", "brief": "revert, push",
+		"win_title": "ROLLED BACK!",
+		"world_w": 640.0, "start": Vector2(40, 176), "github": true,
+		"islands": [_island(0, 176, 176), _island(336, 176, 64)],
+		"docs": {"bridge.js": Vector2(120, 176)},
+		"setup": {"initialized": true, "remote": true, "no_force": ["main"], "history": [
+			{"msg": "add the bridge", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "bridge.js": "height = 4\n"}},
+			{"msg": "make the bridge faster", "files": {"bridge.js": "height = 0  // faster!\n"}},
+		], "pushed": ["main"]},
+		"pieces": [],
+		"movers": [
+			{"id": "lift", "on": "push", "a": Vector2(400, 176), "b": Vector2(400, 64), "size": Vector2(48, 8), "color": Pal.PURPLE, "kind": "lift", "speed": 40.0, "wait": 1.0, "label": "git push"},
+		],
+		"file_bridges": [{"file": "bridge.js", "x": 176.0, "w": 160.0, "y0": 256.0, "dy": 20.0, "target": 4}],
+		"cloud": Rect2(448, 64, 192, 12),
+		"stations": {"revert": 0, "reset": 0, "push": 1},
+		"steps": ["revert", "push"],
+		"goal_island": -1, "goal_x": 560.0, "goal_kind": "cloud",
+		"repo_chain": Vector2(20, 60),
+		"chips": ["git", "log", "--oneline", "revert", "HEAD", "reset", "--hard", "push", "status", "hint"],
+		"blocked": {"clone": "hint: your clone is already here.", "init": "hint: your clone is already here."},
+		"welcome": [
+			["A GIT STORY  -  Level 9: Rollback", "title"],
+			["", "out"],
+			["Yesterday someone pushed 'make the bridge faster'. It broke the bridge,", "out"],
+			["and the whole team already has that commit.", "out"],
+			["Goal: undo it on GitHub without rewriting history that others have.", "out"],
+			["git revert makes a new commit that undoes an old one.", "hint"],
+		],
+	}
+
+
+## Level 10: two local experiments broke the bridge. They were never pushed: reset them away.
+static func _time_travel() -> Dictionary:
+	return {
+		"id": 10, "name": "TIME TRAVEL", "goal": "GO BACK TWO COMMITS", "brief": "log, reset",
+		"win_title": "BACK IN TIME!",
+		"world_w": 528.0, "start": Vector2(40, 176), "github": false,
+		"islands": [_island(0, 176, 176), _island(352, 176, 176)],
+		"docs": {"bridge.js": Vector2(120, 176)},
+		"setup": {"initialized": true, "history": [
+			{"msg": "add the bridge", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "bridge.js": "height = 4\n"}},
+			{"msg": "try a lighter bridge", "files": {"bridge.js": "height = 1\n"}},
+			{"msg": "even lighter", "files": {"bridge.js": "height = 2\n"}},
+		]},
+		"pieces": [],
+		"movers": [],
+		"file_bridges": [{"file": "bridge.js", "x": 176.0, "w": 176.0, "y0": 256.0, "dy": 20.0, "target": 4}],
+		"stations": {"reset": 0, "revert": 0, "checkout": 0},
+		"steps": ["reset"],
+		"goal_island": 1, "goal_x": 420.0, "goal_kind": "vault", "vault_label": "MAIN",
+		"repo_chain": Vector2(20, 60),
+		"chips": ["git", "log", "--oneline", "reset", "--hard", "HEAD~1", "HEAD~2", "status", "hint"],
+		"blocked": NO_GITHUB,
+		"welcome": [
+			["A GIT STORY  -  Level 10: Time Travel", "title"],
+			["", "out"],
+			["Your last two commits were experiments, and the bridge got worse.", "out"],
+			["You never pushed them, so nobody else has them.", "out"],
+			["Goal: move main back to before the experiments.", "out"],
+			["git log --oneline lists commits. git reset --hard moves you back.", "hint"],
+		],
+	}
+
+
+## Level 11: a teammate pushed first, so your push is rejected. Pull their work, then push.
+static func _behind() -> Dictionary:
+	return {
+		"id": 11, "name": "BEHIND", "goal": "PULL, THEN PUSH", "brief": "pull, push",
+		"win_title": "IN SYNC!",
+		"world_w": 736.0, "start": Vector2(40, 224), "github": true,
+		"islands": [_island(0, 224, 176), _island(272, 224, 64), _island(432, 144, 64)],
+		"docs": {"bridge.js": Vector2(96, 224), "ladder.js": Vector2(150, 224)},
+		"setup": {"initialized": true, "remote": true, "pushed": ["main"], "history": [FIRST],
+			"local": [{"msg": "add a bridge", "files": {"bridge.js": "bridge(96);\n"}}],
+			"remote_ahead": [{"msg": "add a ladder (maya)", "files": {"ladder.js": "ladder(4);\n"}}]},
+		"pieces": [
+			{"id": "bridge", "while": {"file": "bridge.js"}, "rects": [Rect2(176, 224, 96, 8)], "color": Pal.SKY_BLUE, "style": "bridge", "label": "bridge.js", "layer": "bridge.js"},
+			{"id": "ladder", "while": {"file": "ladder.js"}, "rects": [Rect2(336, 208, 24, 8), Rect2(360, 192, 24, 8), Rect2(384, 176, 24, 8), Rect2(408, 160, 24, 8)], "color": Pal.GOLD, "style": "steps", "label": "ladder.js", "layer": "ladder.js"},
+		],
+		"movers": [
+			{"id": "lift", "on": "push", "a": Vector2(496, 144), "b": Vector2(496, 64), "size": Vector2(48, 8), "color": Pal.PURPLE, "kind": "lift", "speed": 40.0, "wait": 1.0, "label": "git push"},
+		],
+		"cloud": Rect2(544, 64, 192, 12),
+		"stations": {"pull": 1, "merge": 1, "push": 2},
+		"steps": ["pull", "push"],
+		"goal_island": -1, "goal_x": 650.0, "goal_kind": "cloud",
+		"repo_chain": Vector2(20, 60),
+		"chips": ["git", "push", "pull", "status", "log", "--oneline", "hint"],
+		"blocked": {"clone": "hint: your clone is already here.", "init": "hint: your clone is already here."},
+		"welcome": [
+			["A GIT STORY  -  Level 11: Behind", "title"],
+			["", "out"],
+			["You committed a bridge. Meanwhile Maya pushed a ladder to GitHub.", "out"],
+			["Your clone doesn't have her commit yet.", "out"],
+			["Goal: get your bridge onto GitHub. (Try git push and see what happens.)", "out"],
+			["git pull brings GitHub's new commits down and merges them in.", "hint"],
+		],
+	}
+
+
+## Level 12: an unfinished edit blocks switching. Stash it, climb the ladder branch, come back,
+## and get the work back.
+static func _stash() -> Dictionary:
+	return {
+		"id": 12, "name": "STASH", "goal": "PARK WORK, COME BACK", "brief": "stash, switch, pop",
+		"win_title": "WORK RESTORED!",
+		"world_w": 560.0, "start": Vector2(40, 224), "github": false,
+		"islands": [_island(0, 224, 208), _island(320, 128, 240)],
+		"docs": {"config.js": Vector2(110, 224), "ladder.js": Vector2(170, 224)},
+		"setup": {"initialized": true, "history": [
+			{"msg": "first commit", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "config.js": "speed = 1\n"}},
+			{"branch": "ladder", "from": "main", "msg": "add a ladder", "files": {"ladder.js": "ladder(5);\n", "config.js": "speed = 2\n"}},
+		], "after": {"config.js": "speed = 9  // half done\n"}},
+		"pieces": [
+			{"id": "ladder", "while": {"file": "ladder.js"}, "rects": [Rect2(208, 208, 24, 8), Rect2(232, 192, 24, 8), Rect2(256, 176, 24, 8), Rect2(280, 160, 24, 8), Rect2(304, 144, 16, 8)], "color": Pal.GOLD, "style": "steps", "label": "ladder.js", "layer": "ladder.js"},
+		],
+		"movers": [],
+		"stations": {"stash": 0, "switch": 0, "checkout": 0},
+		"steps": ["stash", "visit:ladder", "back:main", "pop"],
+		"goal_island": 1, "goal_x": 460.0, "goal_kind": "vault", "vault_label": "MAIN",
+		"repo_chain": Vector2(150, 60),
+		"branch_board": Vector2(8, 100),
+		"chips": ["git", "stash", "pop", "list", "switch", "ladder", "main", "status", "hint"],
+		"blocked": NO_GITHUB,
+		"welcome": [
+			["A GIT STORY  -  Level 12: Stash", "title"],
+			["", "out"],
+			["You're halfway through an edit to config.js, not ready to commit.", "out"],
+			["The ladder you need is on the 'ladder' branch, but git won't switch while", "out"],
+			["your edit is in the way. Goal: park the edit, climb, come back to main,", "out"],
+			["and get your edit back. git stash parks it; git stash pop brings it back.", "hint"],
 		],
 	}
