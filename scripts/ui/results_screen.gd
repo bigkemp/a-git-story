@@ -35,6 +35,11 @@ func _ready() -> void:
 
 func _layout() -> void:
 	var vp := get_viewport_rect().size
+	if Layout.portrait:
+		for i in _buttons.size():
+			_buttons[i].size = Vector2(150, 24)
+			_buttons[i].position = Vector2(round(vp.x * 0.5 - 75), round(vp.y * 0.5 + 110 + i * 30))
+		return
 	var total := _buttons.size() * 96 - 6
 	for i in _buttons.size():
 		_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + i * 96), round(vp.y * 0.5 + 76))
@@ -55,14 +60,16 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var vp := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, minf(_time * 2.0, 0.72)))
-	var panel := Rect2(round(vp.x * 0.5 - 160), round(vp.y * 0.5 - 104), 320, 206)
+	var pw := minf(320.0, vp.x - 8.0)
+	var panel := Rect2(round(vp.x * 0.5 - pw * 0.5), round(vp.y * 0.5 - 104), pw, 206)
 	draw_rect(Rect2(panel.position + Vector2(0, 3), panel.size), Pal.INK)
 	draw_rect(panel.grow(1), Pal.INK)
 	draw_rect(panel, Pal.SOIL)
 	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 1)), Pal.STONE_HI)
 	var cx := vp.x * 0.5
 	var title: String = result.get("title", "PUSHED TO GITHUB!" if result.get("goal_kind", "cloud") == "cloud" else "COMMIT SAVED!")
-	PixelFont.draw_title(self, cx, panel.position.y + 10, title, Pal.WHITE, Pal.PURPLE if result.get("goal_kind", "cloud") == "cloud" else Pal.ORANGE, 2)
+	var ts := 2 if PixelFont.width(title, 2) < panel.size.x - 8 else 1
+	PixelFont.draw_title(self, cx, panel.position.y + (10 if ts == 2 else 14), title, Pal.WHITE, Pal.PURPLE if result.get("goal_kind", "cloud") == "cloud" else Pal.ORANGE, ts)
 	# Stars pop in one by one.
 	var stars: int = result.get("stars", 1)
 	for i in 3:
@@ -83,8 +90,9 @@ func _draw() -> void:
 		["COMMITS", str(result.get("commits", 0)), Pal.ORANGE],
 	]
 	for r in rows:
-		PixelFont.draw(self, Vector2(panel.position.x + 60, y), r[0], Pal.DUSK)
-		PixelFont.draw_right(self, panel.end.x - 60, y, r[1], r[2])
+		var m := 60.0 if panel.size.x >= 300 else 16.0
+		PixelFont.draw(self, Vector2(panel.position.x + m, y), r[0], Pal.DUSK)
+		PixelFont.draw_right(self, panel.end.x - m, y, r[1], r[2])
 		y += 11
 	y += 4
 	var tips := {
@@ -99,6 +107,25 @@ func _draw() -> void:
 	var tip: String = tips.get(result.get("level", 1), "")
 	if result.get("errors", 0) > 0:
 		tip = "Can you do it with no errors for 3 stars?"
-	PixelFont.draw_centered(self, cx, y, tip, Pal.YELLOW)
+	var max_chars := int((panel.size.x - 8) / PixelFont.ADVANCE)
+	for l in _wrap(tip, max_chars):
+		PixelFont.draw_centered(self, cx, y, l, Pal.YELLOW)
+		y += 10
 	if stars < 3:
-		PixelFont.draw_centered(self, cx, y + 10, "3 stars: no errors. 2 stars: 3 or fewer.", Color(Pal.DUSK, 0.9))
+		for l in _wrap("3 stars: no errors. 2 stars: 3 or fewer.", max_chars):
+			PixelFont.draw_centered(self, cx, y, l, Color(Pal.DUSK, 0.9))
+			y += 10
+
+
+static func _wrap(text: String, n: int) -> Array:
+	var out: Array = []
+	var line := ""
+	for w in text.split(" "):
+		if line.length() + w.length() + 1 > n and line != "":
+			out.append(line)
+			line = w
+		else:
+			line = w if line == "" else line + " " + w
+	if line != "":
+		out.append(line)
+	return out

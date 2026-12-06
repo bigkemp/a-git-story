@@ -19,6 +19,9 @@ func _ready() -> void:
 	if OS.has_feature("web") or OS.has_feature("mobile"):
 		# Fill phone and browser screens edge to edge; integer steps leave wide black bars there.
 		get_tree().root.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+	_portrait_forced = "--portrait" in args
+	_apply_orientation()
+	get_tree().root.size_changed.connect(_apply_orientation)
 	show_title()
 	if OS.has_feature("web"):
 		# Tells the page's loader that the game is up and drawing, so it can hide its status box.
@@ -29,10 +32,26 @@ func _ready() -> void:
 		add_child(cap)
 
 
+var _portrait_forced := false
+
+
+## Phones held upright get the portrait layout; everything else stays landscape.
+func _apply_orientation() -> void:
+	var win := DisplayServer.window_get_size()
+	var p := _portrait_forced or (touch_mode and win.y > win.x)
+	if p == Layout.portrait and get_tree().root.content_scale_size != Vector2i.ZERO:
+		var want: Vector2i = Vector2i(Layout.PORTRAIT_W, Layout.PORTRAIT_W) if p else Layout.LANDSCAPE
+		if get_tree().root.content_scale_size == want:
+			return
+	Layout.portrait = p
+	get_tree().root.content_scale_size = Vector2i(Layout.PORTRAIT_W, Layout.PORTRAIT_W) if p else Layout.LANDSCAPE
+
+
 func _input(event: InputEvent) -> void:
 	# A real touch switches a desktop session (say a touch laptop) over to touch controls.
 	if event is InputEventScreenTouch and not touch_mode:
 		touch_mode = true
+		_apply_orientation()
 		if _screen is Level:
 			start_level(current_level)
 

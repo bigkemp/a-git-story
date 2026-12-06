@@ -23,6 +23,12 @@ const CHIPS := ["git", "init", "clone", "remote", "add", "commit", "push", "stat
 var is_open := false
 ## The level sets its own chips and extra Tab-completion words (branch names, files).
 var chips: Array = CHIPS
+## Portrait phones: the terminal is always there, under the level, and shows the repo's status.
+var docked: bool:
+	get:
+		return touch_mode and Layout.portrait
+## Lines of [text, colour] pairs drawn under the title bar when docked (set by the level).
+var status: Array = []
 var words: Array = []
 var touch_mode := false
 var lines: Array = []  # [text, kind]
@@ -58,6 +64,8 @@ func _ready() -> void:
 func panel_height() -> int:
 	if touch_mode:
 		var vh := size.y if size.y > 100.0 else get_viewport_rect().size.y
+		if docked:
+			return int(vh - Layout.game_h(vh))
 		return maxi(TOUCH_PANEL_H, int(vh * 0.78))
 	return PANEL_H
 
@@ -74,7 +82,7 @@ func open() -> void:
 
 
 func close() -> void:
-	if not is_open:
+	if not is_open or docked:
 		return
 	is_open = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -298,6 +306,8 @@ func _tap_chip(token: String) -> void:
 func _process(delta: float) -> void:
 	size = get_viewport_rect().size
 	_time += delta
+	if docked and not is_open:
+		open()
 	var target := 1.0 if is_open else 0.0
 	_slide = move_toward(_slide, target, delta * 7.0)
 	if _slide <= 0.0 and not is_open:
@@ -323,7 +333,9 @@ func _draw() -> void:
 		var c: Color = [Pal.RED, Pal.YELLOW, Pal.GREEN][i]
 		draw_rect(Rect2(bar.position + Vector2(5 + i * 7, 3), Vector2(5, 5)), c)
 	PixelFont.draw_centered(self, w * 0.5, bar.position.y + 2, "bash - ~/hello-world", Pal.PAPER_SHADE)
-	if touch_mode:
+	if docked:
+		_close_rect = Rect2()
+	elif touch_mode:
 		# A real button: big enough for a thumb, hanging off the title bar.
 		_close_rect = Rect2(bar.end.x - 70, bar.position.y, 70, 22)
 		draw_rect(_close_rect.grow(1), Pal.INK)
@@ -338,7 +350,7 @@ func _draw() -> void:
 	if touch_mode:
 		bottom = _draw_chips(panel, bottom)
 	# On phones the line you're building is drawn twice as big.
-	var sc := 2 if touch_mode else 1
+	var sc := 2 if touch_mode and not docked else 1
 	var lh := LINE_H * sc
 	var input_y := bottom - lh - 1
 	draw_rect(Rect2(panel.position.x + 2, input_y - 2 * sc, panel.size.x - 4, lh + 3 * sc), Pal.DARK)
@@ -361,7 +373,21 @@ func _draw() -> void:
 	elif _line.text.is_empty():
 		PixelFont.draw(self, Vector2(tx + 8, input_y), "type a command" if not touch_mode else "tap the words below", Color(Pal.DUSK, 0.6), sc)
 	# Output, newest at the bottom.
-	var out_top := bar.end.y + (14 if touch_mode else 3)
+	var out_top := bar.end.y + (14 if touch_mode and not docked else 3)
+	if docked and not status.is_empty():
+		var sy := bar.end.y + 3
+		for seg_line in status:
+			var sx := panel.position.x + 5
+			for seg in seg_line:
+				var sw := PixelFont.width(seg[0])
+				if sx + sw > panel.end.x - 4 and sx > panel.position.x + 5:
+					sx = panel.position.x + 5
+					sy += LINE_H
+				PixelFont.draw(self, Vector2(sx, sy), seg[0], seg[1])
+				sx += sw + PixelFont.ADVANCE
+			sy += LINE_H
+		draw_rect(Rect2(panel.position.x + 2, sy, panel.size.x - 4, 1), Pal.STONE_HI)
+		out_top = sy + 4
 	var y := input_y - 4 - LINE_H
 	var i2 := lines.size() - 1
 	while i2 >= 0 and y >= out_top:
@@ -372,25 +398,26 @@ func _draw() -> void:
 
 
 func _draw_chips(panel: Rect2, bottom: float) -> float:
+	var cs := 1 if docked else 2
 	var tokens: Array = suggest()
 	tokens.append_array(["DEL", "KEYS", "RUN"])
 	var rows: Array = [[]]
 	var x := 0.0
 	var max_w := panel.size.x - 8
 	for t in tokens:
-		var cw := maxf(PixelFont.width(t, 2) + 16.0, 40.0)
+		var cw := maxf(PixelFont.width(t, cs) + 8.0 * cs + 8.0, 20.0 * cs + 18.0)
 		if x + cw > max_w:
 			rows.append([])
 			x = 0.0
 		rows[rows.size() - 1].append(t)
 		x += cw + 5
-	var row_h := 28.0
+	var row_h := 24.0 if docked else 28.0
 	var y := bottom - rows.size() * row_h
 	var top_of_chips := y
 	for row in rows:
 		var cx := panel.position.x + 4
 		for t in row:
-			var cw := maxf(PixelFont.width(t, 2) + 16.0, 40.0)
+			var cw := maxf(PixelFont.width(t, cs) + 8.0 * cs + 8.0, 20.0 * cs + 18.0)
 			var r := Rect2(cx, y, cw, row_h - 5)
 			var idx := _chip_rects.size()
 			var accent := Pal.STONE_HI
@@ -403,7 +430,7 @@ func _draw_chips(panel: Rect2, bottom: float) -> float:
 			draw_rect(r.grow(1), Pal.INK)
 			draw_rect(r, accent.lightened(0.2) if idx == _pressed_chip else accent)
 			draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), accent.lightened(0.25))
-			PixelFont.draw_centered(self, r.get_center().x, r.position.y + 4, t, Pal.WHITE, 2)
+			PixelFont.draw_centered(self, r.get_center().x, r.position.y + (7 if cs == 1 else 4), t, Pal.WHITE, cs)
 			_chip_rects.append([r, t])
 			cx += cw + 5
 		y += row_h

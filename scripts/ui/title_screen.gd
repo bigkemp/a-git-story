@@ -90,10 +90,15 @@ func _layout() -> void:
 		_buttons[1].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 50))
 	else:
 		var n := LEVELS.size()
-		var total := n * 62 + (n - 1) * 4
+		var per_row := n if not Layout.portrait else 3
+		var total := per_row * 62 + (per_row - 1) * 4
+		var top := 70.0 if not Layout.portrait else 52.0
 		for i in n:
-			_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + i * 66), 70)
-		_buttons[n].position = Vector2(round(vp.x * 0.5 - 30), 180)
+			var col := i % per_row
+			var row := i / per_row
+			_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + col * 66), top + row * 98)
+		var rows := (n + per_row - 1) / per_row
+		_buttons[n].position = Vector2(round(vp.x * 0.5 - 30), 180 if not Layout.portrait else top + rows * 98 + 22)
 
 
 func _draw_card(b: PixelButton, l: Array) -> void:
@@ -141,8 +146,13 @@ func _draw() -> void:
 	var vp := get_viewport_rect().size
 	if _mode == "title":
 		var bob := round(sin(_time * 1.6) * 2.0)
-		PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 4)
-		PixelFont.draw_centered(self, vp.x * 0.5, 82, "a puzzle platformer where commands build the path", Pal.LILAC, 1, Pal.INK)
+		if Layout.portrait:
+			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 3)
+			PixelFont.draw_centered(self, vp.x * 0.5, 76, "a puzzle platformer where", Pal.LILAC, 1, Pal.INK)
+			PixelFont.draw_centered(self, vp.x * 0.5, 86, "commands build the path", Pal.LILAC, 1, Pal.INK)
+		else:
+			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 4)
+			PixelFont.draw_centered(self, vp.x * 0.5, 82, "a puzzle platformer where commands build the path", Pal.LILAC, 1, Pal.INK)
 		# Tiny commit graph under the title.
 		var colors := [Pal.GREEN, Pal.YELLOW, Pal.ORANGE, Pal.PURPLE]
 		for i in 4:
@@ -160,9 +170,12 @@ func _draw() -> void:
 			var info: String = LEVELS[i][2]
 			if _buttons[i].disabled and LEVELS[i][0] <= Levels.COUNT:
 				info = "finish level %d to unlock" % (LEVELS[i][0] - 1)
-			PixelFont.draw_centered(self, vp.x * 0.5, 168, info, Pal.LILAC, 1, Pal.INK)
+			var info_y := 168.0
+			if Layout.portrait:
+				info_y = _buttons[LEVELS.size()].position.y - 14
+			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, vp.y - 10, "v0.1", Pal.DUSK)
+	PixelFont.draw_right(self, vp.x - 4, vp.y - 10, "v0.4", Pal.DUSK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.

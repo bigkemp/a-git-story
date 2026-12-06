@@ -43,7 +43,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var w := size.x
 	_draw_goal()
-	_draw_status(w)
+	if not Layout.portrait:
+		_draw_status(w)
 	if not touch_mode and elapsed < 40.0:
 		var hint := "ENTER: TERMINAL   ARROWS/WASD: MOVE   SPACE: JUMP"
 		PixelFont.draw(self, Vector2(6, size.y - 11), hint, Color(Pal.PAPER, 0.55), 1, Pal.INK)
@@ -52,9 +53,9 @@ func _draw() -> void:
 		var a := clampf(_intro, 0.0, 1.0)
 		var cy := size.y * 0.36
 		draw_rect(Rect2(0, cy - 4, w, 34), Color(Pal.INK, 0.75 * a))
-		PixelFont.draw_title(self, w * 0.5, cy, level_name, Color(Pal.WHITE, a), Color(Pal.GOLD, a), 2)
+		PixelFont.draw_title(self, w * 0.5, cy, level_name, Color(Pal.WHITE, a), Color(Pal.GOLD, a), 1 if Layout.portrait else 2)
 		PixelFont.draw_centered(self, w * 0.5, cy + 20, "GOAL: " + goal, Color(Pal.GREEN, a), 1, Color(Pal.INK, a))
-	if size.y > size.x:
+	if size.y > size.x and not Layout.portrait:
 		PixelFont.draw_centered(self, w * 0.5, size.y * 0.5 + 60, "TURN YOUR PHONE SIDEWAYS FOR MORE ROOM", Pal.YELLOW, 1, Pal.INK)
 	if _toast_t > 0.0:
 		var a2 := clampf(_toast_t * 2.0, 0.0, 1.0)
@@ -66,6 +67,8 @@ func _draw() -> void:
 
 func _draw_goal() -> void:
 	var r := Rect2(4, 4, maxf(150.0, PixelFont.width(goal) + 42.0), 32)
+	if Layout.portrait:
+		r.size.x = size.x - 8 - (24 if touch_mode else 0)
 	_panel(r)
 	PixelFont.draw(self, r.position + Vector2(5, 4), "GOAL", Pal.DUSK)
 	PixelFont.draw(self, r.position + Vector2(33, 4), goal, Pal.GREEN)
@@ -84,15 +87,58 @@ func _draw_goal() -> void:
 	if errors > 0:
 		PixelFont.draw_right(self, r.end.x - 5, y, "ERR %d" % errors, Pal.RED)
 	if github_url != "":
-		var g := Rect2(4, r.end.y + 5, PixelFont.width(github_url) + 54, 13)
+		var shown := github_url.trim_prefix("https://") if Layout.portrait else github_url
+		var g := Rect2(4, r.end.y + 5, PixelFont.width(shown) + 54, 13)
 		_panel(g)
 		PixelFont.draw(self, g.position + Vector2(5, 3), "GITHUB", Pal.LILAC)
-		PixelFont.draw(self, g.position + Vector2(47, 3), github_url, Pal.WHITE)
+		PixelFont.draw(self, g.position + Vector2(47, 3), shown, Pal.WHITE)
 	if touch_mode:
 		pause_rect = Rect2(r.end.x + 4, r.position.y, 20, 18)
 		_panel(pause_rect)
 		draw_rect(Rect2(pause_rect.position + Vector2(7, 5), Vector2(2, 8)), Pal.PAPER)
 		draw_rect(Rect2(pause_rect.position + Vector2(11, 5), Vector2(2, 8)), Pal.PAPER)
+
+
+## The status card as a couple of short lines, for the docked terminal in portrait.
+func status_lines() -> Array:
+	if repo == null:
+		return []
+	var top: Array = []
+	if not repo.initialized:
+		top.append(["not a git repo", Pal.DUSK])
+	else:
+		top.append([repo.head, Pal.GREEN if repo.head == GitRepo.BRANCH else Pal.TEAL])
+		top.append(["commits: %d" % repo.commits.size(), Pal.ORANGE if repo.commits.size() > 0 else Pal.DUSK])
+		if github_url != "":
+			top.append(["remote: " + (repo.remotes.keys()[0] if not repo.remotes.is_empty() else "-"), Pal.SKY_BLUE if not repo.remotes.is_empty() else Pal.DUSK])
+		if repo.merging():
+			top.append(["MERGING", Pal.RED])
+		elif repo.is_pushed() and github_url != "":
+			top.append(["PUSHED", Pal.PURPLE])
+	var files_line: Array = []
+	var states := repo.files
+	for f in states:
+		var st: String = states[f]
+		var tag := "?"
+		var c := Pal.RED
+		if not repo.initialized:
+			tag = ""
+			c = Pal.PAPER_SHADE
+		else:
+			match st:
+				"conflict":
+					tag = "U"
+				"modified":
+					tag = "M"
+					c = Pal.ORANGE
+				"staged":
+					tag = "A"
+					c = Pal.GREEN
+				"committed":
+					tag = "*"
+					c = Pal.SKY_BLUE if repo.is_pushed() else Pal.ORANGE
+		files_line.append([(tag + " " + f) if tag != "" else f, c])
+	return [top, files_line]
 
 
 func _draw_status(w: float) -> void:

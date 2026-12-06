@@ -74,11 +74,14 @@ func type_keys(level: Level, line: String) -> void:
 
 func _run() -> void:
 	await wait(1.2)
-	if not touch and only == 0:
+	if (not touch and only == 0) or only == -1:
 		await shot("01_title")
 		(main._screen as TitleScreen)._show_levels()
 		await wait(0.4)
 		await shot("02_levels")
+	if only == -1:
+		get_tree().quit()
+		return
 	if only == 0 or only == 1:
 		await _level_1()
 	if only == 0 or only == 2:
@@ -262,6 +265,7 @@ func _level_7() -> void:
 	await shot("L7_c_pr")
 	await close(level)
 	await wait(4.5)
+	print("approved at ", level.player.position, " cam ", level.camera.get_screen_center_position())
 	await shot("L7_d_approved")
 	await cmd(level, "gh pr merge")
 	await close(level)

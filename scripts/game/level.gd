@@ -183,9 +183,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not _done:
 		hud.elapsed += delta
-	player.controls_enabled = not terminal.is_open and not _done
+	player.controls_enabled = (not terminal.is_open or terminal.docked) and not _done
+	camera.limit_top = -400 if Layout.portrait else -120
 	if touch:
 		touch.blocked_rects = [hud.pause_rect]
+	if terminal.docked:
+		terminal.status = hud.status_lines()
 	var target := player.position + Vector2(0, -24)
 	if _focus_t > 0.0:
 		_focus_t -= delta
@@ -309,12 +312,12 @@ func _respawn() -> void:
 
 func _on_terminal_opened() -> void:
 	_terminal_seen = true
-	if touch:
+	if touch and not terminal.docked:
 		touch.set_moving_visible(false)
 
 
 func _on_terminal_closed() -> void:
-	if touch:
+	if touch and not terminal.docked:
 		touch.set_moving_visible(true)
 
 

@@ -30,7 +30,18 @@ func _process(delta: float) -> void:
 	_time += delta
 	var vp := get_viewport_rect().size
 	_term_rect = Rect2(Vector2(round(vp.x * 0.5 - TERM_SIZE.x * 0.5), vp.y - TERM_SIZE.y - 6), TERM_SIZE)
+	if Layout.portrait:
+		# The terminal is docked below; no button needed.
+		_term_rect = Rect2(-1000, -1000, 0, 0)
 	queue_redraw()
+
+
+## Where thumbs control the player: the whole screen, or just the level view in portrait.
+func _area() -> Rect2:
+	var vp := get_viewport_rect().size
+	if Layout.portrait:
+		return Rect2(0, 0, vp.x, Layout.game_h(vp.y))
+	return Rect2(Vector2.ZERO, vp)
 
 
 func set_moving_visible(v: bool) -> void:
@@ -63,6 +74,8 @@ func _input(event: InputEvent) -> void:
 			if _term_rect.grow(4).has_point(p):
 				_term_finger = i
 				get_viewport().set_input_as_handled()
+				return
+			if not _area().has_point(p):
 				return
 			_used = true
 			if p.x < vp.x * 0.5:
@@ -115,16 +128,19 @@ func _draw() -> void:
 		_ring(_stick_origin, REACH + 6, Color(Pal.PAPER, 0.25))
 		var knob := _stick_origin + Vector2(clampf(_stick_pos.x - _stick_origin.x, -REACH, REACH), 0)
 		_disc(knob, 12, Color(Pal.PAPER, 0.55))
-	elif not _used or _time < 6.0:
+	var ab := _area().end.y
+	if _stick_finger < 0 and (not _used or _time < 6.0):
 		# Until the first touch: show where things are.
-		var c := Vector2(58, vp.y - 40)
+		var c := Vector2(58, ab - 40)
 		_ring(c, 30, Color(Pal.PAPER, 0.18))
 		PixelFont.draw_centered(self, c.x, c.y - 4, "< SLIDE >", Color(Pal.PAPER, 0.6), 1, Pal.INK)
-		var j := Vector2(vp.x - 58, vp.y - 40)
+		var j := Vector2(vp.x - 58, ab - 40)
 		_ring(j, 30, Color(Pal.GREEN, 0.25))
 		PixelFont.draw_centered(self, j.x, j.y - 4, "TAP: JUMP", Color(Pal.GREEN, 0.75), 1, Pal.INK)
 	if _jump_finger >= 0:
-		_disc(Vector2(vp.x - 58, vp.y - 40), 14, Color(Pal.GREEN, 0.35))
+		_disc(Vector2(vp.x - 58, ab - 40), 14, Color(Pal.GREEN, 0.35))
+	if Layout.portrait:
+		return
 	# Terminal button.
 	var r := _term_rect
 	var pressed := _term_finger >= 0
