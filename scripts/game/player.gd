@@ -11,7 +11,7 @@ const RUN_SPEED := 108.0
 const ACCEL := 900.0
 const FRICTION := 1100.0
 const GRAVITY := 900.0
-const FALL_GRAVITY := 1150.0
+const FALL_GRAVITY := 1020.0
 const JUMP_VELOCITY := -292.0
 const MAX_FALL := 360.0
 const COYOTE := 0.09
@@ -27,6 +27,13 @@ var _was_on_floor := true
 var _squash := 0.0
 var _cheer := 0.0
 var sprite: Sprite2D
+## Where dust goes; set by the level.
+var fx: Fx
+var _dust_t := 0.0
+var _fall_speed := 0.0
+var _flash := 0.0
+var _shadow_y := 0.0
+var _shadow_on := false
 
 
 func _ready() -> void:
@@ -41,7 +48,7 @@ func _ready() -> void:
 	add_child(shape)
 	sprite = Sprite2D.new()
 	sprite.centered = false
-	sprite.offset = Vector2(-6, -15)
+	sprite.offset = Vector2(-6, -16)
 	sprite.texture = Sprites.hero("idle")
 	add_child(sprite)
 
@@ -75,6 +82,8 @@ func _physics_process(delta: float) -> void:
 		_squash = -1.0
 		jumped.emit()
 		Sfx.play("jump")
+		if fx:
+			fx.dust(position, 4, 0.0, 0.8)
 
 	if absf(dir) > 0.01:
 		velocity.x = move_toward(velocity.x, dir * RUN_SPEED, ACCEL * delta)
@@ -82,13 +91,25 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
 
+	var falling_at := velocity.y
 	move_and_slide()
 
 	var on_floor := is_on_floor()
+	if not on_floor:
+		_fall_speed = maxf(falling_at, 0.0)
 	if on_floor and not _was_on_floor:
-		_squash = 1.0
+		var hard := clampf(_fall_speed / MAX_FALL, 0.3, 1.0)
+		_squash = hard
 		landed.emit()
 		Sfx.play("land")
+		if fx:
+			fx.dust(position, 2 + int(hard * 4.0), 0.0, 0.6 + hard)
+	if on_floor and absf(velocity.x) > 60.0 and fx:
+		_dust_t -= delta
+		if _dust_t <= 0.0:
+			_dust_t = 0.16
+			fx.dust(position + Vector2(-facing * 3, 0), 1, -facing, 0.6)
+	_update_shadow(on_floor)
 	_was_on_floor = on_floor
 	_animate(delta, on_floor)
 
@@ -98,14 +119,14 @@ func _animate(delta: float, on_floor: bool) -> void:
 	_blink -= delta
 	if _blink < -3.0:
 		_blink = 0.12
-	var pose := "idle"
+	var pose := "idle" if int(_anim_time * 1.6) % 2 == 0 else "idle_b"
 	if not on_floor:
-		pose = "jump"
+		pose = "jump" if velocity.y < 40.0 else "fall"
 	elif absf(velocity.x) > 10.0:
-		pose = "run_a" if int(_anim_time * 10.0) % 2 == 0 else "run_b"
+		pose = "run_%d" % (int(_anim_time * 12.0) % 4 + 1)
 	if _cheer > 0.0:
 		_cheer -= delta
-		pose = "jump"
+		pose = "cheer"
 		sprite.position.y = -round(absf(sin((0.9 - _cheer) * 7.0)) * 6.0)
 	else:
 		sprite.position.y = 0.0
@@ -113,9 +134,45 @@ func _animate(delta: float, on_floor: bool) -> void:
 	sprite.flip_h = facing < 0
 	sprite.offset.x = -6
 	_squash = move_toward(_squash, 0.0, delta * 6.0)
-	var sx := 1.0 + 0.15 * _squash
-	var sy := 1.0 - 0.15 * _squash
+	# Stretch a little while rising or dropping fast.
+	var stretch := 0.0 if on_floor else clampf(absf(velocity.y) / MAX_FALL, 0.0, 1.0) * 0.08
+	var sx := 1.0 + 0.18 * _squash - stretch
+	var sy := 1.0 - 0.18 * _squash + stretch
 	sprite.scale = Vector2(sx, sy)
+	if _flash > 0.0:
+		_flash -= delta
+		sprite.visible = int(_flash * 16.0) % 2 == 0
+	else:
+		sprite.visible = true
+	queue_redraw()
+
+
+## A soft shadow on the ground under the feet, shrinking with height.
+func _update_shadow(on_floor: bool) -> void:
+	if on_floor:
+		_shadow_on = true
+		_shadow_y = 0.0
+		return
+	var q := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0, 80), 1)
+	var hit := get_world_2d().direct_space_state.intersect_ray(q)
+	_shadow_on = not hit.is_empty()
+	if _shadow_on:
+		_shadow_y = hit.position.y - global_position.y
+
+
+func _draw() -> void:
+	if not _shadow_on:
+		return
+	var k := 1.0 - clampf(_shadow_y / 80.0, 0.0, 0.8)
+	var w := round(10.0 * k)
+	var y := round(_shadow_y)
+	draw_rect(Rect2(-w * 0.5, y - 1, w, 2), Color(Pal.INK, 0.45 * k))
+	draw_rect(Rect2(-w * 0.5 + 2, y - 2, maxf(w - 4, 1.0), 1), Color(Pal.INK, 0.3 * k))
+
+
+## Blink for a moment after being put back on the last island.
+func flash() -> void:
+	_flash = 0.9
 
 
 ## A little hop with arms up, for picking up the goal star.

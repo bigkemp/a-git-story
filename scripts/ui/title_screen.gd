@@ -177,7 +177,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, vp.y - 10, "v0.4", Pal.DUSK)
+	PixelFont.draw_right(self, vp.x - 4, vp.y - 10, "v0.5", Pal.DUSK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.
@@ -197,5 +197,5 @@ func _draw_parade(vp: Vector2) -> void:
 		PixelFont.draw(self, Vector2(x + 4, ground + 11), label, Color(c, 0.8))
 		x += 96
 		i += 1
-	var pose := "run_a" if int(_time * 10.0) % 2 == 0 else "run_b"
-	draw_texture(Sprites.hero(pose), Vector2(round(vp.x * 0.3), ground - 15))
+	var pose := "run_%d" % (int(_time * 12.0) % 4 + 1)
+	draw_texture(Sprites.hero(pose), Vector2(round(vp.x * 0.3), ground - 16))

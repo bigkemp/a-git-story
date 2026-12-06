@@ -63,7 +63,7 @@ func _ready() -> void:
 
 	var terrain := Terrain.new()
 	add_child(terrain)
-	terrain.setup(_islands)
+	terrain.setup(_islands, _prop_keep_out())
 
 	var clouds: Array = def.get("branch_clouds", []).duplicate()
 	if def.has("cloud"):
@@ -104,6 +104,7 @@ func _ready() -> void:
 	_checkpoint = def.start
 	add_child(player)
 	player.landed.connect(_on_landed)
+	player.fx = fx
 	add_child(fx)
 
 	camera = Camera2D.new()
@@ -152,6 +153,32 @@ func _ready() -> void:
 		terminal.chips = def.chips
 	_refresh_world(false)
 	_welcome.call_deferred()
+
+
+## Spots the island props stay away from: files, the start, every >_ post, the sign, the goal
+## house and the commit chain. Vector3(x, island top, reach).
+func _prop_keep_out() -> Array:
+	var out: Array = []
+	for f in def.docs:
+		var d: Vector2 = def.docs[f]
+		out.append(Vector3(d.x, d.y, 16))
+	out.append(Vector3(def.start.x, def.start.y, 14))
+	for r in _stands:
+		out.append(Vector3(r.end.x - 9, r.position.y, 16))
+	var first: Rect2 = _islands[0]
+	out.append(Vector3(first.position.x, first.position.y, 100))
+	if def.goal_kind != "cloud" and def.goal_island >= 0:
+		var g: Rect2 = _islands[def.goal_island]
+		out.append(Vector3(def.goal_x + 16, g.position.y, 44))
+	if def.has("repo_chain"):
+		var c: Vector2 = def.repo_chain
+		for r in _islands:
+			if c.y < r.position.y and c.y > r.position.y - 48:
+				out.append(Vector3(c.x + 30, r.position.y, 44))
+	if def.has("branch_board"):
+		var b: Vector2 = def.branch_board
+		out.append(Vector3(b.x + 30, first.position.y, 44))
+	return out
 
 
 func _setup_repo() -> void:
@@ -325,6 +352,7 @@ func _respawn() -> void:
 	Sfx.play("fall")
 	player.position = _checkpoint
 	player.stop()
+	player.flash()
 	hud.toast("HEAD RESET", Pal.YELLOW, 1.2)
 	fx.burst(_checkpoint + Vector2(0, -8), Pal.YELLOW, 10)
 

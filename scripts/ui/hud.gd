@@ -16,6 +16,7 @@ var steps_done: Array = []  # labels of built steps, in order
 var _toast := ""
 var _toast_color := Pal.WHITE
 var _toast_t := 0.0
+var _toast_len := 1.0
 var _time := 0.0
 var _intro := 3.0
 var pause_rect := Rect2()
@@ -30,6 +31,7 @@ func toast(text: String, color: Color = Pal.WHITE, duration: float = 1.6) -> voi
 	_toast = text
 	_toast_color = color
 	_toast_t = duration
+	_toast_len = duration
 
 
 func _process(delta: float) -> void:
@@ -58,11 +60,41 @@ func _draw() -> void:
 	if size.y > size.x and not Layout.portrait:
 		PixelFont.draw_centered(self, w * 0.5, size.y * 0.5 + 60, "TURN YOUR PHONE SIDEWAYS FOR MORE ROOM", Pal.YELLOW, 1, Pal.INK)
 	if _toast_t > 0.0:
-		var a2 := clampf(_toast_t * 2.0, 0.0, 1.0)
-		var ty := size.y * 0.28 - (1.0 - a2) * 6.0
-		var tw := PixelFont.width(_toast, 2)
-		draw_rect(Rect2(w * 0.5 - tw * 0.5 - 6, ty - 4, tw + 12, 24), Color(Pal.INK, 0.7 * a2))
-		PixelFont.draw_centered(self, w * 0.5, ty, _toast, Color(_toast_color, a2), 2, Color(Pal.INK, a2))
+		_draw_toast(w)
+
+
+## A ribbon banner that drops in, holds, then fades: folded tails in a darker shade.
+func _draw_toast(w: float) -> void:
+	var age := _toast_len - _toast_t
+	var a2 := clampf(_toast_t * 2.0, 0.0, 1.0)
+	var drop := clampf(age * 8.0, 0.0, 1.0)
+	var top := size.y * 0.18 if Layout.portrait else size.y * 0.24
+	var ty := round(top - (1.0 - drop) * 10.0 - (1.0 - a2) * 4.0)
+	var sc := 1 if Layout.portrait and PixelFont.width(_toast, 2) > w - 40 else 2
+	var tw := PixelFont.width(_toast, sc)
+	var h := 12 + 7 * sc
+	var band := Rect2(round(w * 0.5 - tw * 0.5 - 10), ty - 5, tw + 20, h)
+	var dark := Color(_toast_color.darkened(0.55), a2)
+	var mid := Color(_toast_color.darkened(0.3), a2)
+	var ink := Color(Pal.INK, a2)
+	# Tails, tucked behind the band.
+	for side in [-1, 1]:
+		var tx := band.position.x - 10 if side < 0 else band.end.x + 2
+		var tail := Rect2(tx, band.position.y + 4, 8, h)
+		draw_rect(tail.grow(1), ink)
+		draw_rect(tail, dark)
+		var notch_x := tail.position.x if side < 0 else tail.end.x - 3
+		draw_rect(Rect2(notch_x, tail.position.y + h * 0.5 - 2, 3, 4), ink)
+	draw_rect(Rect2(band.position + Vector2(0, 2), band.size).grow(1), ink)
+	draw_rect(band.grow(1), ink)
+	draw_rect(band, mid)
+	draw_rect(Rect2(band.position, Vector2(band.size.x, 2)), Color(_toast_color.lightened(0.2), a2))
+	draw_rect(Rect2(band.position.x, band.end.y - 2, band.size.x, 2), dark)
+	# A sparkle sweeping across as it lands.
+	if age < 0.6:
+		var sx := band.position.x + band.size.x * (age / 0.6)
+		draw_rect(Rect2(round(sx), band.position.y + 2, 2, band.size.y - 4), Color(Pal.WHITE, 0.35 * a2))
+	PixelFont.draw_centered(self, w * 0.5, ty + 1, _toast, Color(Pal.WHITE, a2), sc, ink)
 
 
 func _draw_goal() -> void:

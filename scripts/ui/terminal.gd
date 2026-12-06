@@ -32,6 +32,7 @@ var status: Array = []
 var words: Array = []
 var touch_mode := false
 var lines: Array = []  # [text, kind]
+var _clear_rect := Rect2()
 var _history: Array[String] = []
 var _history_i := 0
 var _slide := 0.0
@@ -149,6 +150,10 @@ func _input_event_keys(event: InputEventKey) -> bool:
 		KEY_TAB:
 			_complete()
 			return true
+		KEY_L:
+			if event.ctrl_pressed:
+				clear()
+				return true
 	return false
 
 
@@ -273,6 +278,9 @@ func _gui_input(event: InputEvent) -> void:
 		else:
 			if _close_rect.has_point(p):
 				close()
+			elif _clear_rect.has_point(p):
+				Sfx.play("key")
+				clear()
 			elif _pressed_chip >= 0 and (_chip_rects[_pressed_chip][0] as Rect2).has_point(p):
 				_tap_chip(_chip_rects[_pressed_chip][1])
 			elif p.y > size.y - panel_height():
@@ -294,6 +302,14 @@ func _tap_chip(token: String) -> void:
 			_focus_input()
 			if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 				DisplayServer.virtual_keyboard_show(_line.text)
+		"hint", "clear":
+			# Nothing to add after these, so run them straight away.
+			if _line.text.strip_edges().is_empty():
+				_on_submit(token)
+				if token == "clear":
+					clear()
+			else:
+				_line.text += token + " "
 		"URL":
 			_line.text += GitRepo.REMOTE_URL + " "
 		"\"msg\"":
@@ -333,6 +349,17 @@ func _draw() -> void:
 		var c: Color = [Pal.RED, Pal.YELLOW, Pal.GREEN][i]
 		draw_rect(Rect2(bar.position + Vector2(5 + i * 7, 3), Vector2(5, 5)), c)
 	PixelFont.draw_centered(self, w * 0.5, bar.position.y + 2, "bash - ~/hello-world", Pal.PAPER_SHADE)
+	# A CLEAR button, so hints and old output can be wiped without typing.
+	if touch_mode:
+		var cw := 44.0 if docked else 70.0
+		var right := bar.end.x if docked else bar.end.x - 74
+		_clear_rect = Rect2(right - cw, bar.position.y, cw, 11 if docked else 22)
+		draw_rect(_clear_rect.grow(1), Pal.INK)
+		draw_rect(_clear_rect, Pal.shade(Pal.YELLOW, 0.4))
+		PixelFont.draw_centered(self, _clear_rect.get_center().x, _clear_rect.position.y + (2 if docked else 4), "CLEAR", Pal.WHITE, 1 if docked else 2)
+	else:
+		_clear_rect = Rect2(bar.end.x - 96, bar.position.y, 56, 11)
+		PixelFont.draw_right(self, bar.end.x - 42, bar.position.y + 2, "CTRL+L clear", Pal.DUSK)
 	if docked:
 		_close_rect = Rect2()
 	elif touch_mode:

@@ -121,21 +121,40 @@ func _url_sign(at: Vector2) -> void:
 	PixelFont.draw(self, board.position + Vector2(6, 14), url, Pal.WHITE)
 
 
-## A little terminal post at the edge of the gap the next command builds.
+## A little terminal post at the edge of the gap the next command builds, with a glowing screen,
+## and a bouncing arrow over it while the player still has to walk there.
 func _station_marker() -> void:
 	var next := level.next_station()
 	if next < 0:
 		return
 	var r: Rect2 = level.stand_rect(next)
 	var at := Vector2(r.end.x - 9, r.position.y)
+	# Post with a little foot.
+	draw_rect(Rect2(at.x - 3, at.y - 2, 7, 2), Pal.INK)
+	draw_rect(Rect2(at.x - 2, at.y - 2, 5, 1), Pal.STONE_LIGHT)
 	draw_rect(Rect2(at.x - 1, at.y - 14, 3, 14), Pal.INK)
 	draw_rect(Rect2(at.x, at.y - 14, 1, 14), Pal.STONE_LIGHT)
 	var screen := Rect2(at.x - 8, at.y - 26, 18, 13)
+	var pulse := 0.5 + 0.5 * sin(_time * 3.0)
+	draw_rect(screen.grow(4), Color(Pal.GREEN, 0.06 + 0.06 * pulse))
+	draw_rect(screen.grow(2), Color(Pal.GREEN, 0.08 + 0.08 * pulse))
 	draw_rect(screen.grow(1), Pal.INK)
 	draw_rect(screen, Pal.SOIL)
-	PixelFont.draw(self, screen.position + Vector2(2, 2), ">", Pal.GREEN)
+	draw_rect(Rect2(screen.position, Vector2(screen.size.x, 1)), Pal.STONE_HI)
+	PixelFont.draw(self, screen.position + Vector2(2, 3), ">", Pal.GREEN)
 	if int(_time * 2.0) % 2 == 0:
-		draw_rect(Rect2(screen.position + Vector2(9, 8), Vector2(5, 1)), Pal.GREEN)
+		draw_rect(Rect2(screen.position + Vector2(9, 9), Vector2(5, 1)), Pal.GREEN)
+	if level._station_here() >= next or absf(level.player.position.x - at.x) < 40.0:
+		return
+	var bob := round(absf(sin(_time * 4.0)) * -4.0)
+	var tip := Vector2(at.x + 1, screen.position.y - 4 + bob)
+	for i in 4:
+		draw_rect(Rect2(tip.x - i - 1, tip.y - i - 1, i * 2 + 3, 1), Pal.INK)
+	for i in 3:
+		draw_rect(Rect2(tip.x - i, tip.y - i - 1, i * 2 + 1, 1), Pal.GREEN)
+	draw_rect(Rect2(tip.x - 2, tip.y - 9, 5, 5), Pal.INK)
+	draw_rect(Rect2(tip.x - 1, tip.y - 9, 3, 5), Pal.GREEN)
+	PixelFont.draw_centered(self, tip.x, tip.y - 20, "TYPE HERE", Pal.GREEN, 1, Pal.INK)
 
 
 func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:

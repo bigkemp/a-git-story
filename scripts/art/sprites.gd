@@ -11,7 +11,7 @@ const HERO_COLORS := {
 	"B": "3d8bfd", "b": "2a4a6a", "S": "3a312c", "Y": "f0c14a",
 }
 
-const HERO_TOP := [
+const HERO_HEAD := [
 	".....##.....",
 	"....#YY#....",
 	"...######...",
@@ -22,16 +22,35 @@ const HERO_TOP := [
 	".#OKKWKKWo#.",
 	".#ooKKKKoo#.",
 	"..##oooo##..",
-	".#BBBBBBBB#.",
-	".#bBBYBBBb#.",
-	"..#bbbbbb#..",
 ]
 
+## Hoodie rows, with or without arms out.
+const HERO_BODY := {
+	"rest": [".#BBBBBBBB#.", ".#bBBYBBBb#.", "..#bbbbbb#.."],
+	"swing_f": [".#BBBBBBBB#.", ".#bBBYBBBbO#", "..#bbbbbb##."],
+	"swing_b": [".#BBBBBBBB#.", "#ObBBYBBBb#.", "##.bbbbbb#.."],
+	"up": ["O#BBBBBBBB#O", "##bBBYBBBb##", "..#bbbbbb#.."],
+}
+
 const HERO_LEGS := {
-	"idle": ["..#S#..#S#..", "..##....##.."],
-	"run_a": [".#S#....#S#.", ".##......##."],
-	"run_b": ["...#S##S#...", "...##..##..."],
-	"jump": [".#S#....#S#.", "............"],
+	"stand": ["..#S#..#S#..", "..##....##.."],
+	"stride": [".#S#....#S#.", ".##......##."],
+	"pass": ["...#S##S#...", "...##..##..."],
+	"tuck": [".#S##..#S#..", "............"],
+	"dangle": ["..#S#..#S#..", "..#S#...#S#."],
+}
+
+## pose -> [body, legs, bob]. bob 1 lifts the top a pixel, -1 sinks it (breathing out).
+const HERO_POSES := {
+	"idle": ["rest", "stand", 0],
+	"idle_b": ["rest", "stand", -1],
+	"run_1": ["swing_f", "stride", 0],
+	"run_2": ["rest", "pass", 1],
+	"run_3": ["swing_b", "stride", 0],
+	"run_4": ["rest", "pass", 1],
+	"jump": ["swing_b", "tuck", 0],
+	"fall": ["up", "dangle", 0],
+	"cheer": ["up", "stand", 1],
 }
 
 const DOC := [
@@ -72,21 +91,34 @@ const LOCK := [
 const LOCK_COLORS := {"#": "0c0a09", ".": "", "G": "8a8a96"}
 
 
+## The hero is 12x16: a spare row on top lets the body bob without changing the sprite's size.
 static func hero(pose: String, blink: bool = false) -> Texture2D:
 	var key := "hero_%s_%s" % [pose, blink]
 	if _cache.has(key):
 		return _cache[key]
-	var rows: Array = HERO_TOP.duplicate()
+	var spec: Array = HERO_POSES.get(pose, HERO_POSES["idle"])
+	var top: Array = HERO_HEAD.duplicate()
 	if blink:
-		rows[6] = ".#OKKKKKKo#."
-		rows[7] = ".#OKKWKKWo#."
-	if pose == "run_b":
-		# A one-pixel bob on the passing step.
-		rows.pop_front()
-		rows.append("............")
-		rows[rows.size() - 1] = rows[rows.size() - 2]
-		rows[rows.size() - 2] = "..#bbbbbb#.."
-	rows.append_array(HERO_LEGS.get(pose, HERO_LEGS["idle"]))
+		top[6] = ".#OKKKKKKo#."
+		top[7] = ".#OKKWKKWo#."
+	if spec[0] == "up":
+		top[8] = "O#ooKKKKoo#O"
+		top[9] = "#O##oooo##O#"
+	top.append_array(HERO_BODY[spec[0]])
+	var legs: Array = HERO_LEGS[spec[1]].duplicate()
+	var rows: Array = []
+	match int(spec[2]):
+		1:
+			rows = top
+			legs.push_front(legs[0])
+		-1:
+			rows = ["............", "............"]
+			top.remove_at(top.size() - 1)
+			rows.append_array(top)
+		_:
+			rows = ["............"]
+			rows.append_array(top)
+	rows.append_array(legs)
 	var tex := bake(rows, HERO_COLORS)
 	_cache[key] = tex
 	return tex

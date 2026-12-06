@@ -4,10 +4,16 @@ extends Node2D
 ## The solid stone islands of a level, drawn once: mossy tops, brick faces, darker as they sink.
 
 var islands: Array[Rect2] = []
+var _props: PropLayer
 
 
-func setup(rects: Array[Rect2]) -> void:
+## avoid: world x positions (with the island tops they sit on) that props keep clear of, such
+## as files, posts and the goal house.
+func setup(rects: Array[Rect2], avoid: Array = []) -> void:
 	islands = rects
+	_props = PropLayer.new()
+	_props.place(rects, avoid)
+	add_child(_props)
 	var body := StaticBody2D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -64,6 +70,112 @@ func _draw_island(r: Rect2) -> void:
 			draw_rect(Rect2(x2 + 1, r.position.y - 2, 1, 2), Pal.LEAF)
 		x2 += 6 + (i % 2) * 3
 		i += 1
-	# Ink edges on the sides.
+	# A stone lip under the moss, lit from the top-left.
+	draw_rect(Rect2(r.position.x, r.position.y + 7, r.size.x, 1), Pal.STONE_TOP)
+	draw_rect(Rect2(r.position.x, r.position.y + 8, r.size.x, 1), Pal.INK)
+	# Ink edges on the sides, a lit left edge, and rounded top corners.
 	draw_rect(Rect2(r.position.x, r.position.y, 1, r.size.y), Pal.SOIL)
+	draw_rect(Rect2(r.position.x + 1, r.position.y + 9, 1, 24), Color(Pal.STONE_LIGHT, 0.6))
 	draw_rect(Rect2(r.end.x - 1, r.position.y, 1, r.size.y), Pal.VOID)
+	draw_rect(Rect2(r.end.x - 2, r.position.y + 9, 1, r.size.y - 9), Color(Pal.VOID, 0.6))
+	for cx in [r.position.x - 1, r.end.x]:
+		draw_rect(Rect2(cx, r.position.y - 1, 1, 1), Color(0, 0, 0, 0))
+	draw_rect(Rect2(r.position.x - 1, r.position.y - 1, 2, 1), Pal.INK)
+	draw_rect(Rect2(r.end.x - 1, r.position.y - 1, 2, 1), Pal.INK)
+	draw_rect(Rect2(r.position.x, r.position.y, 1, 1), Pal.INK)
+	draw_rect(Rect2(r.end.x - 1, r.position.y, 1, 1), Pal.INK)
+
+
+## Small things on the island tops: grass that sways, bushes, crates, mushrooms, and lanterns
+## that flicker. Redrawn every few frames, like Pixelbound's animated layer.
+class PropLayer:
+	extends Node2D
+
+	var _props: Array = []  # [kind, pos, seed]
+	var _time := 0.0
+	var _tick := 0
+
+	func place(rects: Array[Rect2], avoid: Array) -> void:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4242
+		for r in rects:
+			var x := r.position.x + 10
+			while x < r.end.x - 14:
+				var ok := true
+				for a in avoid:
+					var ax: float = a.x
+					var reach: float = a.z if a is Vector3 else 14.0
+					if absf(a.y - r.position.y) < 24.0 and x > ax - reach and x < ax + reach:
+						ok = false
+						break
+				var roll := rng.randf()
+				if ok:
+					var kind := ""
+					if roll < 0.32:
+						kind = "grass"
+					elif roll < 0.44:
+						kind = "bush"
+					elif roll < 0.52:
+						kind = "mushroom"
+					elif roll < 0.6:
+						kind = "lantern"
+					elif roll < 0.66:
+						kind = "crate"
+					elif roll < 0.72:
+						kind = "rock"
+					if kind != "":
+						_props.append([kind, Vector2(round(x), r.position.y), rng.randf() * TAU])
+				x += rng.randf_range(12.0, 22.0)
+
+	func _process(delta: float) -> void:
+		_time += delta
+		_tick += 1
+		if _tick % 4 == 0:
+			queue_redraw()
+
+	func _draw() -> void:
+		for p in _props:
+			var at: Vector2 = p[1]
+			var ph: float = p[2]
+			match p[0]:
+				"grass":
+					var sway := round(sin(_time * 2.0 + ph) * 1.0)
+					draw_rect(Rect2(at.x, at.y - 3, 1, 3), Pal.LEAF)
+					draw_rect(Rect2(at.x + 2 + sway, at.y - 5, 1, 2), Pal.LEAF)
+					draw_rect(Rect2(at.x + 2, at.y - 3, 1, 3), Pal.MOSS)
+					draw_rect(Rect2(at.x + 4, at.y - 2, 1, 2), Pal.LEAF)
+				"bush":
+					var sway := round(sin(_time * 1.5 + ph) * 0.6)
+					draw_rect(Rect2(at.x - 1 + sway, at.y - 7, 11, 7), Pal.INK)
+					draw_rect(Rect2(at.x + sway, at.y - 6, 9, 6), Pal.MOSS_DARK)
+					draw_rect(Rect2(at.x + 1 + sway, at.y - 6, 6, 3), Pal.MOSS)
+					draw_rect(Rect2(at.x + 2 + sway, at.y - 6, 2, 1), Pal.LEAF)
+					if int(ph * 10.0) % 3 == 0:
+						draw_rect(Rect2(at.x + 6 + sway, at.y - 4, 1, 1), Pal.RED)
+				"mushroom":
+					draw_rect(Rect2(at.x, at.y - 5, 5, 3), Pal.INK)
+					draw_rect(Rect2(at.x + 1, at.y - 5, 3, 2), Pal.RUST)
+					draw_rect(Rect2(at.x + 2, at.y - 5, 1, 1), Pal.PAPER)
+					draw_rect(Rect2(at.x + 2, at.y - 2, 1, 2), Pal.PAPER_SHADE)
+					draw_rect(Rect2(at.x + 5, at.y - 3, 3, 2), Pal.INK)
+					draw_rect(Rect2(at.x + 6, at.y - 3, 1, 1), Pal.RUST)
+					draw_rect(Rect2(at.x + 6, at.y - 1, 1, 1), Pal.PAPER_SHADE)
+				"crate":
+					draw_rect(Rect2(at.x - 1, at.y - 9, 10, 9), Pal.INK)
+					draw_rect(Rect2(at.x, at.y - 8, 8, 8), Pal.WOOD)
+					draw_rect(Rect2(at.x, at.y - 8, 8, 1), Pal.GOLD)
+					draw_rect(Rect2(at.x, at.y - 5, 8, 1), Pal.WOOD_DARK)
+					draw_rect(Rect2(at.x + 3, at.y - 8, 1, 8), Pal.WOOD_DARK)
+				"rock":
+					draw_rect(Rect2(at.x, at.y - 3, 6, 3), Pal.INK)
+					draw_rect(Rect2(at.x + 1, at.y - 3, 4, 2), Pal.STONE_LIGHT)
+					draw_rect(Rect2(at.x + 1, at.y - 3, 2, 1), Pal.STONE_TOP)
+				"lantern":
+					var flick := 0.75 + 0.25 * sin(_time * 9.0 + ph) * sin(_time * 3.7 + ph * 2.0)
+					draw_rect(Rect2(at.x + 1, at.y - 14, 1, 14), Pal.INK)
+					draw_rect(Rect2(at.x + 1, at.y - 14, 5, 1), Pal.INK)
+					var glow := Vector2(at.x + 5, at.y - 10)
+					draw_rect(Rect2(glow - Vector2(5, 5), Vector2(11, 11)), Color(Pal.GOLD, 0.08 * flick))
+					draw_rect(Rect2(glow - Vector2(3, 3), Vector2(7, 7)), Color(Pal.GOLD, 0.14 * flick))
+					draw_rect(Rect2(glow - Vector2(2, 2), Vector2(5, 5)), Pal.INK)
+					draw_rect(Rect2(glow - Vector2(1, 1), Vector2(3, 3)), Color(Pal.YELLOW, flick))

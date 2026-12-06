@@ -150,6 +150,20 @@ func _draw() -> void:
 	draw_rect(Rect2(inner.position, Vector2(inner.size.x, 3)), color)
 	draw_rect(Rect2(inner.position, Vector2(inner.size.x, 1)), Pal.light(color, 0.4))
 	if k >= 1.0:
+		# Riveted ends and a turning cog on each side, Pixelbound-lift style.
+		for rx in [2.0, size.x - 3.0]:
+			draw_rect(Rect2(rx, size.y - 3, 1, 1), Pal.light(color, 0.5))
+		var turn := int(_time * 8.0) % 2
+		for cx in [-3.0, size.x + 1.0]:
+			var cy := size.y * 0.5 - 1
+			draw_rect(Rect2(cx - 1, cy - 1, 4, 4), Pal.INK)
+			draw_rect(Rect2(cx, cy, 2, 2), Pal.STONE_LIGHT)
+			if turn == 0:
+				draw_rect(Rect2(cx + 0.5, cy - 2, 1, 1), Pal.INK)
+				draw_rect(Rect2(cx + 0.5, cy + 3, 1, 1), Pal.INK)
+			else:
+				draw_rect(Rect2(cx - 2, cy + 0.5, 1, 1), Pal.INK)
+				draw_rect(Rect2(cx + 3, cy + 0.5, 1, 1), Pal.INK)
 		if kind == "lift":
 			for i in 3:
 				var ax := 10.0 + i * 12.0

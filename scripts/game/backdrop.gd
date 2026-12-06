@@ -10,6 +10,9 @@ var drift := 0.0
 var _time := 0.0
 var _stars: Array = []
 var _graph: Array = []
+var _clouds: Array = []
+var _flies: Array = []
+var _towers: Array = []
 
 
 func _ready() -> void:
@@ -17,6 +20,16 @@ func _ready() -> void:
 	rng.seed = 7
 	for i in 70:
 		_stars.append([Vector2(rng.randf_range(0, 900), rng.randf_range(0, 170)), rng.randf_range(0, TAU), rng.randi_range(0, 2)])
+	for i in 6:
+		_clouds.append([rng.randf_range(0, 900), rng.randf_range(50, 120), rng.randi_range(24, 56), rng.randf_range(2.0, 5.0)])
+	for i in 14:
+		_flies.append([rng.randf_range(0, 900), rng.randf_range(0, 1), rng.randf_range(0, TAU)])
+	# A row of server towers on the middle ridge: x, width, height, LED seed.
+	var x := 0.0
+	while x < 1200.0:
+		var w := rng.randi_range(3, 6) * 4
+		_towers.append([x, w, rng.randi_range(14, 40), rng.randf() * 100.0])
+		x += w + rng.randi_range(2, 7) * 4
 	# A little branching commit graph, in sky coordinates.
 	_graph = [
 		[Vector2(60, 40), Vector2(100, 34)], [Vector2(100, 34), Vector2(140, 46)], [Vector2(140, 46), Vector2(180, 38)],
@@ -32,6 +45,8 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var vp := get_viewport_rect().size
+	if camera and Layout.portrait and vp.y > vp.x:
+		vp.y = Layout.game_h(vp.y)
 	var cam := camera.get_screen_center_position() if camera else vp * 0.5 + Vector2(_time * drift, 0)
 	# Banded sky.
 	var bands := [Pal.NIGHT_0, Color("221a3a"), Color("2a2044"), Color("33284c"), Pal.NIGHT_1, Color("4a3a62")]
@@ -62,12 +77,57 @@ func _draw() -> void:
 	_disc(moon, 14, Color("e8dcc0"))
 	_disc(moon + Vector2(5, -3), 11, Color("f2ead2"))
 	_disc(moon + Vector2(-5, 4), 3, Color("d9c9a8"))
-	# Far hills.
+	# Drifting clouds, very slow.
+	for c in _clouds:
+		var cx: float = fposmod(c[0] + _time * c[3] - cam.x * 0.04, vp.x + 120) - 60
+		var cw: int = c[2]
+		var cy: float = c[1] * vp.y / 272.0
+		draw_rect(Rect2(round(cx), round(cy), cw, 4), Color(Pal.NIGHT_2, 0.35))
+		draw_rect(Rect2(round(cx + cw * 0.2), round(cy - 3), round(cw * 0.5), 3), Color(Pal.NIGHT_2, 0.3))
+		draw_rect(Rect2(round(cx + 4), round(cy + 4), cw - 8, 1), Color(Pal.NIGHT_0, 0.4))
+	# Far hills, then a ridge of server towers with blinking lights, then the near hills.
 	_hills(cam.x * 0.15, vp, vp.y - 96, 30, Pal.NIGHT_4, 97)
+	_server_city(cam.x * 0.22, vp, vp.y - 74)
 	_hills(cam.x * 0.3, vp, vp.y - 66, 22, Pal.NIGHT_3, 61)
+	# Fireflies over the near hills.
+	for f in _flies:
+		var fx2: float = fposmod(f[0] - cam.x * 0.35 + sin(_time * 0.7 + f[2]) * 10.0, vp.x + 20) - 10
+		var fy: float = vp.y - 40 - f[1] * 50.0 + sin(_time * 1.3 + f[2] * 2.0) * 4.0
+		var on := 0.5 + 0.5 * sin(_time * 2.5 + f[2] * 3.0)
+		if on > 0.3:
+			draw_rect(Rect2(round(fx2), round(fy), 1, 1), Color(Pal.YELLOW, on))
 	# Mist at the bottom.
 	draw_rect(Rect2(0, vp.y - 40, vp.x, 40), Color(Pal.NIGHT_3, 0.9))
 	draw_rect(Rect2(0, vp.y - 20, vp.x, 20), Color(Pal.VOID, 0.9))
+	draw_rect(Rect2(0, vp.y, vp.x, 2000), Pal.VOID)
+
+
+func _server_city(scroll: float, vp: Vector2, base: float) -> void:
+	var span := 1200.0
+	for t in _towers:
+		var x: float = fposmod(t[0] - scroll, span) - 40.0
+		if x > vp.x or x + t[1] < 0:
+			continue
+		var w: int = t[1]
+		var h: int = t[2]
+		var top := base - h
+		draw_rect(Rect2(round(x), top, w, vp.y - top), Color("262650"))
+		draw_rect(Rect2(round(x), top, w, 1), Color("34346a"))
+		# Racks: rows of tiny LEDs, some blinking.
+		var row := 0
+		for y in range(int(top) + 4, int(base) + 10, 5):
+			for i in range(int(w / 4)):
+				var seed: float = t[3] + row * 7.0 + i * 3.0
+				var lit := sin(_time * (0.6 + fmod(seed, 1.7)) + seed) > 0.55
+				if fmod(seed, 3.0) < 1.0:
+					continue
+				var c := Pal.GREEN if fmod(seed, 5.0) < 3.5 else Pal.ORANGE
+				draw_rect(Rect2(round(x) + 1 + i * 4, y, 2, 1), Color(c, 0.85 if lit else 0.18))
+			row += 1
+		if h > 30:
+			draw_rect(Rect2(round(x) + w * 0.5, top - 6, 1, 6), Color("262650"))
+			if int(_time * 1.5 + t[3]) % 2 == 0:
+				draw_rect(Rect2(round(x) + w * 0.5, top - 7, 1, 1), Pal.RED)
 
 
 func _hills(scroll: float, vp: Vector2, base: float, amp: float, color: Color, period: float) -> void:
