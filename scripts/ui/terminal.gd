@@ -21,6 +21,9 @@ const KIND_COLORS := {
 const CHIPS := ["git", "init", "clone", "remote", "add", "commit", "push", "status", "origin", "main", "-u", "-m", ".", "URL", "\"msg\"", "hint"]
 
 var is_open := false
+## The level sets its own chips and extra Tab-completion words (branch names, files).
+var chips: Array = CHIPS
+var words: Array = []
 var touch_mode := false
 var lines: Array = []  # [text, kind]
 var _history: Array[String] = []
@@ -150,7 +153,10 @@ func _input(event: InputEvent) -> void:
 
 ## Tab completes the last word against the words this level knows.
 func _complete() -> void:
-	var words := ["git", "init", "clone", "remote", "add", "commit", "push", "status", "log", "origin", "main", "README.md", "app.js", GitRepo.REMOTE_URL, "help", "hint", "clear"]
+	var words: Array = ["git", "gh", "init", "clone", "remote", "add", "commit", "push", "status", "log", "branch", "switch", "checkout", "merge", "restore", "--ours", "--theirs", "--abort", "pr", "create", "origin", "main", "README.md", "app.js", GitRepo.REMOTE_URL, "help", "hint", "clear", "cat", "echo"]
+	for w in self.words:
+		if not w in words:
+			words.append(w)
 	var text := _line.text
 	var start := text.rfind(" ") + 1
 	var part := text.substr(start)
@@ -274,7 +280,7 @@ func _draw() -> void:
 
 
 func _draw_chips(panel: Rect2, bottom: float) -> float:
-	var tokens: Array = CHIPS.duplicate()
+	var tokens: Array = chips.duplicate()
 	tokens.append_array(["DEL", "KEYS", "RUN"])
 	var rows: Array = [[]]
 	var x := 0.0

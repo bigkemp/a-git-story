@@ -98,22 +98,37 @@ func _draw_goal() -> void:
 func _draw_status(w: float) -> void:
 	if repo == null:
 		return
-	var r := Rect2(w - 124, 4, 120, 60)
+	var states := repo.files
+	var bw := PixelFont.width(repo.head) + 6
+	var cw := maxf(120.0, 92.0 + bw)
+	if repo.merging():
+		cw = maxf(cw, PixelFont.width("MERGING " + repo.merge_branch) + 12)
+	var r := Rect2(w - cw - 4, 4, cw, 40 + states.size() * 9 + (9 if repo.merging() else 0))
 	_panel(r)
 	var x := r.position.x + 5
 	var y := r.position.y + 4
 	PixelFont.draw(self, Vector2(x, y), "~/hello-world", Pal.LILAC)
 	if repo.initialized:
-		draw_rect(Rect2(r.end.x - 30, y - 1, 26, 9), Pal.shade(Pal.GREEN, 0.5))
-		PixelFont.draw(self, Vector2(r.end.x - 28, y), "main", Pal.WHITE)
+		var bc := Pal.GREEN if repo.head == GitRepo.BRANCH else Pal.TEAL
+		draw_rect(Rect2(r.end.x - bw - 4, y - 1, bw, 9), Pal.shade(bc, 0.5))
+		PixelFont.draw(self, Vector2(r.end.x - bw - 1, y), repo.head, Pal.WHITE)
 	y += 11
-	for f in repo.files:
-		var state: String = repo.files[f]
+	if repo.merging():
+		PixelFont.draw(self, Vector2(x, y), "MERGING " + repo.merge_branch, Pal.RED)
+		y += 9
+	for f in states:
+		var state: String = states[f]
 		var tag := "?"
 		var c := Pal.RED
 		if not repo.initialized:
 			tag = " "
 			c = Pal.PAPER_SHADE
+		elif state == "conflict":
+			tag = "U"
+			c = Pal.RED
+		elif state == "modified":
+			tag = "M"
+			c = Pal.ORANGE
 		elif state == "staged":
 			tag = "A"
 			c = Pal.GREEN

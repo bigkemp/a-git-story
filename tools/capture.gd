@@ -85,6 +85,14 @@ func _run() -> void:
 		await _level_2()
 	if only == 0 or only == 3:
 		await _level_3()
+	if only == 0 or only == 4:
+		await _level_4()
+	if only == 0 or only == 5:
+		await _level_5()
+	if only == 0 or only == 6:
+		await _level_6()
+	if only == 0 or only == 7:
+		await _level_7()
 	get_tree().quit()
 
 
@@ -165,6 +173,96 @@ func _level_3() -> void:
 	await _ride(level, level.movers["lift"], 960.0)
 	await _walk_goal(level)
 	await _finish(level, "L3_c")
+
+
+func _level_4() -> void:
+	var level := await _start(4)
+	await shot("L4_a_start")
+	await cmd(level, "git commit -m \"jump\"")  # refused on main
+	await cmd(level, "git branch feature")
+	await wait(0.4)
+	await shot("L4_b_branch")
+	await cmd(level, "git switch feature")
+	await close(level)
+	await _walk_to(level, 300.0)
+	await cmd(level, "git add jump.js")
+	await close(level)
+	await _walk_to(level, 460.0)
+	await cmd(level, "git commit -m \"add jump\"")
+	await close(level)
+	await cmd(level, "git switch main")
+	await close(level)
+	await shot("L4_c_main")
+	await cmd(level, "git switch feature")
+	await close(level)
+	await _ride(level, level.movers["raft"], 700.0)
+	await _walk_goal(level)
+	await _finish(level, "L4_d")
+
+
+func _level_5() -> void:
+	var level := await _start(5)
+	await shot("L5_a_start")
+	await cmd(level, "git switch ladder")
+	await close(level)
+	await shot("L5_b_ladder")
+	await cmd(level, "git switch main")
+	await cmd(level, "git merge ladder")
+	await cmd(level, "git merge bridge")
+	await wait(0.4)
+	await shot("L5_c_merged")
+	await close(level)
+	await _walk_to(level, 400.0)
+	await _walk_goal(level)
+	await _finish(level, "L5_d")
+
+
+func _level_6() -> void:
+	var level := await _start(6)
+	await shot("L6_a_start")
+	await cmd(level, "git merge raise-bridge")
+	await cmd(level, "cat bridge.js")
+	await wait(0.4)
+	await shot("L6_b_conflict")
+	await cmd(level, "git checkout --theirs bridge.js")
+	await close(level)
+	await shot("L6_c_picked")
+	await cmd(level, "git add bridge.js")
+	await cmd(level, "git commit")
+	await close(level)
+	await shot("L6_d_fixed")
+	await _walk_goal(level)
+	await _finish(level, "L6_e")
+
+
+func _level_7() -> void:
+	var level := await _start(7)
+	await shot("L7_a_start")
+	await cmd(level, "git commit -am \"fix typo\"")  # refused on main
+	await cmd(level, "git switch -c fix")
+	await close(level)
+	await _walk_to(level, 300.0)
+	await cmd(level, "git add app.js")
+	await close(level)
+	await _walk_to(level, 460.0)
+	await cmd(level, "git commit -m \"fix typo\"")
+	await close(level)
+	await _ride(level, level.movers["raft"], 620.0)
+	await cmd(level, "git push -u origin fix")
+	await wait(0.3)
+	await shot("L7_b_push")
+	await close(level)
+	await _ride(level, level.movers["lift"], 740.0)
+	await cmd(level, "gh pr create")
+	await wait(0.3)
+	await shot("L7_c_pr")
+	await close(level)
+	await wait(4.5)
+	await shot("L7_d_approved")
+	await cmd(level, "gh pr merge")
+	await close(level)
+	await _walk_goal(level)
+	await _finish(level, "L7_e")
 
 
 func _walk_goal(level: Level) -> void:

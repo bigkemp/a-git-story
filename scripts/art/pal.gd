@@ -39,6 +39,7 @@ const NIGHT_3 := Color("1e1e3a")
 const NIGHT_4 := Color("2e2e5a")
 const NIGHT_5 := Color("4a4a80")
 const MIST := Color("d7efe8")
+const TEAL := Color("4fd1c5")
 
 ## One colour per git command, used for its blocks, its terminal echo and its HUD tag.
 const COMMAND := {
@@ -48,6 +49,15 @@ const COMMAND := {
 	"add": YELLOW,
 	"commit": ORANGE,
 	"push": PURPLE,
+	"branch": TEAL,
+	"switch": TEAL,
+	"checkout": TEAL,
+	"merge": BLUE,
+	"conflict": RED,
+	"fix": GOLD,
+	"pr": LILAC,
+	"gh": LILAC,
+	"pr_merge": PURPLE,
 }
 
 

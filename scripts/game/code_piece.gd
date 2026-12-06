@@ -19,6 +19,14 @@ var _time := 0.0
 var _build_start := -1.0
 var _shapes: Array[CollisionShape2D] = []
 var _glitch := 0.0
+## A piece on a branch layer: built once, but solid only while its branch (or file) is checked out.
+## Inactive, it shows as a dashed outline in its own colour with `layer_label` on it.
+var active := true
+var layer_label := ""
+## Shown on the ghost instead of "?", e.g. "PR #1: waiting for review". `conflict` keeps it glitching.
+var ghost_label := ""
+var ghost_color := Color(0, 0, 0, 0)
+var conflict := false
 
 
 func setup(piece_rects: Array[Rect2], piece_color: Color, piece_style: String = "bridge") -> void:
@@ -57,8 +65,21 @@ func build(text: String, piece_color: Color = Color(0, 0, 0, 0)) -> void:
 	if piece_color.a > 0.0:
 		color = piece_color
 	_build_start = _time
+	_sync_shapes()
+
+
+func set_active(on: bool) -> void:
+	if on == active:
+		return
+	active = on
+	if built and on:
+		_build_start = _time
+	_sync_shapes()
+
+
+func _sync_shapes() -> void:
 	for s in _shapes:
-		s.set_deferred("disabled", false)
+		s.set_deferred("disabled", not (built and active))
 
 
 func glitch() -> void:
@@ -69,7 +90,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _glitch > 0.0:
 		_glitch -= delta
-	if built and _build_start >= 0.0:
+	if built and active and _build_start >= 0.0:
 		# Emit a spark/sound as each block lands.
 		for b in _blocks:
 			var t: float = _time - _build_start - b[1] * 0.06
@@ -82,6 +103,9 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if not built:
 		_draw_ghost()
+		return
+	if not active:
+		_draw_layer_ghost()
 		return
 	for b in _blocks:
 		var r: Rect2 = b[0]
@@ -137,13 +161,37 @@ func _draw_block(r: Rect2, index: int, t: float) -> void:
 		draw_rect(Rect2(r.position.x, r.position.y - 10, 1, 10), Pal.INK)
 
 
+func _draw_layer_ghost() -> void:
+	var a := 0.55 + 0.15 * sin(_time * 3.0)
+	var c := Color(color, a)
+	for r in rects:
+		var x := r.position.x
+		while x < r.end.x:
+			draw_rect(Rect2(x, r.position.y, 3, 1), c)
+			draw_rect(Rect2(x, r.end.y - 1, 3, 1), Color(c, a * 0.6))
+			x += 6
+		draw_rect(Rect2(r.position.x, r.position.y, 1, r.size.y), c)
+		draw_rect(Rect2(r.end.x - 1, r.position.y, 1, r.size.y), c)
+	if layer_label != "":
+		var first := rects[0]
+		var last := rects[rects.size() - 1]
+		var cx := (first.position.x + last.end.x) * 0.5
+		var top := minf(first.position.y, last.position.y) - 11
+		var w := PixelFont.width(layer_label)
+		draw_rect(Rect2(round(cx - w * 0.5) - 2, top - 1, w + 4, 9), Color(Pal.INK, 0.6))
+		PixelFont.draw_centered(self, cx, top, layer_label, Color(color, a + 0.2))
+
+
 func _draw_ghost() -> void:
 	var a := 0.45 + 0.15 * sin(_time * 3.0)
 	var c := Color(Pal.DUSK, a)
-	if _glitch > 0.0:
-		c = Color(Pal.RED, 0.6 * _glitch + 0.2)
+	if ghost_color.a > 0.0:
+		c = Color(ghost_color, a + 0.1)
+	var glitching := _glitch > 0.0 or conflict
+	if glitching:
+		c = Color(Pal.RED, 0.6 * maxf(_glitch, 0.5) + 0.2) if ghost_color.a == 0.0 or _glitch > 0.0 else Color(ghost_color, 0.8)
 	for r in rects:
-		var jitter := Vector2(randf_range(-2, 2), 0) if _glitch > 0.0 else Vector2.ZERO
+		var jitter := Vector2(randf_range(-2, 2), 0) if glitching and randf() < 0.5 else Vector2.ZERO
 		var rr := Rect2(r.position + jitter, r.size)
 		var x := rr.position.x
 		while x < rr.end.x:
@@ -158,4 +206,10 @@ func _draw_ghost() -> void:
 	var first := rects[0]
 	var last := rects[rects.size() - 1]
 	var center := Vector2((first.position.x + last.end.x) * 0.5, minf(first.position.y, last.position.y) - 12)
-	PixelFont.draw_centered(self, center.x, center.y + 2.0 * sin(_time * 2.0), "?", Color(Pal.DUSK, a + 0.2))
+	if ghost_label != "":
+		var w := PixelFont.width(ghost_label)
+		var ty := center.y - 1
+		draw_rect(Rect2(round(center.x - w * 0.5) - 3, ty - 2, w + 6, 11), Color(Pal.INK, 0.75))
+		PixelFont.draw_centered(self, center.x, ty, ghost_label, Color(c, 1.0))
+	else:
+		PixelFont.draw_centered(self, center.x, center.y + 2.0 * sin(_time * 2.0), "?", Color(Pal.DUSK, a + 0.2))

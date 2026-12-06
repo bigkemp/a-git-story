@@ -61,7 +61,7 @@ func _draw() -> void:
 	draw_rect(panel, Pal.SOIL)
 	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 1)), Pal.STONE_HI)
 	var cx := vp.x * 0.5
-	var title := "PUSHED TO GITHUB!" if result.get("goal_kind", "cloud") == "cloud" else "COMMIT SAVED!"
+	var title: String = result.get("title", "PUSHED TO GITHUB!" if result.get("goal_kind", "cloud") == "cloud" else "COMMIT SAVED!")
 	PixelFont.draw_title(self, cx, panel.position.y + 10, title, Pal.WHITE, Pal.PURPLE if result.get("goal_kind", "cloud") == "cloud" else Pal.ORANGE, 2)
 	# Stars pop in one by one.
 	var stars: int = result.get("stars", 1)
@@ -90,7 +90,11 @@ func _draw() -> void:
 	var tips := {
 		1: "Your files are saved on this computer. Next: GitHub.",
 		2: "Your commit is on GitHub. Next: start from a clone.",
-		3: "You've used all the basics. More levels are coming!",
+		3: "You've used all the basics. Next: branches.",
+		4: "main stayed safe while you worked on a branch.",
+		5: "First a fast-forward, then a real merge commit.",
+		6: "Both sides changed one line, so you picked one.",
+		7: "That's the everyday GitHub flow. More soon!",
 	}
 	var tip: String = tips.get(result.get("level", 1), "")
 	if result.get("errors", 0) > 0:

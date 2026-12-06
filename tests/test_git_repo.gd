@@ -11,6 +11,10 @@ func _init() -> void:
 	_clone_path()
 	_mistakes()
 	_tokenize()
+	_branches()
+	_three_way()
+	_conflict()
+	_pull_request()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -77,3 +81,85 @@ func _mistakes() -> void:
 func _tokenize() -> void:
 	expect(GitRepo.tokenize("git commit -m \"a b\"") == ["git", "commit", "-m", "a b"], "quotes")
 	expect(GitRepo.tokenize("  git   add  . ") == ["git", "add", "."], "spaces")
+
+
+func _branches() -> void:
+	var g := GitRepo.new()
+	g.setup({"initialized": true, "history": [{"msg": "first commit", "files": GitRepo.DEFAULT_FILES}], "after": {"jump.js": "jump()\n"}})
+	expect(g.files["jump.js"] == "untracked" and g.files["app.js"] == "committed", "setup states")
+	expect(kinds(g.run("git switch -c feature")) == ["branch", "switch"], "switch -c builds branch and switch")
+	expect(g.head == "feature", "on feature")
+	g.run("git add jump.js")
+	expect(kinds(g.run("git commit -m \"add jump\"")) == ["commit"], "commit on feature")
+	expect(g.head_tree().has("jump.js"), "feature has jump.js")
+	expect(kinds(g.run("git switch main")) == ["switch"], "back to main")
+	expect(not g.working.has("jump.js"), "switching to main removes jump.js")
+	expect(g.commits.size() == 1, "main still has one commit")
+	expect(kinds(g.run("git merge feature")) == ["merge"], "fast-forward merge")
+	expect(g.working.has("jump.js") and g.commits.size() == 2, "main has the feature")
+	expect(kinds(g.run("git branch -d feature")) == ["branch_deleted"], "delete merged branch")
+	expect(not g.run("git switch nope").ok, "switch to missing branch fails")
+
+
+func _three_way() -> void:
+	var g := GitRepo.new()
+	g.setup({"initialized": true, "history": [
+		{"msg": "first", "files": GitRepo.DEFAULT_FILES},
+		{"branch": "ladder", "from": "main", "msg": "ladder", "files": {"ladder.js": "l\n"}},
+		{"branch": "bridge", "from": "main", "msg": "bridge", "files": {"bridge.js": "b\n"}},
+	]})
+	var r := g.run("git merge ladder")
+	expect(r.builds[0].ff, "first merge fast-forwards")
+	r = g.run("git merge bridge")
+	expect(kinds(r) == ["merge"] and not r.builds[0].ff, "second merge makes a merge commit")
+	expect(g.head_tree().has("ladder.js") and g.head_tree().has("bridge.js"), "both files on main")
+	expect(g.commit_parents(g.tip("main")).size() == 2, "merge commit has two parents")
+	expect(g.run("git merge bridge").lines[0][0] == "Already up to date.", "already merged")
+
+
+func _conflict() -> void:
+	var g := GitRepo.new()
+	g.setup({"initialized": true, "history": [
+		{"msg": "add bridge", "files": {"bridge.js": "height = 2\n"}},
+		{"branch": "raise", "from": "main", "msg": "raise", "files": {"bridge.js": "height = 4\n"}},
+		{"branch": "main", "msg": "lower", "files": {"bridge.js": "height = 1\n"}},
+	]})
+	var r := g.run("git merge raise")
+	expect(kinds(r) == ["conflict"] and g.merging(), "conflict")
+	expect(g.files["bridge.js"] == "conflict", "file in conflict")
+	expect(not g.run("git commit -m x").ok, "can't commit with conflicts")
+	expect(not g.run("git add bridge.js").ok, "can't add with markers")
+	expect(not g.run("git switch raise").ok, "can't switch while merging")
+	expect(kinds(g.run("git merge --abort")) == ["merge_abort"] and not g.merging(), "abort")
+	g.run("git merge raise")
+	g.run("git checkout --theirs bridge.js")
+	expect(g.working["bridge.js"] == "height = 4\n", "theirs picked")
+	expect(kinds(g.run("git add bridge.js")) == ["add"], "add marks fixed")
+	r = g.run("git commit")
+	expect(kinds(r) == ["commit"] and r.builds[0].merge, "merge commit without -m")
+	expect(g.head_tree()["bridge.js"] == "height = 4\n", "committed height 4")
+	g.run("echo height = 3 > bridge.js")
+	expect(g.files["bridge.js"] == "modified", "echo edits")
+
+
+func _pull_request() -> void:
+	var g := GitRepo.new()
+	g.setup({"initialized": true, "remote": true, "pushed": ["main"], "protected": ["main"],
+		"history": [{"msg": "first", "files": GitRepo.DEFAULT_FILES}], "after": {"app.js": "fixed\n"}})
+	g.run("git commit -am \"fix\"")
+	expect(not g.run("git push").ok, "protected main rejects push")
+	var g2 := GitRepo.new()
+	g2.setup({"initialized": true, "remote": true, "pushed": ["main"], "protected": ["main"],
+		"history": [{"msg": "first", "files": GitRepo.DEFAULT_FILES}], "after": {"app.js": "fixed\n"}})
+	expect(not g2.run("gh pr create").ok, "no PR from main")
+	g2.run("git switch -c fix")
+	g2.run("git add .")
+	g2.run("git commit -m \"fix typo\"")
+	expect(not g2.run("gh pr create").ok, "PR needs a pushed branch")
+	expect(kinds(g2.run("git push -u origin fix")) == ["push"], "push branch")
+	expect(kinds(g2.run("gh pr create")) == ["pr_open"], "PR opened")
+	expect(not g2.run("gh pr merge").ok, "not mergeable before review")
+	g2.pr_checks_pass(1)
+	g2.pr_approve(1)
+	expect(kinds(g2.run("gh pr merge --merge")) == ["pr_merge"], "PR merged")
+	expect(g2.history(g2.remote_branches["main"]).size() == 3, "GitHub main has the merge")

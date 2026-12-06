@@ -7,17 +7,23 @@ extends Object
 ##
 ## Piece "on" keys: init, clone, remote, add:<file>. Mover "on" keys: commit, push.
 
-const COUNT := 3
+const COUNT := 7
 const BOTTOM := 460.0
 const URL := GitRepo.REMOTE_URL
 
-## The planned order after these, shown as locked cards: branching, merging, conflicts, PRs.
-const SOON := [
-	[4, "BRANCH OUT", "branch, switch"],
-	[5, "MERGE", "bring a branch back into main"],
-	[6, "CONFLICT", "fix a clash between branches"],
-	[7, "PULL REQUEST", "push a branch, open a PR"],
-]
+## Levels planned after these, shown as locked cards.
+const SOON := []
+
+## The project's first commit, shared by the later levels' setups.
+const FIRST := {"msg": "first commit", "files": GitRepo.DEFAULT_FILES}
+
+## Blocked in the first three levels: branches come later.
+const NO_BRANCHES := {
+	"branch": "hint: branches come in level 4. Stay on main for now.",
+	"switch": "hint: branches come in level 4. Stay on main for now.",
+	"checkout": "hint: branches come in level 4. Stay on main for now.",
+	"merge": "hint: merging comes in level 5.",
+}
 
 
 static func get_level(id: int) -> Dictionary:
@@ -26,6 +32,14 @@ static func get_level(id: int) -> Dictionary:
 			return _first_push()
 		3:
 			return _clone_it()
+		4:
+			return _branch_out()
+		5:
+			return _merge()
+		6:
+			return _conflict()
+		7:
+			return _pull_request()
 	return _first_commit()
 
 
@@ -56,7 +70,7 @@ static func _first_commit() -> Dictionary:
 			"remote": "hint: no GitHub in this level. Everything stays on your computer for now.",
 			"push": "hint: no GitHub in this level. Pushing comes in level 2.",
 			"clone": "hint: no GitHub in this level. Start a repository here with git init.",
-		},
+		}.merged(NO_BRANCHES),
 		"welcome": [
 			["A GIT STORY  -  Level 1: First Commit", "title"],
 			["", "out"],
@@ -75,7 +89,7 @@ static func _first_push() -> Dictionary:
 		"world_w": 592.0, "start": Vector2(40, 224), "github": true,
 		"islands": [_island(0, 224, 176), _island(288, 208, 64)],
 		"docs": {"README.md": Vector2(92, 224), "app.js": Vector2(148, 224)},
-		"setup": {"initialized": true, "commits": ["first commit"], "committed": true},
+		"setup": {"initialized": true, "history": [FIRST]},
 		"pieces": [
 			{"id": "remote", "on": "remote", "rects": [Rect2(176, 224, 112, 8)], "color": Pal.SKY_BLUE, "style": "cable", "label": "git remote add"},
 		],
@@ -90,7 +104,7 @@ static func _first_push() -> Dictionary:
 		"repo_chain": Vector2(320, 234),
 		"blocked": {
 			"clone": "hint: your repository is already here. Connect it to GitHub with git remote add.",
-		},
+		}.merged(NO_BRANCHES),
 		"welcome": [
 			["A GIT STORY  -  Level 2: First Push", "title"],
 			["", "out"],
@@ -128,7 +142,7 @@ static func _clone_it() -> Dictionary:
 		"repo_chain": Vector2(864, 170),
 		"blocked": {
 			"init": "hint: this level starts from GitHub. Copy the repo down with git clone <url>.",
-		},
+		}.merged(NO_BRANCHES),
 		"welcome": [
 			["A GIT STORY  -  Level 3: Clone It", "title"],
 			["", "out"],
@@ -137,5 +151,170 @@ static func _clone_it() -> Dictionary:
 			["git clone copies it down with the remote already set up, so you", "out"],
 			["skip init and remote. Then add, commit and push as before.", "out"],
 			["Type help for commands, hint if stuck.", "hint"],
+		],
+	}
+
+
+## Level 4: new work goes on a branch, so main stays safe. The branch's path is only solid while
+## you're on the branch, and the commit raft only exists where jump.js is committed.
+static func _branch_out() -> Dictionary:
+	return {
+		"id": 4, "name": "BRANCH OUT", "goal": "COMMIT ON A NEW BRANCH", "brief": "branch, switch",
+		"win_title": "COMMITTED ON A BRANCH!",
+		"world_w": 816.0, "start": Vector2(40, 224), "github": false,
+		"islands": [_island(0, 224, 176), _island(272, 224, 64), _island(432, 176, 64), _island(640, 176, 176)],
+		"docs": {"README.md": Vector2(76, 224), "app.js": Vector2(132, 224), "jump.js": Vector2(300, 224)},
+		"setup": {"initialized": true, "history": [FIRST], "after": {"jump.js": "player.jump(2);\n"}},
+		"pieces": [
+			{"id": "branch", "on": "branch", "while": {"head_not": "main"}, "rects": [Rect2(176, 224, 96, 8)], "color": Pal.TEAL, "style": "bridge", "label": "your branch", "layer": "on a branch only"},
+			{"id": "jump.js", "on": "add:jump.js", "rects": [Rect2(336, 208, 24, 8), Rect2(360, 192, 24, 8), Rect2(384, 176, 48, 8)], "color": Pal.YELLOW, "style": "steps", "label": "jump.js"},
+		],
+		"movers": [
+			{"id": "raft", "while": {"file": "jump.js"}, "a": Vector2(496, 176), "b": Vector2(584, 176), "size": Vector2(56, 12), "color": Pal.ORANGE, "kind": "raft", "speed": 40.0, "wait": 0.8, "label": "git commit", "layer": "where jump.js is committed"},
+		],
+		"stations": {"branch": 0, "switch": 0, "checkout": 0, "add": 1, "commit": 2},
+		"steps": ["branch", "switch", "add", "commit"],
+		"commit_off": "main",
+		"goal_island": 3, "goal_x": 716.0, "goal_kind": "vault", "vault_label": "NEW FEATURE",
+		"repo_chain": Vector2(668, 202),
+		"branch_board": Vector2(8, 100),
+		"chips": ["git", "branch", "switch", "-c", "feature", "main", "add", "commit", "-m", "jump.js", "\"msg\"", "status", "log", "hint"],
+		"blocked": {
+			"remote": "hint: no GitHub in this level. Everything stays on your computer.",
+			"push": "hint: no GitHub in this level. Everything stays on your computer.",
+			"clone": "hint: your repository is already here.",
+		},
+		"welcome": [
+			["A GIT STORY  -  Level 4: Branch Out", "title"],
+			["", "out"],
+			["main works. You wrote jump.js, a new feature that might break it.", "out"],
+			["A branch is a separate line of work: commits there don't touch main.", "out"],
+			["Goal: make a branch, move onto it, and commit jump.js there.", "out"],
+			["git branch <name> makes one; git switch <name> moves onto it.", "hint"],
+		],
+	}
+
+
+## Level 5: two branches each built half the way. Merge both into main to have the ladder and the
+## bridge at once.
+static func _merge() -> Dictionary:
+	return {
+		"id": 5, "name": "MERGE", "goal": "LADDER + BRIDGE ON MAIN", "brief": "bring branches together",
+		"win_title": "BRANCHES MERGED!",
+		"world_w": 720.0, "start": Vector2(40, 224), "github": false,
+		"islands": [_island(0, 224, 208), _island(320, 128, 64), _island(544, 128, 176)],
+		"docs": {"ladder.js": Vector2(108, 224), "bridge.js": Vector2(176, 224)},
+		"setup": {"initialized": true, "history": [
+			FIRST,
+			{"branch": "ladder", "from": "main", "msg": "add a ladder", "files": {"ladder.js": "ladder(5);\n"}},
+			{"branch": "bridge", "from": "main", "msg": "add a bridge", "files": {"bridge.js": "bridge(160);\n"}},
+		]},
+		"pieces": [
+			{"id": "ladder", "while": {"file": "ladder.js"}, "rects": [Rect2(208, 208, 24, 8), Rect2(232, 192, 24, 8), Rect2(256, 176, 24, 8), Rect2(280, 160, 24, 8), Rect2(304, 144, 16, 8)], "color": Pal.GOLD, "style": "steps", "label": "ladder.js", "layer": "ladder.js"},
+			{"id": "bridge", "while": {"file": "bridge.js"}, "rects": [Rect2(384, 128, 160, 8)], "color": Pal.SKY_BLUE, "style": "bridge", "label": "bridge.js", "layer": "bridge.js"},
+		],
+		"movers": [],
+		"stations": {"merge": 0, "switch": 0, "checkout": 0},
+		"steps": ["merge:ladder", "merge:bridge"],
+		"goal_island": 2, "goal_x": 610.0, "goal_kind": "vault", "vault_label": "RELEASE",
+		"repo_chain": Vector2(200, 60),
+		"branch_board": Vector2(8, 100),
+		"chips": ["git", "merge", "ladder", "bridge", "switch", "main", "branch", "log", "--oneline", "status", "hint"],
+		"blocked": {
+			"remote": "hint: no GitHub in this level.",
+			"push": "hint: no GitHub in this level.",
+			"clone": "hint: your repository is already here.",
+		},
+		"welcome": [
+			["A GIT STORY  -  Level 5: Merge", "title"],
+			["", "out"],
+			["Two teammates each finished a branch: 'ladder' and 'bridge'.", "out"],
+			["You only see a branch's work while you're on it. Try git switch ladder.", "out"],
+			["Goal: bring both into main, so the ladder and the bridge are there together.", "out"],
+			["git merge <branch> brings a branch into the one you're on.", "hint"],
+		],
+	}
+
+
+## Level 6: main lowered the bridge while a branch raised it. Merging stops on a conflict; pick
+## the side that reaches the goal, mark it fixed, and commit the merge.
+static func _conflict() -> Dictionary:
+	return {
+		"id": 6, "name": "CONFLICT", "goal": "FIX THE MERGE CONFLICT", "brief": "fix a clash",
+		"win_title": "CONFLICT FIXED!",
+		"world_w": 528.0, "start": Vector2(40, 176), "github": false,
+		"islands": [_island(0, 176, 176), _island(352, 176, 176)],
+		"docs": {"bridge.js": Vector2(120, 176)},
+		"setup": {"initialized": true, "history": [
+			{"msg": "add the bridge", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "bridge.js": "height = 2\n"}},
+			{"branch": "raise-bridge", "from": "main", "msg": "raise the bridge", "files": {"bridge.js": "height = 4\n"}},
+			{"branch": "main", "msg": "lower the bridge", "files": {"bridge.js": "height = 1\n"}},
+		]},
+		"pieces": [],
+		"movers": [],
+		"file_bridges": [{"file": "bridge.js", "x": 176.0, "w": 176.0, "y0": 256.0, "dy": 20.0, "target": 4}],
+		"merge_branch": "raise-bridge",
+		"stations": {"merge": 0, "checkout": 0, "restore": 0, "add": 0, "commit": 0},
+		"steps": ["conflict", "fix", "mark", "commit_merge"],
+		"goal_island": 1, "goal_x": 420.0, "goal_kind": "vault", "vault_label": "MAIN",
+		"repo_chain": Vector2(20, 60),
+		"branch_board": Vector2(60, 60),
+		"chips": ["git", "merge", "raise-bridge", "cat", "bridge.js", "checkout", "--ours", "--theirs", "add", "commit", "status", "--abort", "hint"],
+		"blocked": {
+			"remote": "hint: no GitHub in this level.",
+			"push": "hint: no GitHub in this level.",
+			"clone": "hint: your repository is already here.",
+		},
+		"welcome": [
+			["A GIT STORY  -  Level 6: Conflict", "title"],
+			["", "out"],
+			["bridge.js sets the bridge's height. On main someone lowered it to 1;", "out"],
+			["on the branch 'raise-bridge' someone raised it to 4.", "out"],
+			["Goal: merge raise-bridge into main and keep the height that reaches the far side.", "out"],
+			["When git can't choose, it's a conflict: you pick. cat bridge.js shows both.", "hint"],
+		],
+	}
+
+
+## Level 7: main on GitHub is protected, so the fix goes in through a pull request.
+static func _pull_request() -> Dictionary:
+	return {
+		"id": 7, "name": "PULL REQUEST", "goal": "MERGE A PULL REQUEST", "brief": "branch, push, PR",
+		"win_title": "PULL REQUEST MERGED!",
+		"world_w": 1128.0, "start": Vector2(40, 224), "github": true,
+		"islands": [_island(0, 224, 176), _island(272, 208, 64), _island(432, 176, 64), _island(592, 176, 64)],
+		"docs": {"README.md": Vector2(92, 224), "app.js": Vector2(148, 224)},
+		"setup": {"initialized": true, "remote": true, "pushed": ["main"], "protected": ["main"],
+			"history": [{"msg": "first commit", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "app.js": "console.log(\"Helo, world!\");\n"}}],
+			"after": {"app.js": GitRepo.DEFAULT_FILES["app.js"]}},
+		"pieces": [
+			{"id": "branch", "on": "branch", "while": {"head_not": "main"}, "rects": [Rect2(176, 224, 96, 8)], "color": Pal.TEAL, "style": "bridge", "label": "your branch", "layer": "on a branch only"},
+			{"id": "app.js", "on": "add:app.js", "rects": [Rect2(336, 192, 24, 8), Rect2(360, 176, 72, 8)], "color": Pal.YELLOW, "style": "steps", "label": "app.js"},
+			{"id": "pr", "on": "pr_merge", "rects": [Rect2(832, 64, 96, 8)], "color": Pal.PURPLE, "style": "cable", "label": "PR merged", "pr_ghost": true},
+		],
+		"movers": [
+			{"id": "raft", "on": "commit", "a": Vector2(496, 176), "b": Vector2(536, 176), "size": Vector2(56, 12), "color": Pal.ORANGE, "kind": "raft", "speed": 34.0, "wait": 0.8, "label": "git commit"},
+			{"id": "lift", "on": "push", "a": Vector2(656, 176), "b": Vector2(656, 64), "size": Vector2(48, 8), "color": Pal.PURPLE, "kind": "lift", "speed": 40.0, "wait": 1.0, "label": "git push"},
+		],
+		"branch_clouds": [Rect2(704, 64, 128, 12)],
+		"cloud": Rect2(928, 64, 192, 12),
+		"url_sign": Vector2(60, 118),
+		"stations": {"switch": 0, "branch": 0, "checkout": 0, "add": 1, "commit": 2, "push": 3, "gh": 4, "pr": 4, "pr_merge": 4},
+		"steps": ["switch", "add", "commit", "push", "pr", "pr_merge"],
+		"commit_off": "main",
+		"goal_island": -1, "goal_x": 1060.0, "goal_kind": "cloud",
+		"repo_chain": Vector2(620, 202),
+		"chips": ["git", "gh", "pr", "create", "merge", "switch", "-c", "fix", "add", ".", "commit", "-m", "\"msg\"", "push", "-u", "origin", "status", "hint"],
+		"blocked": {
+			"clone": "hint: your clone is already here.",
+			"init": "hint: your clone is already here.",
+		},
+		"welcome": [
+			["A GIT STORY  -  Level 7: Pull Request", "title"],
+			["", "out"],
+			["You fixed a typo in app.js (git diff shows it). On your team, main on", "out"],
+			["GitHub is protected: nobody pushes to it directly.", "out"],
+			["Goal: commit the fix on a branch, push the branch, open a pull request,", "out"],
+			["and merge it once it's approved. gh is GitHub's command line tool.", "hint"],
 		],
 	}

@@ -23,6 +23,9 @@ var _time := 0.0
 var _built_at := 0.0
 var _shape: CollisionShape2D
 var _glitch := 0.0
+## Like CodePiece.active: a mover on a branch layer only carries you while that branch is out.
+var active := true
+var layer_label := ""
 
 
 func setup(a: Vector2, b: Vector2, body_size: Vector2, body_color: Color, body_kind: String) -> void:
@@ -53,8 +56,18 @@ func build(text: String, sub: String = "") -> void:
 	built = true
 	_built_at = _time
 	_pause = 0.6
-	_shape.set_deferred("disabled", false)
+	_shape.set_deferred("disabled", not active)
 	block_placed.emit(position + size * 0.5)
+
+
+func set_active(on: bool) -> void:
+	if on == active:
+		return
+	active = on
+	if built:
+		_shape.set_deferred("disabled", not on)
+		if on:
+			_built_at = _time
 
 
 func glitch() -> void:
@@ -106,6 +119,19 @@ func _draw() -> void:
 			while y > point_b.y - point_a.y:
 				draw_rect(Rect2(size.x * 0.5, y, 1, 2), Color(Pal.DUSK, a * 0.6))
 				y -= 6
+		return
+	if not active:
+		var a2 := 0.55 + 0.15 * sin(_time * 3.0)
+		var c2 := Color(color, a2)
+		var x2 := 0.0
+		while x2 < size.x:
+			draw_rect(Rect2(x2, 0, 3, 1), c2)
+			draw_rect(Rect2(x2, size.y - 1, 3, 1), Color(c2, a2 * 0.6))
+			x2 += 6
+		draw_rect(Rect2(0, 0, 1, size.y), c2)
+		draw_rect(Rect2(size.x - 1, 0, 1, size.y), c2)
+		if layer_label != "":
+			PixelFont.draw_centered(self, size.x * 0.5, -11, layer_label, Color(color, a2 + 0.2))
 		return
 	var k := clampf((_time - _built_at) / 0.25, 0.0, 1.0)
 	var grow := Rect2(r.get_center() - r.size * 0.5 * k, r.size * k)

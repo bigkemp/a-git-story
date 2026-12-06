@@ -23,7 +23,12 @@ var fx: Fx
 var pieces := {}
 var movers := {}
 var _islands: Array[Rect2] = []
+## Where a command can be typed: the islands, then any branch clouds.
+var _stands: Array[Rect2] = []
 var _base_commits := 0
+var _base_remote := {}
+## file -> {sig, nodes: Array[CodePiece]} for bridges whose height comes from a file.
+var _file_bridges := {}
 var _checkpoint := Vector2.ZERO
 var _focus := Vector2.ZERO
 var _focus_t := 0.0
@@ -39,6 +44,9 @@ func _ready() -> void:
 		def = Levels.get_level(1)
 	for r in def.islands:
 		_islands.append(r)
+		_stands.append(r)
+	for r in def.get("branch_clouds", []):
+		_stands.append(r)
 	_setup_repo()
 
 	var bg_layer := CanvasLayer.new()
@@ -55,8 +63,10 @@ func _ready() -> void:
 	add_child(terrain)
 	terrain.setup(_islands)
 
+	var clouds: Array = def.get("branch_clouds", []).duplicate()
 	if def.has("cloud"):
-		var cloud: Rect2 = def.cloud
+		clouds.append(def.cloud)
+	for cloud: Rect2 in clouds:
 		var cloud_body := StaticBody2D.new()
 		var cs := CollisionShape2D.new()
 		var cr := RectangleShape2D.new()
@@ -73,6 +83,7 @@ func _ready() -> void:
 		for r in p.rects:
 			rects.append(r)
 		piece.setup(rects, p.color, p.style)
+		piece.layer_label = p.get("layer", "")
 		piece.block_placed.connect(func(at): fx.burst(at, piece.color, 6))
 		add_child(piece)
 		pieces[p.id] = piece
@@ -81,6 +92,7 @@ func _ready() -> void:
 		mover.setup(m.a, m.b, m.size, m.color, m.kind)
 		mover.speed = m.speed
 		mover.wait = m.wait
+		mover.layer_label = m.get("layer", "")
 		mover.block_placed.connect(func(at): fx.burst(at, mover.color, 14))
 		add_child(mover)
 		movers[m.id] = mover
@@ -131,19 +143,16 @@ func _ready() -> void:
 	terminal.submitted.connect(_on_command)
 	terminal.opened.connect(_on_terminal_opened)
 	terminal.closed.connect(_on_terminal_closed)
+	if def.has("chips"):
+		terminal.chips = def.chips
+	_refresh_world(false)
 	_welcome.call_deferred()
 
 
 func _setup_repo() -> void:
-	var s: Dictionary = def.get("setup", {})
-	if s.get("initialized", false):
-		repo.initialized = true
-	for c in s.get("commits", []):
-		repo.commits.append(c)
-	if s.get("committed", false):
-		for f in repo.files:
-			repo.files[f] = "committed"
+	repo.setup(def.get("setup", {}))
 	_base_commits = repo.commits.size()
+	_base_remote = repo.remote_branches.duplicate()
 
 
 func _welcome() -> void:
@@ -214,31 +223,69 @@ func next_step() -> String:
 
 
 func _step_done(step: String) -> bool:
+	if step.begins_with("merge:"):
+		var br := step.substr(6)
+		return not repo.branches.has(br) or (repo.is_ancestor(repo.tip(br), repo.tip(repo.head)) and not repo.merging())
 	match step:
 		"init", "clone":
 			return repo.initialized
 		"remote":
 			return _piece_on_built("remote")
+		"branch":
+			return repo.branches.size() > 1 or repo.head != GitRepo.BRANCH
+		"switch":
+			return repo.head != GitRepo.BRANCH or repo.commits.size() > _base_commits
 		"add":
-			return repo.untracked_files().is_empty()
+			return (repo.untracked_files().is_empty() and repo.modified_files().is_empty()) or repo.commits.size() > _base_commits
 		"commit":
 			return repo.commits.size() > _base_commits
 		"push":
-			return repo.is_pushed()
+			return repo.remote_branches != _base_remote
+		"pr":
+			return not repo.prs.is_empty()
+		"pr_merge":
+			return repo.prs.any(func(p): return p.state == "merged")
+		"conflict":
+			return repo.merging() or _merged_in()
+		"fix":
+			return _merged_in() or (repo.merging() and not _any_markers())
+		"mark":
+			return _merged_in() or (repo.merging() and repo.unmerged.is_empty())
+		"commit_merge":
+			return _merged_in()
 	return true
 
 
-func _piece_on_built(on: String) -> bool:
-	for p in def.pieces:
-		if p.on == on and pieces[p.id].built:
+func _merged_in() -> bool:
+	var br: String = def.get("merge_branch", "")
+	return repo.branches.has(br) and not repo.merging() and repo.is_ancestor(repo.tip(br), repo.tip(repo.head))
+
+
+func _any_markers() -> bool:
+	for f in repo.working:
+		if GitRepo.has_markers(repo.working[f]):
 			return true
 	return false
 
 
-## The island where the next step's command has to be typed, or -1.
+func _piece_on_built(on: String) -> bool:
+	for p in def.pieces:
+		if p.get("on", "") == on and pieces[p.id].built:
+			return true
+	return false
+
+
+## Where the next step's command has to be typed (an index into stand_rect), or -1.
 func next_station() -> int:
 	var s := next_step()
-	return def.stations.get(s, -1) if s != "" else -1
+	if s == "":
+		return -1
+	return def.stations.get(s.get_slice(":", 0), -1)
+
+
+## The ground of station i: an island, or a branch cloud after the islands.
+func stand_rect(i: int) -> Rect2:
+	return _stands[i]
 
 
 func _on_landed() -> void:
@@ -274,9 +321,14 @@ func _on_command(line: String) -> void:
 	if words == ["hint"]:
 		terminal.print_line(level_hint(), "hint")
 		return
-	var sub: String = words[1] if words.size() >= 2 and words[0] == "git" else ""
-	if def.blocked.has(sub):
+	var sub: String = words[1] if words.size() >= 2 and words[0] in ["git", "gh"] else ""
+	if words.size() >= 1 and words[0] == "git" and def.blocked.has(sub):
 		terminal.print_line(def.blocked[sub], "hint")
+		return
+	if sub == "commit" and words[0] == "git" and def.has("commit_off") and repo.head == def.commit_off and not repo.merging():
+		terminal.print_line("hint: you're on %s. In this level, new work goes on its own branch." % repo.head, "hint")
+		terminal.print_line("hint: make one and move onto it first: git switch -c <name>", "hint")
+		Sfx.play("error")
 		return
 	var need := _station_for(words)
 	# Only stop a command that would really build something here: one git would reject anyway
@@ -298,9 +350,11 @@ func _on_command(line: String) -> void:
 		_shake = 0.3
 		if hud.errors == 3 or hud.errors == 6:
 			terminal.print_line(level_hint(), "hint")
+	var before := next_step()
 	for b in result.builds:
 		_apply_build(b)
-	if result.ok and not result.builds.is_empty():
+	_refresh_world(true)
+	if result.ok and not result.builds.is_empty() and (next_step() != before or _builds_piece(result.builds)):
 		_close_after_build()
 
 
@@ -316,8 +370,19 @@ func _close_after_build() -> void:
 			terminal.close())
 
 
+func _builds_piece(builds: Array) -> bool:
+	for b in builds:
+		if b.kind in ["init", "clone", "remote", "add", "commit", "push", "pr_merge"]:
+			return true
+	return false
+
+
 func _station_for(words: Array[String]) -> int:
-	if words.size() < 2 or words[0] != "git":
+	if words.size() < 2:
+		return -1
+	if words[0] == "gh":
+		return def.stations.get("gh", -1)
+	if words[0] != "git":
 		return -1
 	var sub: String = words[1]
 	if sub == "remote" and not (words.size() >= 3 and words[2] in ["add", "set-url"]):
@@ -325,11 +390,11 @@ func _station_for(words: Array[String]) -> int:
 	return def.stations.get(sub, -1)
 
 
-## The furthest island the player has reached (rafts and lifts count as the island they left).
+## The furthest place the player has reached (rafts and lifts count as the island they left).
 func _station_here() -> int:
 	var best := 0
-	for i in _islands.size():
-		var r: Rect2 = _islands[i]
+	for i in _stands.size():
+		var r: Rect2 = _stands[i]
 		var on_it := player.position.x >= r.position.x - 4 and player.position.x <= r.end.x + 4 and player.position.y <= r.position.y + 2
 		var checkpoint_here := absf(_checkpoint.y - r.position.y) < 2.0 and _checkpoint.x >= r.position.x and _checkpoint.x <= r.end.x
 		if on_it or checkpoint_here:
@@ -337,44 +402,203 @@ func _station_here() -> int:
 	return best
 
 
+const TOASTS := {
+	"init": ["REPO CREATED!", Pal.GREEN], "clone": ["CLONED!", Pal.ICE], "remote": ["REMOTE LINKED!", Pal.SKY_BLUE],
+	"branch": ["BRANCH CREATED!", Pal.TEAL], "merge": ["MERGED!", Pal.BLUE], "conflict": ["CONFLICT!", Pal.RED],
+	"merge_abort": ["MERGE ABORTED", Pal.YELLOW], "pr_open": ["PR OPENED!", Pal.LILAC], "pr_merge": ["PR MERGED!", Pal.PURPLE],
+}
+
+
 func _apply_build(b: Dictionary) -> void:
 	match b.kind:
-		"init", "clone", "remote":
-			var first: CodePiece = null
-			for p in def.pieces:
-				if p.on == b.kind and not pieces[p.id].built:
-					pieces[p.id].build(p.label)
-					if first == null:
-						first = pieces[p.id]
-			if first:
-				var toasts := {"init": ["REPO CREATED!", Pal.GREEN], "clone": ["CLONED!", Pal.ICE], "remote": ["REMOTE LINKED!", Pal.SKY_BLUE]}
-				_step(b.kind, first, toasts[b.kind][0], toasts[b.kind][1])
 		"remote_bad":
 			for p in def.pieces:
-				if p.on == "remote":
+				if p.get("on", "") == "remote":
 					pieces[p.id].glitch()
 			_shake = 0.2
 			Sfx.play("error")
+			return
 		"add":
 			var first2: CodePiece = null
 			for f in b.files:
 				for p in def.pieces:
-					if p.on == "add:" + f:
+					if p.get("on", "") == "add:" + f and not pieces[p.id].built:
 						pieces[p.id].build(p.label)
 						_fly_doc(f, pieces[p.id])
 						if first2 == null:
 							first2 = pieces[p.id]
 			if first2:
 				_step("add", first2, "STAGED!", Pal.YELLOW)
+			return
 		"commit", "push":
+			var any := false
 			for m in def.movers:
-				if m.on == b.kind:
+				if m.get("on", "") == b.kind:
 					var mover: Mover = movers[m.id]
-					var tag := GitRepo.short_hash(b.get("count", 0)) if b.kind == "commit" else ""
+					var tag := GitRepo.short_hash(b.get("id", 0)) if b.kind == "commit" else ""
 					mover.build(m.label, tag)
 					_step(b.kind, mover, "COMMITTED!" if b.kind == "commit" else "PUSHED!", m.color)
+					any = true
+			if not any:
+				hud.toast("COMMITTED!" if b.kind == "commit" else "PUSHED!", Pal.ORANGE if b.kind == "commit" else Pal.PURPLE)
+				Sfx.play("ok")
 			if b.kind == "push":
 				Sfx.play("push")
+			return
+		"switch":
+			hud.toast("ON " + str(b.branch).to_upper(), Pal.TEAL)
+			Sfx.play("ok")
+			if not "switch" in hud.steps_done:
+				hud.steps_done.append("switch")
+			return
+		"pr_open":
+			_start_review(b.num)
+	var built: Node2D = null
+	for p in def.pieces:
+		if p.get("on", "") == b.kind and not pieces[p.id].built:
+			pieces[p.id].build(p.label)
+			if built == null:
+				built = pieces[p.id]
+	if TOASTS.has(b.kind):
+		var t: Array = TOASTS[b.kind]
+		if built:
+			_step(b.kind, built, t[0], t[1])
+		else:
+			hud.toast(t[0], t[1])
+			Sfx.play("error" if b.kind == "conflict" else "ok")
+			if b.kind in ["merge", "conflict", "pr_open"] and not b.kind in hud.steps_done:
+				hud.steps_done.append(b.kind)
+
+
+## Pieces and movers on a branch layer, and bridges set by a file: match them to what's checked out.
+func _refresh_world(animate: bool) -> void:
+	for p in def.pieces:
+		var piece: CodePiece = pieces[p.id]
+		if p.has("while"):
+			var on := _cond(p.while)
+			if on and not piece.built and not p.has("on"):
+				piece.build(p.label)
+				if animate:
+					_step(p.id, piece, p.label.to_upper() + "!", piece.color)
+			piece.set_active(on)
+		if p.get("pr_ghost", false) and not piece.built:
+			piece.ghost_color = Pal.PURPLE
+			piece.ghost_label = _pr_label()
+	for m in def.movers:
+		var mover: Mover = movers[m.id]
+		if m.has("while"):
+			var on2 := _cond(m.while)
+			if on2 and not mover.built and not m.has("on"):
+				mover.build(m.label, GitRepo.short_hash(repo.tip(repo.head)))
+				if animate:
+					_step("commit", mover, "COMMITTED!", mover.color)
+			mover.set_active(on2)
+	for fb in def.get("file_bridges", []):
+		_refresh_file_bridge(fb, animate)
+	terminal.words = repo.branches.keys() + repo.working.keys()
+
+
+func _cond(w: Dictionary) -> bool:
+	if w.has("head_not") and repo.head == w.head_not:
+		return false
+	if w.has("head") and repo.head != w.head:
+		return false
+	if w.has("file") and not repo.head_tree().has(w.file):
+		return false
+	return true
+
+
+static func parse_height(content) -> int:
+	if content == null or GitRepo.has_markers(content):
+		return -1
+	var m := RegEx.create_from_string("height\\s*=\\s*(\\d+)").search(str(content))
+	return clampi(int(m.get_string(1)), 0, 6) if m else -1
+
+
+## A bridge whose height is the number in a file: solid at the committed height, a preview at an
+## uncommitted one, and both sides flickering during a conflict.
+func _refresh_file_bridge(fb: Dictionary, animate: bool) -> void:
+	var f: String = fb.file
+	var committed := parse_height(repo.head_tree().get(f))
+	var work := parse_height(repo.working.get(f))
+	var sig := "%d|%d|%s" % [committed, work, str(repo.unmerged.get(f, ""))]
+	var state: Dictionary = _file_bridges.get(f, {"sig": "", "nodes": []})
+	if state.sig == sig:
+		return
+	for n in state.nodes:
+		n.queue_free()
+	var nodes: Array = []
+	var y_of := func(h: int) -> float: return fb.y0 - h * fb.dy
+	var make := func(h: int, c: Color) -> CodePiece:
+		var piece := CodePiece.new()
+		var rr: Array[Rect2] = [Rect2(fb.x, y_of.call(h), fb.w, 8)]
+		piece.setup(rr, c, "bridge")
+		piece.block_placed.connect(func(at): fx.burst(at, c, 6))
+		add_child(piece)
+		nodes.append(piece)
+		return piece
+	var conflicted := repo.unmerged.has(f)
+	if committed >= 0:
+		var solid: CodePiece = make.call(committed, Pal.SKY_BLUE)
+		solid.build(("ours (%s): %d" % [repo.head, committed]) if conflicted else ("%s: height = %d" % [f, committed]))
+		if animate and committed != state.get("height", committed):
+			_step("fix", solid, "BRIDGE AT %d" % committed, Pal.SKY_BLUE)
+	if conflicted and work < 0:
+		var u: Dictionary = repo.unmerged[f]
+		var ho := parse_height(u.ours)
+		var ht := parse_height(u.theirs)
+		if ho >= 0 and ho != committed:
+			var g1: CodePiece = make.call(ho, Pal.ORANGE)
+			g1.ghost_color = Pal.ORANGE
+			g1.ghost_label = "ours (HEAD): %d" % ho
+			g1.conflict = true
+		if ht >= 0:
+			var g2: CodePiece = make.call(ht, Pal.TEAL)
+			g2.ghost_color = Pal.TEAL
+			g2.ghost_label = "theirs (%s): %d" % [repo.merge_branch, ht]
+			g2.conflict = true
+	elif work >= 0 and work != committed:
+		var g3: CodePiece = make.call(work, Pal.YELLOW)
+		g3.ghost_color = Pal.YELLOW
+		g3.ghost_label = ("picked %d: now git add %s" % [work, f]) if conflicted else ("height = %d (not committed yet)" % work)
+	_file_bridges[f] = {"sig": sig, "nodes": nodes, "height": committed}
+
+
+func file_bridge_target_ok() -> bool:
+	for fb in def.get("file_bridges", []):
+		if parse_height(repo.head_tree().get(fb.file)) != fb.target:
+			return false
+	return true
+
+
+## GitHub's side of a pull request: checks run, then a reviewer approves.
+func _start_review(num: int) -> void:
+	get_tree().create_timer(2.0).timeout.connect(func():
+		repo.pr_checks_pass(num)
+		terminal.print_line("github: PR #%d  All checks have passed (build, test)" % num, "ok")
+		hud.toast("CHECKS PASSED", Pal.GREEN)
+		Sfx.play("ok")
+		_refresh_world(false))
+	get_tree().create_timer(4.0).timeout.connect(func():
+		repo.pr_approve(num)
+		terminal.print_line("github: PR #%d  @maya approved these changes" % num, "ok")
+		terminal.print_line("hint: it's ready. Merge it: gh pr merge", "hint")
+		hud.toast("PR APPROVED!", Pal.LILAC)
+		Sfx.play("ok")
+		_refresh_world(false))
+
+
+func _pr_label() -> String:
+	if repo.prs.is_empty():
+		return "pull request"
+	var p: Dictionary = repo.prs[repo.prs.size() - 1]
+	if p.state == "merged":
+		return "PR #%d merged" % p.num
+	if p.checks != "pass":
+		return "PR #%d: checks..." % p.num
+	if not p.approved:
+		return "PR #%d: in review" % p.num
+	return "PR #%d: approved!" % p.num
 
 
 func _step(tag: String, node: Node2D, toast: String, color: Color) -> void:
@@ -423,7 +647,7 @@ func _win() -> void:
 	var stars := 3 if hud.errors == 0 else (2 if hud.errors <= 3 else 1)
 	Save.record(def.id, stars, "done")
 	var result := {
-		"level": def.id, "name": def.name, "goal_kind": def.goal_kind, "stars": stars, "errors": hud.errors,
+		"level": def.id, "name": def.name, "goal_kind": def.goal_kind, "title": def.get("win_title", "PUSHED TO GITHUB!" if def.goal_kind == "cloud" else "COMMIT SAVED!"), "stars": stars, "errors": hud.errors,
 		"time": hud.elapsed, "commands": _commands, "commits": repo.commits.size() - _base_commits,
 	}
 	get_tree().create_timer(2.6).timeout.connect(func(): finished.emit(result))
@@ -484,8 +708,13 @@ func show_terminal_prompt() -> bool:
 ## The next thing to try in this level, worded as a nudge.
 func level_hint() -> String:
 	var step := next_step()
-	var station: int = def.stations.get(step, -1)
+	var station: int = def.stations.get(step.get_slice(":", 0), -1)
 	var walk := " (walk to the >_ post first)" if station > _station_here() else ""
+	if step.begins_with("merge:"):
+		var br := step.substr(6)
+		if repo.head != GitRepo.BRANCH and not repo.merging():
+			return "hint: you're on %s. Go back to main first (git switch main), then git merge %s" % [repo.head, br]
+		return "hint: bring the %s branch into main: git merge %s" % [br, br] + walk
 	match step:
 		"init":
 			return "hint: this folder isn't a git repository yet. Start one: git init" + walk
@@ -495,12 +724,38 @@ func level_hint() -> String:
 			if not repo.remotes.is_empty():
 				return repo.hint()
 			return "hint: git doesn't know where GitHub is: git remote add origin <url>. The address is on the sign." + walk
+		"branch":
+			return "hint: make a branch: git branch <name>, e.g. git branch feature" + walk
+		"switch":
+			if repo.branches.size() > 1:
+				var other: String = repo.branches.keys().filter(func(b): return b != GitRepo.BRANCH)[0]
+				return "hint: move onto your branch: git switch %s" % other + walk
+			return "hint: make a branch and move onto it in one go: git switch -c <name>, e.g. git switch -c fix" + walk
 		"add":
 			return "hint: git only saves files you stage: git add <file>, or all at once: git add ." + walk
 		"commit":
 			return "hint: save a snapshot of what you staged: git commit -m \"your message\"" + walk
 		"push":
+			if repo.head != GitRepo.BRANCH:
+				return "hint: send your branch up to GitHub: git push -u origin %s" % repo.head + walk
 			if repo.upstream != "":
 				return "hint: send your commit up: git push" + walk
 			return "hint: send your commit up and remember where: git push -u origin main" + walk
+		"pr":
+			return "hint: ask to merge your branch into main: gh pr create" + walk
+		"pr_merge":
+			var p: Dictionary = repo.prs[repo.prs.size() - 1] if not repo.prs.is_empty() else {}
+			if not p.is_empty() and not p.approved:
+				return "hint: GitHub is running checks and a reviewer is looking. Wait for the approval, then: gh pr merge"
+			return "hint: the PR is approved. Merge it: gh pr merge" + walk
+		"conflict":
+			return "hint: bring the branch in: git merge %s" % def.get("merge_branch", "")
+		"fix":
+			return "hint: bridge.js has both versions. Look with cat bridge.js, then keep one: git checkout --ours bridge.js or git checkout --theirs bridge.js"
+		"mark":
+			return "hint: tell git the conflict is fixed: git add bridge.js"
+		"commit_merge":
+			return "hint: finish the merge: git commit (git fills in the message)"
+	if not file_bridge_target_ok():
+		return "hint: the committed bridge can't reach the other side. Change it, e.g. echo \"height = 4\" > bridge.js, then git add and git commit."
 	return "hint: all done here. Walk to the goal!"

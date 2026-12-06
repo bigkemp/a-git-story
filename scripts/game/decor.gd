@@ -17,7 +17,11 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var repo := level.repo
 	var def := level.def
-	_sign(Vector2(6, 224), "~/hello-world")
+	_sign(Vector2(6, level.islands()[0].position.y), "~/hello-world")
+	if def.has("branch_board"):
+		_branch_board(def.branch_board)
+	for r in def.get("branch_clouds", []):
+		_branch_cloud(r)
 	if def.has("url_sign"):
 		_url_sign(def.url_sign)
 	for f in def.docs:
@@ -31,11 +35,11 @@ func _draw() -> void:
 		draw_rect(Rect2(p + Vector2(-2, 10), Vector2(4, 3)), Pal.INK)
 		PixelFont.draw_centered(self, p.x, p.y, text, Pal.GREEN)
 	_station_marker()
-	_repo_chain(def.repo_chain, repo.commits.size(), Pal.ORANGE, "LOCAL")
+	_repo_chain(def.repo_chain, repo.commits.size(), Pal.ORANGE, "LOCAL" if repo.branches.size() <= 1 else repo.head)
 	if def.goal_kind == "cloud":
 		_cloud(def.cloud, def.goal_x, repo.is_pushed())
 	else:
-		_vault(level.islands()[def.goal_island], def.goal_x, repo.commits.size() > 0)
+		_vault(level.islands()[def.goal_island], def.goal_x, level.next_step() == "", def.get("vault_label", "LOCAL REPO"))
 	_goal_star()
 
 
@@ -59,11 +63,22 @@ func _goal_star() -> void:
 func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
 	var bob := round(sin(_time * 2.0 + at.x) * 1.0)
 	draw_texture(Sprites.doc(), at + Vector2(-4, -11 + bob))
-	var state: String = repo.files[f]
+	var state: String = repo.files.get(f, "gone")
 	var c := Pal.PAPER_SHADE
 	var tag := ""
+	if state == "gone":
+		# Not in this branch's working tree.
+		draw_rect(Rect2(at + Vector2(-5, -12 + bob), Vector2(11, 13)), Color(Pal.VOID, 0.7))
+		PixelFont.draw_centered(self, at.x, at.y - 24 + bob, f, Color(Pal.DUSK, 0.5), 1, Pal.INK)
+		return
 	if repo.initialized:
 		match state:
+			"modified":
+				c = Pal.ORANGE
+				tag = "M"
+			"conflict":
+				c = Pal.RED
+				tag = "U"
 			"untracked":
 				c = Pal.RED
 				tag = "?"
@@ -111,7 +126,7 @@ func _station_marker() -> void:
 	var next := level.next_station()
 	if next < 0:
 		return
-	var r: Rect2 = level.islands()[next]
+	var r: Rect2 = level.stand_rect(next)
 	var at := Vector2(r.end.x - 9, r.position.y)
 	draw_rect(Rect2(at.x - 1, at.y - 14, 3, 14), Pal.INK)
 	draw_rect(Rect2(at.x, at.y - 14, 1, 14), Pal.STONE_LIGHT)
@@ -134,7 +149,7 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 
 
 ## Level 1's goal: a stone vault for the local repository, lit once a commit is saved.
-func _vault(island: Rect2, goal_x: float, saved: bool) -> void:
+func _vault(island: Rect2, goal_x: float, saved: bool, title: String) -> void:
 	var base := island.position.y
 	var hall := Rect2(goal_x - 4, base - 36, 52, 36)
 	draw_rect(hall.grow(1), Pal.INK)
@@ -156,7 +171,7 @@ func _vault(island: Rect2, goal_x: float, saved: bool) -> void:
 	var banner := Rect2(hall.position.x - 4, hall.position.y - 24, hall.size.x + 8, 11)
 	draw_rect(banner.grow(1), Pal.INK)
 	draw_rect(banner, Pal.PAPER)
-	PixelFont.draw_centered(self, banner.get_center().x, banner.position.y + 2, "LOCAL REPO", Pal.SOIL)
+	PixelFont.draw_centered(self, banner.get_center().x, banner.position.y + 2, title, Pal.SOIL)
 
 
 func _cloud(r: Rect2, goal_x: float, pushed: bool) -> void:
@@ -203,6 +218,57 @@ func _cloud(r: Rect2, goal_x: float, pushed: bool) -> void:
 		draw_rect(Rect2(p - Vector2(3, 0), Vector2(7, 7)), Pal.INK)
 		draw_rect(Rect2(p - Vector2(2, -1), Vector2(5, 5)), Pal.PURPLE if i < n else Pal.NIGHT_2)
 	PixelFont.draw(self, Vector2(r.position.x + 14, base_y - 24), "origin", Color(Pal.DUSK, 0.9))
+
+
+## A board listing the branches, the one you're on marked with *.
+func _branch_board(at: Vector2) -> void:
+	var repo := level.repo
+	var names: Array = repo.branches.keys()
+	var w := 66.0
+	for n in names:
+		w = maxf(w, PixelFont.width("* " + str(n)) + 10)
+	var board := Rect2(at, Vector2(w, 14 + names.size() * 9))
+	draw_rect(Rect2(board.position + Vector2(0, 2), board.size), Pal.INK)
+	draw_rect(board.grow(1), Pal.INK)
+	draw_rect(board, Color(Pal.SOIL, 0.9))
+	PixelFont.draw(self, board.position + Vector2(5, 3), "BRANCHES", Pal.DUSK)
+	var y := board.position.y + 13
+	for n in names:
+		var on: bool = n == repo.head
+		PixelFont.draw(self, Vector2(board.position.x + 5, y), ("* " if on else "  ") + str(n), Pal.GREEN if on else Pal.PAPER_SHADE)
+		y += 9
+	if repo.merging():
+		PixelFont.draw(self, Vector2(board.position.x + 5, y + 1), "MERGING", Pal.RED)
+
+
+## A small cloud on GitHub for a pushed branch, flying the branch's flag.
+func _branch_cloud(r: Rect2) -> void:
+	var puffs := [[12, 6, 12], [36, 11, 16], [64, 7, 14], [92, 12, 16], [116, 7, 12]]
+	for p in puffs:
+		_disc(Vector2(r.position.x + p[0], r.position.y + p[1]), p[2] + 1, Pal.INK)
+	for p in puffs:
+		_disc(Vector2(r.position.x + p[0], r.position.y + p[1]), p[2], Color("c8cbe0"))
+	for p in puffs:
+		_disc(Vector2(r.position.x + p[0] - 2, r.position.y + p[1] - 3), p[2] - 4, Pal.WHITE)
+	draw_rect(Rect2(r.position.x, r.position.y, r.size.x, 2), Pal.INK)
+	draw_rect(Rect2(r.position.x, r.position.y + 2, r.size.x, 2), Color("dfe3f0"))
+	var repo := level.repo
+	var branch := ""
+	for b in repo.remote_branches:
+		if b != GitRepo.BRANCH:
+			branch = b
+	var pole := Vector2(r.position.x + 30, r.position.y)
+	draw_rect(Rect2(pole.x, pole.y - 40, 2, 40), Pal.INK)
+	draw_rect(Rect2(pole.x, pole.y - 40, 1, 40), Pal.STONE_TOP)
+	var up := branch != ""
+	var label := branch if up else "?"
+	var fw := maxf(22.0, PixelFont.width(label) + 6)
+	var fy := pole.y - 38 if up else pole.y - 12
+	var flag := Rect2(pole.x + 2, fy, fw, 10)
+	draw_rect(flag.grow(1), Pal.INK)
+	draw_rect(flag, Pal.TEAL if up else Pal.STONE_LIGHT)
+	PixelFont.draw(self, flag.position + Vector2(3, 1), label, Pal.INK if up else Pal.STONE_HI)
+	PixelFont.draw(self, Vector2(r.position.x + 44, r.position.y - 12), "origin/" + (branch if up else "..."), Color(Pal.DUSK, 0.9))
 
 
 func _disc(center: Vector2, rad: int, c: Color) -> void:
