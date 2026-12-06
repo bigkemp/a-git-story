@@ -39,6 +39,11 @@ var _done := false
 var _commands := 0
 var _terminal_seen := false
 var _pause_layer: CanvasLayer
+var backdrop: Backdrop
+## The >_ post the player was last standing at (-1: none), so arriving pops the terminal once.
+var _at_post := -1
+var _last_next := ""
+var _hints_asked := 0
 
 
 func _ready() -> void:
@@ -49,12 +54,18 @@ func _ready() -> void:
 		_stands.append(r)
 	for r in def.get("branch_clouds", []):
 		_stands.append(r)
+	# From chapter 5 on, Mira and Sam wait by the goal house.
+	if not def.has("friends") and def.goal_kind == "vault" and def.id >= 5:
+		def = def.duplicate()
+		var g: Rect2 = _islands[def.goal_island]
+		var fx1: float = minf(def.goal_x + 62.0, g.end.x - 26.0)
+		def["friends"] = [["MIRA", fx1], ["SAM", fx1 + 18.0]]
 	_setup_repo()
 
 	var bg_layer := CanvasLayer.new()
 	bg_layer.layer = -10
 	add_child(bg_layer)
-	var backdrop := Backdrop.new()
+	backdrop = Backdrop.new()
 	bg_layer.add_child(backdrop)
 
 	var decor := Decor.new()
@@ -126,7 +137,7 @@ func _ready() -> void:
 	hud.repo = repo
 	hud.touch_mode = touch_mode
 	hud.goal = def.goal
-	hud.level_name = "LEVEL %d - %s" % [def.id, def.name]
+	hud.level_name = Story.chapter(def.id) if Story.chapter(def.id) != "" else "LEVEL %d - %s" % [def.id, def.name]
 	hud.github_url = GitRepo.REMOTE_URL if def.github else ""
 	ui.add_child(hud)
 
@@ -138,7 +149,7 @@ func _ready() -> void:
 		touch_layer.add_child(touch)
 		touch.terminal_pressed.connect(func():
 			if not terminal.is_open and not _done:
-				terminal.open())
+				_try_open_terminal())
 
 	var term_layer := CanvasLayer.new()
 	term_layer.layer = 8
@@ -175,6 +186,10 @@ func _prop_keep_out() -> Array:
 		for r in _islands:
 			if c.y < r.position.y and c.y > r.position.y - 48:
 				out.append(Vector3(c.x + 30, r.position.y, 44))
+	for f in def.get("friends", []):
+		for r in _islands:
+			if f[1] >= r.position.x and f[1] <= r.end.x:
+				out.append(Vector3(f[1], r.position.y, 12))
 	if def.has("branch_board"):
 		var b: Vector2 = def.branch_board
 		out.append(Vector3(b.x + 30, first.position.y, 44))
@@ -188,8 +203,11 @@ func _setup_repo() -> void:
 
 
 func _welcome() -> void:
+	# The terminal greets you but doesn't give answers away: the narrator guides, and hint helps.
 	for l in def.welcome:
-		terminal.print_line(l[0], l[1])
+		if l[1] != "hint":
+			terminal.print_line(l[0], l[1])
+	terminal.print_line("Listen to the narrator. Stuck? Type hint.", "out")
 
 
 func islands() -> Array[Rect2]:
@@ -200,7 +218,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _done:
 		return
 	if event.is_action_pressed("terminal") and not terminal.is_open:
-		terminal.open()
+		_try_open_terminal()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("pause") and not terminal.is_open:
 		_toggle_pause()
@@ -227,6 +245,17 @@ func _physics_process(delta: float) -> void:
 	if not _done:
 		hud.elapsed += delta
 	player.controls_enabled = (not terminal.is_open or terminal.docked) and not _done
+	var ns := next_step()
+	if ns != _last_next:
+		var say: Array = []
+		if _last_next != "":
+			say.append(Story.done(def.id, _last_next))
+		if ns != "":
+			say.append(Story.nudge(def.id, ns))
+		hud.narrate(say)
+		_last_next = ns
+		_hints_asked = 0
+	_update_post_terminal()
 	camera.limit_top = -400 if Layout.portrait else -120
 	if touch:
 		touch.blocked_rects = [hud.pause_rect]
@@ -237,8 +266,12 @@ func _physics_process(delta: float) -> void:
 		_focus_t -= delta
 		target = target.lerp(_focus, 0.7)
 	camera.position = target
-	var panel := float(terminal.panel_height()) if terminal.is_open else 0.0
+	var panel := float(terminal.panel_height()) if terminal.is_open or terminal.docked else 0.0
 	camera.offset.y = move_toward(camera.offset.y, panel * 0.5, delta * 400.0)
+	if Layout.portrait:
+		backdrop.bottom_inset = camera.offset.y * 2.0
+		if touch:
+			touch.bottom_inset = camera.offset.y * 2.0
 	camera.limit_bottom = int(WORLD_BOTTOM + camera.offset.y)
 	if _shake > 0.0:
 		_shake -= delta
@@ -273,7 +306,20 @@ func next_step() -> String:
 	return ""
 
 
+## Steps already done stay done in levels marked sticky (where you leave a branch on purpose).
+var _sticky_done := {}
+
+
 func _step_done(step: String) -> bool:
+	if _sticky_done.has(step):
+		return true
+	var ok := _step_check(step)
+	if ok and def.get("sticky", false):
+		_sticky_done[step] = true
+	return ok
+
+
+func _step_check(step: String) -> bool:
 	if step.begins_with("visit:"):
 		return _visited.has(step.substr(6)) or repo.stash_pops > 0
 	if step.begins_with("back:"):
@@ -321,6 +367,10 @@ func _step_done(step: String) -> bool:
 			return not repo.stash_stack.is_empty() or repo.stash_pops > 0
 		"pop":
 			return repo.stash_pops > 0
+		"return":
+			return repo.head == GitRepo.BRANCH
+		"merge_side":
+			return repo.head == GitRepo.BRANCH and repo.head_tree().has("jump.js") and not repo.merging()
 	return true
 
 
@@ -371,6 +421,59 @@ func _respawn() -> void:
 	fx.burst(_checkpoint + Vector2(0, -8), Pal.YELLOW, 10)
 
 
+## Hints get stronger each time you ask: the narrator's nudge, then a clue in git words, then
+## the command itself.
+func _give_hint() -> void:
+	var step := next_step()
+	_hints_asked += 1
+	var n := Story.nudge(def.id, step)
+	var c := Story.clue(def.id, step)
+	if step == "" or (n == "" and c == ""):
+		terminal.print_line(level_hint(), "hint")
+		return
+	if _hints_asked == 1 and n != "":
+		terminal.print_line(n, "story")
+		hud.narrate([n])
+		terminal.print_line("(stuck? hint again for a clearer clue)", "out")
+	elif _hints_asked <= 2 and c != "":
+		terminal.print_line("clue: " + c, "hint")
+		terminal.print_line("(hint once more for the exact command)", "out")
+	else:
+		terminal.print_line(level_hint(), "hint")
+
+
+## Is the player standing by the next >_ post?
+func near_post() -> bool:
+	var next := next_station()
+	if next < 0 or _done:
+		return false
+	var r: Rect2 = stand_rect(next)
+	var post_x := r.end.x - 9
+	return absf(player.position.x - post_x) < 30.0 and absf(player.position.y - r.position.y) < 6.0
+
+
+## The terminal only opens at a >_ post: it pops up when you arrive, and walking away hides it.
+func _update_post_terminal() -> void:
+	var near := near_post()
+	if touch:
+		touch.show_terminal = near
+	var here := next_station() if near else -1
+	if here != _at_post:
+		if here >= 0 and not terminal.is_open:
+			terminal.open()
+		elif here < 0 and terminal.is_open and (terminal.docked or terminal._line.text.is_empty()):
+			terminal.close()
+	_at_post = here
+
+
+func _try_open_terminal() -> void:
+	if near_post():
+		terminal.open()
+	elif next_station() >= 0:
+		hud.toast("FIND THE >_ POST", Pal.GREEN, 1.2)
+		Sfx.play("error")
+
+
 func _on_terminal_opened() -> void:
 	_terminal_seen = true
 	if touch and not terminal.docked:
@@ -388,7 +491,7 @@ func _on_command(line: String) -> void:
 	_commands += 1
 	var words := GitRepo.tokenize(line)
 	if words == ["hint"]:
-		terminal.print_line(level_hint(), "hint")
+		_give_hint()
 		return
 	var sub: String = words[1] if words.size() >= 2 and words[0] in ["git", "gh"] else ""
 	if words.size() >= 1 and words[0] == "git" and def.blocked.has(sub):
@@ -436,7 +539,11 @@ func _close_after_build() -> void:
 	var token := _close_token
 	get_tree().create_timer(0.7).timeout.connect(func():
 		if token == _close_token and terminal.is_open and not _done and terminal._line.text.is_empty():
-			terminal.close())
+			terminal.close()
+			# Still at the post with more to do here? Pop back up after a moment.
+			get_tree().create_timer(1.2).timeout.connect(func():
+				if token == _close_token and not terminal.is_open:
+					_at_post = -1))
 
 
 func _builds_piece(builds: Array) -> bool:
@@ -721,13 +828,14 @@ func _win() -> void:
 	star_taken = true
 	_play_star_pickup()
 	hud.toast("GOAL REACHED!", Pal.GOLD, 2.0)
+	hud.narrate([Story.win(def.id)])
 	var stars := 3 if hud.errors == 0 else (2 if hud.errors <= 3 else 1)
 	Save.record(def.id, stars, "done")
 	var result := {
 		"level": def.id, "name": def.name, "goal_kind": def.goal_kind, "title": def.get("win_title", "PUSHED TO GITHUB!" if def.goal_kind == "cloud" else "COMMIT SAVED!"), "stars": stars, "errors": hud.errors,
 		"time": hud.elapsed, "commands": _commands, "commits": repo.commits.size() - _base_commits,
 	}
-	get_tree().create_timer(2.6).timeout.connect(func(): finished.emit(result))
+	get_tree().create_timer(4.2).timeout.connect(func(): finished.emit(result))
 
 
 ## The star hops into the player's hands, the player holds it up, then walks in the door.
@@ -779,7 +887,7 @@ func _toggle_pause() -> void:
 
 
 func show_terminal_prompt() -> bool:
-	return not _terminal_seen
+	return near_post() and not terminal.is_open
 
 
 ## The next thing to try in this level, worded as a nudge.
@@ -797,6 +905,11 @@ func level_hint() -> String:
 			return "hint: you're on %s. Go back to main first (git switch main), then git merge %s" % [repo.head, br]
 		return "hint: bring the %s branch into main: git merge %s" % [br, br] + walk
 	match step:
+		"return":
+			return "hint: go back to the main story: git switch main" + walk
+		"merge_side":
+			var side: Array = repo.branches.keys().filter(func(b): return b != GitRepo.BRANCH)
+			return "hint: bring your side quest into main: git merge %s" % (side[0] if not side.is_empty() else "<branch>") + walk
 		"init":
 			return "hint: this folder isn't a git repository yet. Start one: git init" + walk
 		"clone":

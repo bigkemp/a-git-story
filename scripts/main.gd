@@ -72,11 +72,24 @@ func _swap(node: Node) -> void:
 
 func show_title() -> void:
 	var t := TitleScreen.new()
-	t.play_level.connect(start_level)
+	t.play_level.connect(play_story)
 	_swap(t)
 
 
 var current_level := 1
+
+
+## A chapter's storybook page first, then the level. 0 is the epilogue, then the level list.
+func play_story(id: int) -> void:
+	var c := Cutscene.new()
+	c.chapter = id
+	if id == 0:
+		c.done.connect(func():
+			show_title()
+			(_screen as TitleScreen)._show_levels())
+	else:
+		c.done.connect(start_level.bind(id))
+	_swap(c)
 
 
 func start_level(id: int) -> void:
@@ -97,7 +110,7 @@ func _on_finished(result: Dictionary) -> void:
 	var r := ResultsScreen.new()
 	r.result = result
 	r.replay.connect(start_level.bind(current_level))
-	r.next.connect(func(): start_level(current_level + 1))
+	r.next.connect(func(): play_story(current_level + 1 if current_level < Levels.COUNT else 0))
 	r.menu.connect(func():
 		show_title()
 		(_screen as TitleScreen)._show_levels())

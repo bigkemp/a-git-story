@@ -14,8 +14,8 @@ var _buttons: Array[PixelButton] = []
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	if result.get("level", 1) < Levels.COUNT:
-		var nxt := PixelButton.new("NEXT LEVEL", Pal.GREEN, 1)
+	if result.get("level", 1) <= Levels.COUNT:
+		var nxt := PixelButton.new("NEXT CHAPTER" if result.get("level", 1) < Levels.COUNT else "EPILOGUE", Pal.GREEN, 1)
 		nxt.pressed.connect(func(): next.emit())
 		_buttons.append(nxt)
 	var again := PixelButton.new("PLAY AGAIN", Pal.YELLOW, 1)

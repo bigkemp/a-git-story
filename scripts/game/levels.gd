@@ -165,42 +165,42 @@ static func _clone_it() -> Dictionary:
 	}
 
 
-## Level 4: new work goes on a branch, so main stays safe. The branch's path is only solid while
-## you're on the branch, and the commit raft only exists where jump.js is committed.
+## Level 4: a side quest. The branch is a path that splits up toward the cliffs (solid only while
+## you're on a branch); you note and seal jump.js up there, step back onto main, and merging drops
+## a path down to Mira and Sam's camp on the main road.
 static func _branch_out() -> Dictionary:
 	return {
-		"id": 4, "name": "BRANCH OUT", "goal": "COMMIT ON A NEW BRANCH", "brief": "branch, switch",
-		"win_title": "COMMITTED ON A BRANCH!",
-		"world_w": 816.0, "start": Vector2(40, 224), "github": false,
-		"islands": [_island(0, 224, 176), _island(272, 224, 64), _island(432, 176, 64), _island(640, 176, 176)],
-		"docs": {"README.md": Vector2(76, 224), "app.js": Vector2(132, 224), "jump.js": Vector2(300, 224)},
+		"id": 4, "name": "SIDE QUEST", "goal": "QUEST ON A BRANCH, MERGE HOME", "brief": "branch, switch, merge",
+		"win_title": "SIDE QUEST MERGED!",
+		"world_w": 880.0, "start": Vector2(40, 224), "github": false, "sticky": true,
+		"islands": [_island(0, 224, 176), _island(272, 144, 128), _island(464, 112, 80), _island(656, 224, 224)],
+		"docs": {"README.md": Vector2(70, 224), "app.js": Vector2(128, 224), "jump.js": Vector2(336, 144)},
 		"setup": {"initialized": true, "history": [FIRST], "after": {"jump.js": "player.jump(2);\n"}},
 		"pieces": [
-			{"id": "branch", "on": "branch", "while": {"head_not": "main"}, "rects": [Rect2(176, 224, 96, 8)], "color": Pal.TEAL, "style": "bridge", "label": "your branch", "layer": "on a branch only"},
-			{"id": "jump.js", "on": "add:jump.js", "rects": [Rect2(336, 208, 24, 8), Rect2(360, 192, 24, 8), Rect2(384, 176, 48, 8)], "color": Pal.YELLOW, "style": "steps", "label": "jump.js"},
+			{"id": "branch", "on": "branch", "while": {"head_not": "main"}, "rects": [Rect2(176, 208, 24, 8), Rect2(200, 192, 24, 8), Rect2(224, 176, 24, 8), Rect2(248, 160, 24, 8)], "color": Pal.TEAL, "style": "steps", "label": "side quest", "layer": "the side quest path"},
+			{"id": "jump.js", "on": "add:jump.js", "while": {"head_not": "main"}, "rects": [Rect2(400, 136, 24, 8), Rect2(424, 128, 24, 8), Rect2(448, 120, 16, 8)], "color": Pal.YELLOW, "style": "steps", "label": "jump.js"},
+			{"id": "merge", "while": {"head": "main", "file": "jump.js"}, "rects": [Rect2(544, 128, 24, 8), Rect2(568, 144, 24, 8), Rect2(592, 160, 24, 8), Rect2(616, 176, 24, 8), Rect2(640, 192, 16, 8)], "color": Pal.BLUE, "style": "steps", "label": "back to camp", "layer": "where the quest is merged"},
 		],
-		"movers": [
-			{"id": "raft", "while": {"file": "jump.js"}, "a": Vector2(496, 176), "b": Vector2(584, 176), "size": Vector2(56, 12), "color": Pal.ORANGE, "kind": "raft", "speed": 40.0, "wait": 0.8, "label": "git commit", "layer": "where jump.js is committed"},
-		],
-		"stations": {"branch": 0, "switch": 0, "checkout": 0, "add": 1, "commit": 2},
-		"steps": ["branch", "switch", "add", "commit"],
+		"movers": [],
+		"stations": {"branch": 0, "switch": 0, "checkout": 0, "add": 1, "commit": 1, "return": 2, "merge": 2, "merge_side": 2},
+		"steps": ["branch", "switch", "add", "commit", "return", "merge_side"],
 		"commit_off": "main",
-		"goal_island": 3, "goal_x": 716.0, "goal_kind": "vault", "vault_label": "NEW FEATURE",
-		"repo_chain": Vector2(668, 202),
+		"goal_island": 3, "goal_x": 776.0, "goal_kind": "vault", "vault_label": "TEAM CAMP",
+		"friends": [["MIRA", 700.0], ["SAM", 736.0]],
+		"signs": [[Vector2(150, 224), "SIDE QUEST ^"], [Vector2(672, 224), "MAIN ROAD"]],
+		"main_road": [176.0, 656.0, 224.0],
+		"repo_chain": Vector2(668, 160),
 		"branch_board": Vector2(8, 100),
-		"chips": ["git", "branch", "switch", "-c", "feature", "main", "add", "commit", "-m", "jump.js", "\"msg\"", "status", "log", "hint"],
+		"chips": ["git", "branch", "switch", "-c", "quest", "main", "add", "commit", "merge", "-m", "jump.js", "\"msg\"", "status", "log", "hint"],
 		"blocked": {
-			"remote": "hint: no GitHub in this level. Everything stays on your computer.",
-			"push": "hint: no GitHub in this level. Everything stays on your computer.",
-			"clone": "hint: your repository is already here.",
+			"remote": "hint: no Sky Library in this chapter. Everything stays in your journal.",
+			"push": "hint: no Sky Library in this chapter. Everything stays in your journal.",
+			"clone": "hint: your journal is already here.",
 		},
 		"welcome": [
-			["A GIT STORY  -  Level 4: Branch Out", "title"],
+			["A GIT STORY  -  Chapter 4: A Side Quest", "title"],
 			["", "out"],
-			["main works. You wrote jump.js, a new feature that might break it.", "out"],
-			["A branch is a separate line of work: commits there don't touch main.", "out"],
-			["Goal: make a branch, move onto it, and commit jump.js there.", "out"],
-			["git branch <name> makes one; git switch <name> moves onto it.", "hint"],
+			["main works. A side quest might not, so it gets its own path.", "out"],
 		],
 	}
 

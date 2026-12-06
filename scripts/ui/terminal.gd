@@ -15,7 +15,7 @@ const LINE_H := 9
 const PROMPT := "you@laptop:~/hello-world$ "
 const MAX_HISTORY := 200
 const KIND_COLORS := {
-	"out": Color("d9c9a8"), "err": Color("e24a4a"), "hint": Color("f0c14a"),
+	"out": Color("d9c9a8"), "err": Color("e24a4a"), "hint": Color("f0c14a"), "story": Color("c9b6ff"),
 	"ok": Color("3ecf8e"), "cmd": Color("f2f2f2"), "title": Color("c9b6ff"),
 }
 const CHIPS := ["git", "init", "clone", "remote", "add", "commit", "push", "status", "origin", "main", "-u", "-m", ".", "URL", "\"msg\"", "hint"]
@@ -23,7 +23,7 @@ const CHIPS := ["git", "init", "clone", "remote", "add", "commit", "push", "stat
 var is_open := false
 ## The level sets its own chips and extra Tab-completion words (branch names, files).
 var chips: Array = CHIPS
-## Portrait phones: the terminal is always there, under the level, and shows the repo's status.
+## Portrait phones: the terminal sits under the level (while at a >_ post) and shows the repo's status.
 var docked: bool:
 	get:
 		return touch_mode and Layout.portrait
@@ -83,7 +83,7 @@ func open() -> void:
 
 
 func close() -> void:
-	if not is_open or docked:
+	if not is_open:
 		return
 	is_open = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -327,11 +327,9 @@ func _tap_chip(token: String) -> void:
 func _process(delta: float) -> void:
 	size = get_viewport_rect().size
 	_time += delta
-	if docked and not is_open:
-		open()
-	var target := 1.0 if is_open else 0.0
+	var target := 1.0 if is_open or docked else 0.0
 	_slide = move_toward(_slide, target, delta * 7.0)
-	if _slide <= 0.0 and not is_open:
+	if _slide <= 0.0 and not is_open and not docked:
 		visible = false
 	elif not visible:
 		visible = true
@@ -344,12 +342,21 @@ func _draw() -> void:
 	var eased := 1.0 - pow(1.0 - _slide, 3.0)
 	var top := round(size.y - ph * eased)
 	var panel := Rect2(4, top, w - 8, ph)
+	# A wood-and-brass frame around a dark screen with faint scanlines.
+	draw_rect(panel.grow(3), Pal.INK)
+	draw_rect(panel.grow(2), Pal.WOOD_DARK)
+	draw_rect(Rect2(panel.position - Vector2(2, 2), Vector2(panel.size.x + 4, 1)), Pal.WOOD)
 	draw_rect(panel.grow(1), Pal.INK)
-	draw_rect(panel, Color(Pal.VOID, 0.96))
+	draw_rect(panel, Color(Pal.VOID, 0.97))
+	var sl := panel.position.y + 12
+	while sl < panel.end.y:
+		draw_rect(Rect2(panel.position.x, sl, panel.size.x, 1), Color(Pal.NIGHT_0, 0.35))
+		sl += 3
 	# Title bar.
 	var bar := Rect2(panel.position, Vector2(panel.size.x, 11))
-	draw_rect(bar, Pal.STONE_HI)
-	draw_rect(Rect2(bar.position + Vector2(0, bar.size.y), Vector2(bar.size.x, 1)), Pal.INK)
+	draw_rect(bar, Pal.NAVY)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x, 1)), Pal.light(Pal.NAVY, 0.3))
+	draw_rect(Rect2(bar.position + Vector2(0, bar.size.y), Vector2(bar.size.x, 1)), Pal.GOLD)
 	for i in 3:
 		var c: Color = [Pal.RED, Pal.YELLOW, Pal.GREEN][i]
 		draw_rect(Rect2(bar.position + Vector2(5 + i * 7, 3), Vector2(5, 5)), c)
@@ -386,12 +393,34 @@ func _draw() -> void:
 	# Layout from the bottom up: chips, input line, output.
 	var bottom := panel.end.y - 3
 	_chip_rects.clear()
-	if touch_mode:
+	if docked and not is_open:
+		# Portrait, away from a post: the journal waits. Point the way instead of the keyboard.
+		var box := Rect2(panel.position.x + 4, bottom - 52, panel.size.x - 8, 50)
+		draw_rect(box, Color(Pal.NIGHT_1, 0.6))
+		draw_rect(Rect2(box.position, Vector2(box.size.x, 1)), Pal.NIGHT_2)
+		var pulse := 0.6 + 0.4 * sin(_time * 4.0)
+		PixelFont.draw_centered(self, box.get_center().x, box.position.y + 10, "WALK TO THE NEXT >_ POST", Color(Pal.GREEN, pulse), 1, Pal.INK)
+		PixelFont.draw_centered(self, box.get_center().x, box.position.y + 22, "to write in your journal", Pal.PAPER_SHADE)
+		var ax: float = box.get_center().x + round(sin(_time * 5.0) * 3.0)
+		for i in 3:
+			draw_rect(Rect2(ax - 4 + i * 4, box.position.y + 36, 2, 2), Color(Pal.GREEN, 0.4 + 0.3 * i))
+		draw_rect(Rect2(ax + 8, box.position.y + 34, 2, 6), Pal.GREEN)
+		draw_rect(Rect2(ax + 10, box.position.y + 35, 1, 4), Pal.GREEN)
+		bottom = box.position.y - 2
+	elif touch_mode:
 		bottom = _draw_chips(panel, bottom)
 	# On phones the line you're building is drawn twice as big.
 	var sc := 2 if touch_mode and not docked else 1
 	var lh := LINE_H * sc
 	var input_y := bottom - lh - 1
+	if docked and not is_open:
+		input_y = bottom + 3
+	else:
+		_draw_input(panel, input_y, sc, lh)
+	_draw_output(panel, bar, input_y)
+
+
+func _draw_input(panel: Rect2, input_y: float, sc: int, lh: float) -> void:
 	draw_rect(Rect2(panel.position.x + 2, input_y - 2 * sc, panel.size.x - 4, lh + 3 * sc), Pal.DARK)
 	var prompt := "$ "
 	PixelFont.draw(self, Vector2(panel.position.x + 6, input_y), prompt, Pal.GREEN, sc)
@@ -411,6 +440,9 @@ func _draw() -> void:
 		pass
 	elif _line.text.is_empty():
 		PixelFont.draw(self, Vector2(tx + 8, input_y), "type a command" if not touch_mode else "tap the words below", Color(Pal.DUSK, 0.6), sc)
+
+
+func _draw_output(panel: Rect2, bar: Rect2, input_y: float) -> void:
 	# Output, newest at the bottom.
 	var out_top := bar.end.y + (14 if touch_mode and not docked else 3)
 	if docked and not status.is_empty():

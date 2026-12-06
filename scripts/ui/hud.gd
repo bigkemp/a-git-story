@@ -20,11 +20,26 @@ var _toast_len := 1.0
 var _time := 0.0
 var _intro := 3.0
 var pause_rect := Rect2()
+## The narrator's queue: lines type out one by one in a box at the top.
+var _say: Array = []
+var _say_t := 0.0
+var _say_bottom := 0.0
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## Queue narrator lines.
+func narrate(lines: Array) -> void:
+	for l in lines:
+		if str(l) != "":
+			_say.append(str(l))
+	# Don't fall far behind a quick player: skip to the newest few lines.
+	while _say.size() > 3:
+		_say.pop_front()
+		_say_t = 0.0
 
 
 func toast(text: String, color: Color = Pal.WHITE, duration: float = 1.6) -> void:
@@ -38,6 +53,11 @@ func _process(delta: float) -> void:
 	size = get_viewport_rect().size
 	_time += delta
 	_toast_t -= delta
+	if not _say.is_empty():
+		_say_t += delta
+		if _say_t > _say_len(_say[0]):
+			_say.pop_front()
+			_say_t = 0.0
 	_intro -= delta
 	queue_redraw()
 
@@ -59,8 +79,88 @@ func _draw() -> void:
 		PixelFont.draw_centered(self, w * 0.5, cy + 20, "GOAL: " + goal, Color(Pal.GREEN, a), 1, Color(Pal.INK, a))
 	if size.y > size.x and not Layout.portrait:
 		PixelFont.draw_centered(self, w * 0.5, size.y * 0.5 + 60, "TURN YOUR PHONE SIDEWAYS FOR MORE ROOM", Pal.YELLOW, 1, Pal.INK)
+	_say_bottom = 0.0
+	if not _say.is_empty():
+		_draw_narrator(w)
 	if _toast_t > 0.0:
 		_draw_toast(w)
+
+
+const SAY_CPS := 38.0
+
+
+## How long a line stays: typing time, then time to read it.
+func _say_len(line: String) -> float:
+	return line.length() / SAY_CPS + 2.2 + line.length() * 0.03
+
+
+## The narrator: an old terminal with a face, and a parchment box where its words type out.
+func _draw_narrator(w: float) -> void:
+	var line: String = _say[0]
+	var shown := mini(line.length(), int(_say_t * SAY_CPS))
+	var fade := clampf((_say_len(line) - _say_t) * 3.0, 0.0, 1.0)
+	var top := 40.0
+	if github_url != "":
+		top = 58.0
+	var left := 4.0
+	var right := w - 4.0
+	if not Layout.portrait and repo != null:
+		right = w - _status_width() - 10.0
+	var icon_w := 22.0
+	var max_chars := int((right - left - icon_w - 12.0) / PixelFont.ADVANCE)
+	var rows := _wrap_words(line, max_chars)
+	var box := Rect2(left, top, right - left, rows.size() * 9 + 9)
+	var a := fade
+	draw_rect(Rect2(box.position + Vector2(0, 2), box.size).grow(1), Color(Pal.INK, a))
+	draw_rect(box.grow(1), Color(Pal.INK, a))
+	draw_rect(box, Color(Pal.PAPER, a))
+	draw_rect(Rect2(box.position, Vector2(box.size.x, 1)), Color(Pal.WHITE, 0.6 * a))
+	draw_rect(Rect2(box.position.x, box.end.y - 2, box.size.x, 2), Color(Pal.PAPER_SHADE, a))
+	# The narrator's face: a little old monitor that blinks while it talks.
+	var ic := Rect2(box.position.x + 4, box.position.y + 3, 15, 12)
+	draw_rect(ic.grow(1), Color(Pal.INK, a))
+	draw_rect(ic, Color(Pal.STONE_HI, a))
+	var scr := ic.grow(-2)
+	draw_rect(scr, Color(Pal.NAVY, a))
+	var talking := shown < line.length() and int(_time * 10.0) % 2 == 0
+	draw_rect(Rect2(scr.position + Vector2(2, 2), Vector2(2, 2)), Color(Pal.GREEN, a))
+	draw_rect(Rect2(scr.position + Vector2(7, 2), Vector2(2, 2)), Color(Pal.GREEN, a))
+	draw_rect(Rect2(scr.position + Vector2(3, 6 if talking else 7), Vector2(5, 2 if talking else 1)), Color(Pal.GREEN, a))
+	draw_rect(Rect2(ic.position.x + 5, ic.end.y + 1, 5, 2), Color(Pal.INK, a))
+	# The words, typing out.
+	var x := box.position.x + icon_w + 2
+	var y := box.position.y + 5
+	var left_chars := shown
+	for r in rows:
+		var part: String = r.substr(0, clampi(left_chars, 0, r.length()))
+		PixelFont.draw(self, Vector2(x, y), part, Color(Pal.SOIL, a))
+		left_chars -= r.length() + 1
+		y += 9
+	if shown >= line.length() and _say.size() > 1 and int(_time * 3.0) % 2 == 0:
+		draw_rect(Rect2(box.end.x - 8, box.end.y - 6, 4, 2), Color(Pal.RUST, a))
+	_say_bottom = box.end.y + 2
+
+
+static func _wrap_words(text: String, n: int) -> Array:
+	var out: Array = []
+	var line := ""
+	for word in text.split(" "):
+		if line.length() + word.length() + 1 > n and line != "":
+			out.append(line)
+			line = word
+		else:
+			line = word if line == "" else line + " " + word
+	if line != "":
+		out.append(line)
+	return out
+
+
+func _status_width() -> float:
+	var bw := PixelFont.width(repo.head) + 6
+	var cw := maxf(120.0, 92.0 + bw)
+	if repo.merging():
+		cw = maxf(cw, PixelFont.width("MERGING " + repo.merge_branch) + 12)
+	return cw
 
 
 ## A ribbon banner that drops in, holds, then fades: folded tails in a darker shade.
@@ -69,6 +169,7 @@ func _draw_toast(w: float) -> void:
 	var a2 := clampf(_toast_t * 2.0, 0.0, 1.0)
 	var drop := clampf(age * 8.0, 0.0, 1.0)
 	var top := size.y * 0.18 if Layout.portrait else size.y * 0.24
+	top = maxf(top, _say_bottom + 10)
 	var ty := round(top - (1.0 - drop) * 10.0 - (1.0 - a2) * 4.0)
 	var sc := 1 if Layout.portrait and PixelFont.width(_toast, 2) > w - 40 else 2
 	var tw := PixelFont.width(_toast, sc)
@@ -238,5 +339,10 @@ func _draw_status(w: float) -> void:
 func _panel(r: Rect2) -> void:
 	draw_rect(Rect2(r.position + Vector2(0, 2), r.size), Pal.INK)
 	draw_rect(r.grow(1), Pal.INK)
-	draw_rect(r, Color(Pal.SOIL, 0.92))
-	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Pal.STONE_HI)
+	draw_rect(r, Color(Pal.SOIL, 0.94))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Pal.STONE_LIGHT)
+	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Pal.VOID)
+	# Gold corner studs, like a bound book.
+	for c in [r.position, Vector2(r.end.x - 3, r.position.y), Vector2(r.position.x, r.end.y - 3), r.end - Vector2(3, 3)]:
+		draw_rect(Rect2(c, Vector2(3, 3)), Pal.WOOD_DARK)
+		draw_rect(Rect2(c + Vector2(1, 1), Vector2(1, 1)), Pal.GOLD)

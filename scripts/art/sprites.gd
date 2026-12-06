@@ -92,8 +92,19 @@ const LOCK_COLORS := {"#": "0c0a09", ".": "", "G": "8a8a96"}
 
 
 ## The hero is 12x16: a spare row on top lets the body bob without changing the sprite's size.
-static func hero(pose: String, blink: bool = false) -> Texture2D:
-	var key := "hero_%s_%s" % [pose, blink]
+## Your companions: the hero's shape in their own colours.
+const FRIEND_COLORS := {
+	"MIRA": {"O": "d27bff", "o": "9a4fc4", "B": "3ecf8e", "b": "2c7a5a", "Y": "f0c14a"},
+	"SAM": {"O": "7ec8ff", "o": "3d8bfd", "B": "e0b15a", "b": "8d6b4a", "Y": "f2f2f2"},
+}
+
+
+static func friend(name: String, pose: String) -> Texture2D:
+	return hero(pose, false, name)
+
+
+static func hero(pose: String, blink: bool = false, who: String = "") -> Texture2D:
+	var key := "hero_%s_%s_%s" % [pose, blink, who]
 	if _cache.has(key):
 		return _cache[key]
 	var spec: Array = HERO_POSES.get(pose, HERO_POSES["idle"])
@@ -119,7 +130,9 @@ static func hero(pose: String, blink: bool = false) -> Texture2D:
 			rows = ["............"]
 			rows.append_array(top)
 	rows.append_array(legs)
-	var tex := bake(rows, HERO_COLORS)
+	var colors: Dictionary = HERO_COLORS.duplicate()
+	colors.merge(FRIEND_COLORS.get(who, {}), true)
+	var tex := bake(rows, colors)
 	_cache[key] = tex
 	return tex
 

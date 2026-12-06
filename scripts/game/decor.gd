@@ -22,6 +22,10 @@ func _draw() -> void:
 		_branch_board(def.branch_board)
 	for r in def.get("branch_clouds", []):
 		_branch_cloud(r)
+	if def.has("main_road"):
+		_main_road(def.main_road)
+	for sg in def.get("signs", []):
+		_signpost(sg[0], sg[1])
 	if def.has("url_sign"):
 		_url_sign(def.url_sign)
 	for f in def.docs:
@@ -41,6 +45,49 @@ func _draw() -> void:
 	else:
 		_vault(level.islands()[def.goal_island], def.goal_x, level.next_step() == "", def.get("vault_label", "LOCAL REPO"))
 	_goal_star()
+	for f in def.get("friends", []):
+		_friend(f[0], f[1])
+
+
+## The main road on the valley floor: a faint dashed line under the gap, showing where the main
+## story runs while you're off on a side path.
+func _main_road(r: Array) -> void:
+	var y: float = r[2]
+	var x: float = r[0]
+	while x < r[1]:
+		draw_rect(Rect2(x, y + 1, 6, 1), Color(Pal.GREEN, 0.35))
+		x += 10
+	PixelFont.draw_centered(self, (r[0] + r[1]) * 0.5, y + 6, "main", Color(Pal.GREEN, 0.5))
+
+
+## A wooden arrow signpost.
+func _signpost(at: Vector2, text: String) -> void:
+	var w := PixelFont.width(text) + 8
+	draw_rect(Rect2(at.x - 1, at.y - 34, 3, 34), Pal.INK)
+	draw_rect(Rect2(at.x, at.y - 34, 1, 34), Pal.WOOD_DARK)
+	var board := Rect2(at.x - w * 0.5, at.y - 44, w, 11)
+	draw_rect(board.grow(1), Pal.INK)
+	draw_rect(board, Pal.WOOD)
+	draw_rect(Rect2(board.position, Vector2(board.size.x, 1)), Pal.GOLD)
+	PixelFont.draw(self, board.position + Vector2(4, 2), text, Pal.SOIL)
+
+
+## A companion waiting at camp: idle until the level's work is done, then cheering.
+func _friend(name: String, x: float) -> void:
+	var def := level.def
+	var ground := 0.0
+	for r in level.islands():
+		if x >= r.position.x and x <= r.end.x:
+			ground = r.position.y
+	var happy := level.next_step() == ""
+	var pose := "cheer" if happy and int(_time * 3.0 + x) % 2 == 0 else ("idle" if int(_time * 1.5 + x) % 2 == 0 else "idle_b")
+	var hop: float = -round(absf(sin(_time * 6.0 + x)) * 3.0) if happy else 0.0
+	var tex := Sprites.friend(name, pose)
+	var facing_left := level.player.position.x < x
+	var spot := Rect2(Vector2(x + 6, ground - 16 + hop), Vector2(-12, 16)) if facing_left else Rect2(Vector2(x - 6, ground - 16 + hop), Vector2(12, 16))
+	draw_texture_rect(tex, spot, false)
+	PixelFont.draw_centered(self, x, ground - 28 + hop, name, Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
+	def = def
 
 
 ## The star at the house door: faint until every step is done, then bright and bobbing.

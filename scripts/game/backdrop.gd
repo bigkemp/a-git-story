@@ -7,6 +7,8 @@ extends Node2D
 var camera: Camera2D
 ## Used instead of a camera on menus: the sky drifts on its own.
 var drift := 0.0
+## Pixels at the bottom covered by the docked terminal in portrait, set by the level.
+var bottom_inset := 0.0
 var _time := 0.0
 var _stars: Array = []
 var _graph: Array = []
@@ -45,8 +47,8 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var vp := get_viewport_rect().size
-	if camera and Layout.portrait and vp.y > vp.x:
-		vp.y = Layout.game_h(vp.y)
+	if camera and Layout.portrait:
+		vp.y -= bottom_inset
 	var cam := camera.get_screen_center_position() if camera else vp * 0.5 + Vector2(_time * drift, 0)
 	# Banded sky.
 	var bands := [Pal.NIGHT_0, Color("221a3a"), Color("2a2044"), Color("33284c"), Pal.NIGHT_1, Color("4a3a62")]

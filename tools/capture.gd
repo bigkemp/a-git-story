@@ -79,7 +79,11 @@ func _run() -> void:
 		(main._screen as TitleScreen)._show_levels()
 		await wait(0.4)
 		await shot("02_levels")
-	if only == -1:
+	if only == -1 or only == -2:
+		for ch in ([1, 4, 6, 12, 0] if only == -2 else [1]):
+			main.play_story(ch)
+			await wait(6.0)
+			await shot("C%d_cutscene" % ch)
 		get_tree().quit()
 		return
 	if only == 0 or only == 1:
@@ -195,24 +199,24 @@ func _level_3() -> void:
 func _level_4() -> void:
 	var level := await _start(4)
 	await shot("L4_a_start")
+	await _walk_to(level, 160.0)
 	await cmd(level, "git commit -m \"jump\"")  # refused on main
-	await cmd(level, "git branch feature")
-	await wait(0.4)
+	await cmd(level, "hint")
+	await cmd(level, "hint")
+	await cmd(level, "git branch quest")
+	await cmd(level, "git switch quest")
+	await close(level)
 	await shot("L4_b_branch")
-	await cmd(level, "git switch feature")
-	await close(level)
-	await _walk_to(level, 300.0)
+	await _walk_to(level, 380.0)
 	await cmd(level, "git add jump.js")
+	await cmd(level, "git commit -m \"found the jump spell\"")
 	await close(level)
-	await _walk_to(level, 460.0)
-	await cmd(level, "git commit -m \"add jump\"")
-	await close(level)
+	await _walk_to(level, 530.0)
 	await cmd(level, "git switch main")
-	await close(level)
 	await shot("L4_c_main")
-	await cmd(level, "git switch feature")
+	await cmd(level, "git merge quest")
 	await close(level)
-	await _ride(level, level.movers["raft"], 700.0)
+	await shot("L4_c_merged")
 	await _walk_goal(level)
 	await _finish(level, "L4_d")
 
@@ -384,6 +388,8 @@ func _walk_to(level: Level, x: float) -> void:
 	var last_x := p.position.x
 	var t := 0.0
 	while p.position.x < x and t < 12.0 and not level._done:
+		if level.terminal.is_open and not level.terminal.docked:
+			level.terminal.close()
 		_press("move_right", true)
 		var dt := get_physics_process_delta_time()
 		if p.is_on_wall() or (p.is_on_floor() and absf(p.position.x - last_x) < 0.2):

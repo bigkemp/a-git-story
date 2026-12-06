@@ -15,6 +15,10 @@ const TERM_SIZE := Vector2(92, 26)
 
 ## Taps inside these are left alone (the HUD's pause button).
 var blocked_rects: Array = []
+## Pixels at the bottom covered by the docked terminal (portrait), set by the level.
+var bottom_inset := 0.0
+## The terminal button shows only while standing at a >_ post.
+var show_terminal := true
 var enabled := true
 var _stick_finger := -1
 var _stick_origin := Vector2.ZERO
@@ -30,8 +34,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	var vp := get_viewport_rect().size
 	_term_rect = Rect2(Vector2(round(vp.x * 0.5 - TERM_SIZE.x * 0.5), vp.y - TERM_SIZE.y - 6), TERM_SIZE)
-	if Layout.portrait:
-		# The terminal is docked below; no button needed.
+	if Layout.portrait or not show_terminal:
+		# Portrait docks the terminal below; elsewhere the button waits for a >_ post.
 		_term_rect = Rect2(-1000, -1000, 0, 0)
 	queue_redraw()
 
@@ -40,7 +44,7 @@ func _process(delta: float) -> void:
 func _area() -> Rect2:
 	var vp := get_viewport_rect().size
 	if Layout.portrait:
-		return Rect2(0, 0, vp.x, Layout.game_h(vp.y))
+		return Rect2(0, 0, vp.x, vp.y - bottom_inset)
 	return Rect2(Vector2.ZERO, vp)
 
 
@@ -139,7 +143,7 @@ func _draw() -> void:
 		PixelFont.draw_centered(self, j.x, j.y - 4, "TAP: JUMP", Color(Pal.GREEN, 0.75), 1, Pal.INK)
 	if _jump_finger >= 0:
 		_disc(Vector2(vp.x - 58, ab - 40), 14, Color(Pal.GREEN, 0.35))
-	if Layout.portrait:
+	if Layout.portrait or not show_terminal:
 		return
 	# Terminal button.
 	var r := _term_rect

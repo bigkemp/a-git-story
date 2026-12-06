@@ -60,7 +60,9 @@ func _show_levels() -> void:
 	_mode = "levels"
 	_clear()
 	for l in LEVELS:
-		var b := PixelButton.new("", Pal.GOLD, 1)
+		# Each part of the story has its own colour: the valley, the sky, the team, the fixes.
+		var tint: Color = [Pal.GREEN, Pal.PURPLE, Pal.PURPLE, Pal.TEAL, Pal.BLUE, Pal.RED, Pal.LILAC, Pal.YELLOW, Pal.ORANGE, Pal.GOLD, Pal.SKY_BLUE, Pal.LILAC][(int(l[0]) - 1) % 12]
+		var b := PixelButton.new("", tint, 1)
 		b.size = Vector2(62, 92)
 		b.disabled = not is_unlocked(l[0])
 		var id: int = l[0]
@@ -107,7 +109,8 @@ func _layout() -> void:
 func _draw_card(b: PixelButton, l: Array) -> void:
 	var id: int = l[0]
 	var cx := b.size.x * 0.5
-	PixelFont.draw_centered(b, cx, 8, str(id), Pal.GOLD if not b.disabled else Pal.STONE_LIGHT, 3, Pal.INK)
+	PixelFont.draw_centered(b, cx, 4, "CHAPTER", Color(Pal.WHITE, 0.6) if not b.disabled else Pal.STONE_LIGHT)
+	PixelFont.draw_centered(b, cx, 13, str(id), Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 3, Pal.INK)
 	var words: PackedStringArray = (l[1] as String).split(" ")
 	for i in words.size():
 		PixelFont.draw_centered(b, cx, 38 + i * 10, words[i], Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 1, Pal.INK)
@@ -166,7 +169,7 @@ func _draw() -> void:
 			var lit := int(_time * 2.0) % 5 > i
 			draw_rect(Rect2(p, Vector2(7, 7)), colors[i] if lit else Pal.NIGHT_2)
 	else:
-		PixelFont.draw_title(self, vp.x * 0.5, 22, "CHOOSE A LEVEL", Pal.WHITE, Pal.GOLD, 2)
+		PixelFont.draw_title(self, vp.x * 0.5, 22, "CHOOSE A CHAPTER", Pal.WHITE, Pal.GOLD, 2)
 		var f := get_viewport().gui_get_focus_owner()
 		var i := _buttons.find(f)
 		if i >= 0 and i < LEVELS.size():
@@ -177,7 +180,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, vp.y - 10, "v0.5", Pal.DUSK)
+	PixelFont.draw_right(self, vp.x - 4, vp.y - 10, "v0.6", Pal.DUSK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.
