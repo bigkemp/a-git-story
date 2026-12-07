@@ -21,6 +21,7 @@ html, body { margin: 0; padding: 0; height: 100%; background: #120e28; color: #e
 .ok { color: #7fe3c0; } .err { color: #ff6b6b; } .hint { color: #ffd76a; }
 </style>
 $GODOT_HEAD_INCLUDE
+<script src="peerjs.min.js"></script>
 </head>
 <body>
 <canvas id="canvas">Your browser does not support the canvas tag.</canvas>
@@ -292,17 +293,22 @@ window.gitStory = {result: null, open: false,
 
 // Party rooms: the artifact host's own room service carries a short party code (no direct links,
 // which this host blocks in some browsers). Godot polls this object; nothing here is markup.
-window.gitStoryRoom = {state: 'none', joined: false, err: '', _api: null, _named: null, _busy: false,
-  why: '',
+window.gitStoryRoom = {state: 'none', joined: false, err: '', why: '', backend: '', _api: null, _named: null, _busy: false,
+  // Inside claude.ai the page host's own room service links the party. On the open web (GitHub
+  // Pages) a PeerJS broker does: the host takes the id "agitstory-<code>", friends connect to it, and
+  // the host relays everyone's state to everyone (a star).
   init: function() {
     if (this.state !== 'none' && this.state !== 'off') return;
+    var inClaude = /claudeusercontent\.com$|claude\.ai$/.test(location.hostname);
+    if (!inClaude && window.Peer) { this.backend = 'peer'; this.state = 'ready'; this.why = 'open web party link ready'; return; }
+    this.backend = 'claude';
     this.state = 'checking'; this.why = 'asking the page for its party service';
     var self = this, t0 = Date.now();
     var ask = function() {
       try {
         if (!(window.claude && window.claude.use)) {
           if (Date.now() - t0 < 12000) { setTimeout(ask, 300); return; }
-          self.state = 'off'; self.why = 'no claude.use on this page (opened outside claude.ai?)'; return;
+          self.state = 'off'; self.why = 'no claude.use on this page'; return;
         }
         var t1 = Date.now();
         window.claude.use('room').then(function(r){
@@ -313,27 +319,94 @@ window.gitStoryRoom = {state: 'none', joined: false, err: '', _api: null, _named
     };
     ask();
   },
-  join: function(code) {
-    var self = this;
+  join: function(code, host) {
     this.leave(); this.err = ''; this._busy = true;
+    if (this.backend === 'peer') { this._peerJoin(code, !!host); return; }
+    var self = this;
     if (!this._api) { this.err = 'unavailable'; this._busy = false; return; }
     this._api.join('gs-' + code).then(function(n){
       self._named = n; self.joined = true; self._busy = false;
       n.onPeers(function(){}, function(e){ self.err = (e && e.code) || 'upstream_error'; self.joined = false; });
     }, function(e){ self.err = (e && e.code) || 'upstream_error'; self._busy = false; });
   },
-  leave: function() { if (this._named) { try { this._named.leave(); } catch (e) {} } this._named = null; this.joined = false; },
-  set: function(json) { var self = this; if (this._named) this._named.presence(JSON.parse(json)).catch(function(e){ self.err = (e && e.code) || 'upstream_error'; }); },
-  connected: function() { return !!(this._named && this._named.connected()); },
+  leave: function() {
+    if (this._named) { try { this._named.leave(); } catch (e) {} }
+    this._named = null; this.joined = false;
+    if (this._tick) { clearInterval(this._tick); this._tick = null; }
+    if (this._peer) { try { this._peer.destroy(); } catch (e) {} this._peer = null; }
+    this._all = {}; this._pres = {}; this._conns = {}; this._mine = {}; this._hostConn = null;
+  },
+  set: function(json) {
+    var self = this, patch = JSON.parse(json);
+    if (this.backend === 'peer') {
+      for (var k in patch) { if (patch[k] === null) delete this._mine[k]; else this._mine[k] = patch[k]; }
+      this._dirty = true; return;
+    }
+    if (this._named) this._named.presence(patch).catch(function(e){ self.err = (e && e.code) || 'upstream_error'; });
+  },
+  connected: function() { return this.backend === 'peer' ? this.joined : !!(this._named && this._named.connected()); },
   peers: function() {
+    if (this.backend === 'peer') {
+      var out = [], all = this._all || {};
+      for (var id in all) { if (id !== this._me) out.push({id: id, s: all[id]}); }
+      return JSON.stringify({me: this._me || '', peers: out});
+    }
     if (!this._named) return '{"me":"","peers":[]}';
-    var me = '', out = [];
+    var me = '', list = [];
     this._named.peers().forEach(function(p){
       if (p.sameTab) { me = p.peer; return; }
       if (p.kind !== 'viewer') return;
-      out.push({id: p.peer, s: p.presence});
+      list.push({id: p.peer, s: p.presence});
     });
-    return JSON.stringify({me: me, peers: out});
+    return JSON.stringify({me: me, peers: list});
+  },
+  _peerOpts: function() {
+    // ?peerserver=host:port points at a test broker; otherwise PeerJS's free public one.
+    var m = /[?&]peerserver=([^&:]+):(\d+)/.exec(location.search);
+    var o = {debug: 0};
+    if (m) { o.host = m[1]; o.port = +m[2]; o.path = '/gs'; o.secure = false; }
+    return o;
+  },
+  _peerJoin: function(code, host) {
+    var self = this, opts = this._peerOpts();
+    this._all = {}; this._pres = {}; this._conns = {}; this._mine = {}; this._dirty = true;
+    var peer;
+    try { peer = host ? new Peer('agitstory-' + code, opts) : new Peer(opts); }
+    catch (e) { this.err = 'service_down'; this._busy = false; return; }
+    this._peer = peer;
+    peer.on('open', function(myid) {
+      self._me = myid;
+      if (host) { self.joined = true; self._busy = false; return; }
+      var c = peer.connect('agitstory-' + code, {reliable: true});
+      self._hostConn = c;
+      c.on('open', function(){ self.joined = true; self._busy = false; self._dirty = true; });
+      c.on('data', function(d){ if (d && d.all && typeof d.all === 'object') self._all = d.all; });
+      c.on('close', function(){ self._all = {}; });
+    });
+    peer.on('connection', function(c) {
+      if (!host) { c.close(); return; }
+      self._conns[c.peer] = c;
+      c.on('data', function(d){ if (d && d.p && typeof d.p === 'object') self._pres[c.peer] = d.p; });
+      c.on('close', function(){ delete self._conns[c.peer]; delete self._pres[c.peer]; });
+    });
+    peer.on('error', function(e) {
+      var t = e && e.type;
+      self.err = t === 'unavailable-id' ? 'code_taken' : t === 'peer-unavailable' ? 'no_party'
+        : (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') ? 'service_down' : (t || 'upstream_error');
+      self._busy = false;
+    });
+    peer.on('disconnected', function(){ try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} });
+    this._tick = setInterval(function() {
+      if (host) {
+        var all = {}; all[self._me] = self._mine;
+        for (var k in self._pres) all[k] = self._pres[k];
+        self._all = all;
+        for (var j in self._conns) { var c = self._conns[j]; try { if (c.open) c.send({all: all}); } catch (e) {} }
+      } else if (self._hostConn && self._hostConn.open && self._dirty) {
+        self._dirty = false;
+        try { self._hostConn.send({p: self._mine}); } catch (e) {}
+      }
+    }, 100);
   },
   share: function(text) {
     if (navigator.share) { navigator.share({text: text}).catch(function(){}); return true; }

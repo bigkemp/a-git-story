@@ -27,7 +27,7 @@ func _ready() -> void:
 			(_screen as TitleScreen)._show_levels())
 	# Friends in a chapter go back to the menu with the host.
 	Net.host_ui_changed.connect(func():
-		if Net.follower() and str(Net.host_ui.get("s", "")) in ["title", "map"] and not (_screen is TitleScreen):
+		if Net.follower() and Net.started() and str(Net.host_ui.get("s", "")) in ["title", "map"] and not (_screen is TitleScreen):
 			show_title())
 	# In a party, the host's choice of chapter takes everyone along.
 	Net.summoned.connect(func(id: int):

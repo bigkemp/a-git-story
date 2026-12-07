@@ -586,7 +586,7 @@ func host_room() -> void:
 	_label_seat = {}
 	_room_t = 0.0
 	status = "opening your party..."
-	_js("window.gitStoryRoom.join('%s')" % code)
+	_js("window.gitStoryRoom.join('%s', true)" % code)
 	changed.emit()
 
 
@@ -625,6 +625,19 @@ func _room_tick(delta: float) -> void:
 	_room_t += delta
 	var jerr := str(_js("window.gitStoryRoom.err") if OS.has_feature("web") else "")
 	if jerr != "" and jerr != "<null>":
+		match jerr:
+			"code_taken":
+				if mode == "host":
+					# Someone else has that number: pick another.
+					_js("window.gitStoryRoom.err = ''")
+					host_room()
+					return
+			"no_party":
+				_fail("No party with code %s. Check the numbers with your host, and that their party screen is still open." % code)
+				return
+			"service_down":
+				_fail("Couldn't reach the party service. Check your connection and try again.")
+				return
 		match jerr:
 			"not_granted", "not_permitted":
 				_fail("The party service turned you away (%s). Sign in to claude.ai, and ask the host to share the game with you, then open it again." % jerr)
@@ -823,8 +836,13 @@ func _ui_rpc(ui: Dictionary) -> void:
 	_take_ui(ui)
 
 
+## The host pressed START (as host: we did).
+func started() -> bool:
+	return locked or _started_seen
+
+
 func _take_ui(ui) -> void:
-	if not (ui is Dictionary):
+	if not (ui is Dictionary) or not ui.has("s"):
 		return
 	var clean := {"s": str(ui.get("s", "title")).substr(0, 8), "pg": int(ui.get("pg", 0)), "fc": int(ui.get("fc", 0))}
 	if clean != host_ui:

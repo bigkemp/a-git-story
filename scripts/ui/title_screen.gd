@@ -38,7 +38,7 @@ func _ready() -> void:
 	bg.add_child(_backdrop)
 	_camp = Campfire.new()
 	bg.add_child(_camp)
-	_follow = Net.follower()
+	_follow = Net.follower() and Net.started()
 	if _follow:
 		_leave = PixelButton.new("LEAVE PARTY", Pal.RED, 1)
 		_leave.size = Vector2(110, 22 if Layout.portrait else 16)
