@@ -1,0 +1,1258 @@
+[
+{
+"key": "cd6c8ac2d4e9",
+"text": "A new path splits away from the main road, up toward the cliffs."
+},
+{
+"key": "ea6321a8b462",
+"text": "A separate line of the story is a branch. Create one with a name."
+},
+{
+"key": "e2de004144bb",
+"text": "A path is no use if you don't walk it. Step onto your side quest."
+},
+{
+"key": "009665c0f007",
+"text": "You're on the side quest now. The path to the cliffs is solid under your feet."
+},
+{
+"key": "082d428d9661",
+"text": "Moving onto a branch is a switch."
+},
+{
+"key": "f2c975082f8d",
+"text": "You found the jump spell, jump.js! Note this adventure down in your satchel."
+},
+{
+"key": "76ccc3397e25",
+"text": "Noted. Every deed of this quest goes in the satchel."
+},
+{
+"key": "57db4c63881b",
+"text": "Stage the new file: add jump.js."
+},
+{
+"key": "94938738e0e5",
+"text": "Seal the tale of your quest into the side story, with a few words."
+},
+{
+"key": "bb12d851f669",
+"text": "Sealed. The side story has its own chapter now, and the main story is untouched."
+},
+{
+"key": "2b428cb8d56c",
+"text": "Seal it on this branch: commit with a message."
+},
+{
+"key": "2a8fac95e728",
+"text": "Mira and Sam are waiting down the main road. Step back onto the main story."
+},
+{
+"key": "6f192b19bb65",
+"text": "Back on the main story. Your quest isn't part of it... yet."
+},
+{
+"key": "cb305da5ff80",
+"text": "Go back to the main branch: switch to main."
+},
+{
+"key": "4631e5a22139",
+"text": "Your friends want to hear about your adventures. Bring your side quest into the main story."
+},
+{
+"key": "72610f395d7f",
+"text": "The two stories become one. A path drops down to your friends' camp!"
+},
+{
+"key": "1e1bd25de8f4",
+"text": "Joining a branch into the one you're on is a merge. Merge your side quest."
+},
+{
+"key": "4d3a7dc9910c",
+"text": "Mira cheers. Sam takes notes. The jump spell belongs to everyone now."
+},
+{
+"key": "01dbe6a7f78b",
+"text": "Bring Mira's ladder tale into the main story."
+},
+{
+"key": "1597bcd3bff2",
+"text": "The ladder joins the main story."
+},
+{
+"key": "7fc99821be41",
+"text": "Merge the ladder branch into main."
+},
+{
+"key": "e40e413b4799",
+"text": "And now Sam's bridge tale."
+},
+{
+"key": "426113d134f7",
+"text": "Two side stories, one main story. Nothing was lost."
+},
+{
+"key": "5bfc80b2ce56",
+"text": "Merge the bridge branch into main."
+},
+{
+"key": "eedda54e99e0",
+"text": "The camp grows. More travellers will mean more stories... and more arguments."
+},
+{
+"key": "fd86a35ea7d8",
+"text": "Try to bring Mira's tale into the main story, and see what happens."
+},
+{
+"key": "30214132006a",
+"text": "The journal stops. Both versions sit on one page, marked with arrows. Read it."
+},
+{
+"key": "5de19734e3e4",
+"text": "Merge raise-bridge into main. It will stop on a conflict."
+},
+{
+"key": "07abe355a734",
+"text": "Only one version can be true. Keep the one that reaches the far cliff."
+},
+{
+"key": "ef70ed937f1a",
+"text": "One version kept. The arrows are gone."
+},
+{
+"key": "56ee432d86db",
+"text": "Keep one side of the conflict: checkout --ours or --theirs on bridge.js."
+},
+{
+"key": "2e50da796ebf",
+"text": "Tell the journal the page is settled: put it back in the satchel."
+},
+{
+"key": "14eb5d4778a0",
+"text": "Settled."
+},
+{
+"key": "542fbc328ccc",
+"text": "Stage the fixed file to mark it resolved: add it."
+},
+{
+"key": "af3d44628969",
+"text": "Seal the merge, and the quarrel is over."
+},
+{
+"key": "4341f557bafd",
+"text": "Sealed. Nobody's work was lost, only one choice made."
+},
+{
+"key": "673cd4c3bd2b",
+"text": "Finish the merge with a commit."
+},
+{
+"key": "3713e40efe1d",
+"text": "Mira and Sam shake hands. Then they decide the camp needs some rules."
+},
+{
+"key": "1f952b7409ec",
+"text": "Start a side path for your fix, and step onto it."
+},
+{
+"key": "3f0f7fc05312",
+"text": "On your own path. The main shelf is safe from you."
+},
+{
+"key": "5af1c2cd54ee",
+"text": "Create and switch to a new branch in one go."
+},
+{
+"key": "c59862ad8ed8",
+"text": "Fix the typo is done for you. Gather the changed page."
+},
+{
+"key": "299bcc12c8ae",
+"text": "Gathered."
+},
+{
+"key": "b4c0b40c6bb3",
+"text": "Stage app.js: add it."
+},
+{
+"key": "82548a3426c5",
+"text": "Seal the fix."
+},
+{
+"key": "9458d1804f52",
+"text": "Sealed on your path."
+},
+{
+"key": "ec46dbce9d3a",
+"text": "Commit with a message."
+},
+{
+"key": "5103971bba73",
+"text": "Send your path up to the Library, so the council can read it."
+},
+{
+"key": "469cc38b11cd",
+"text": "Your path flies its own flag in the clouds."
+},
+{
+"key": "abd7b32791f7",
+"text": "Push your branch to origin."
+},
+{
+"key": "83ffba0fbfc9",
+"text": "Ask the council to bring your path into the main shelf."
+},
+{
+"key": "5b7ccea6e5b5",
+"text": "Your request is posted. Sam reads every word..."
+},
+{
+"key": "eb9550037a7e",
+"text": "Open a pull request: gh pr ..."
+},
+{
+"key": "f27b80963b0b",
+"text": "Approved! Now let the council bring it in."
+},
+{
+"key": "3e319e309210",
+"text": "The council merges your path. The gate to the library opens."
+},
+{
+"key": "868c0a568846",
+"text": "Merge the approved pull request: gh pr ..."
+},
+{
+"key": "c01251602dad",
+"text": "The council approves of you. But even good writers make mistakes..."
+},
+{
+"key": "8f0b98e9d5d0",
+"text": "Take the secret map back out of the satchel before anything gets sealed."
+},
+{
+"key": "bab730602cfa",
+"text": "The map is out. Nobody will ever read it in the journal."
+},
+{
+"key": "51fcb2fb7fb4",
+"text": "Unstage it: restore with --staged."
+},
+{
+"key": "c0be68e3955e",
+"text": "Now wipe your scribbles off the bridge page, back to how it was sealed."
+},
+{
+"key": "b0ea2033e4ec",
+"text": "The bridge page is as it was. Breathe."
+},
+{
+"key": "79ca9e153750",
+"text": "Throw away unsaved edits to a file: restore it."
+},
+{
+"key": "12c391de0389",
+"text": "Before the ink dries, every mistake can be taken back. Tomorrow won't be so easy."
+},
+{
+"key": "f74b116bbb8c",
+"text": "Don't tear pages out. Write a new page that undoes the wrong one."
+},
+{
+"key": "d4605dbf60c1",
+"text": "A new page, undoing the old. The story stays honest."
+},
+{
+"key": "4640e03c22b9",
+"text": "Undo a commit with a new commit: revert the latest one (HEAD)."
+},
+{
+"key": "93c1bc21a941",
+"text": "Send the correction up to the Library."
+},
+{
+"key": "820cb2689c1b",
+"text": "Every copy of the story can take the fix without a fight."
+},
+{
+"key": "455f9a1e72ec",
+"text": "Push it."
+},
+{
+"key": "323efc8f3fc7",
+"text": "Shared pages are never torn out, only corrected. Now, about those private ones..."
+},
+{
+"key": "79a75921d1c2",
+"text": "Look back over your chapters, then return the journal to how it was two chapters ago."
+},
+{
+"key": "c4afd4bf90eb",
+"text": "The canyon never happened. The bridge is whole again."
+},
+{
+"key": "59326d0a64f4",
+"text": "Move the branch back two commits: reset --hard to HEAD~2. log shows them."
+},
+{
+"key": "c6c688eb97e6",
+"text": "Rewrite private history freely. But you weren't the only one writing last night..."
+},
+{
+"key": "b598bfeda2b2",
+"text": "Before sending, hear the news. Bring the Library's new chapters into your journal."
+},
+{
+"key": "b535471477f3",
+"text": "Mira's chapter flows in and joins yours."
+},
+{
+"key": "fe71e79b7dba",
+"text": "Fetch and merge what's on GitHub: pull."
+},
+{
+"key": "f4facde0de31",
+"text": "Now your journal is ahead. Send it up."
+},
+{
+"key": "0f131fd0b860",
+"text": "Accepted. Both chapters are on the shelf."
+},
+{
+"key": "3cec62f3c9f5",
+"text": "Push now."
+},
+{
+"key": "44cd1574d5c2",
+"text": "Listen before you speak. Teams write while you sleep."
+},
+{
+"key": "cd823fc14299",
+"text": "Hide your half-written page in a secret pocket, so your hands are free."
+},
+{
+"key": "d531a65d48de",
+"text": "Tucked away. Your desk is clean."
+},
+{
+"key": "2ded1d3708b4",
+"text": "Put unfinished work aside without committing: stash it."
+},
+{
+"key": "53b7065e33da",
+"text": "Go to Sam. Step onto his ladder path."
+},
+{
+"key": "2fd841ca3675",
+"text": "On Sam's path. Have a look, then head home."
+},
+{
+"key": "9bb5c2c982ca",
+"text": "Switch to the ladder branch."
+},
+{
+"key": "67a6a9011e36",
+"text": "All is well with the ladder. Return to your own story."
+},
+{
+"key": "69a521a0789d",
+"text": "Back home. Now, where did you put that page?"
+},
+{
+"key": "c512b9a69ec2",
+"text": "Switch back to main."
+},
+{
+"key": "2ef09fb6789f",
+"text": "Take your half-written page out of the secret pocket."
+},
+{
+"key": "601d7f29a355",
+"text": "Right where you left it."
+},
+{
+"key": "d8cc71fd9cbb",
+"text": "Bring stashed work back: stash pop."
+},
+{
+"key": "26db49dbf0df",
+"text": "Your journal is full of companions, quarrels, mistakes and fixes. But the realm is calling..."
+},
+{
+"key": "1f739fe23bc0",
+"text": "Raise a banner on this exact page. Call it v1.0."
+},
+{
+"key": "22ef38ac743f",
+"text": "The banner flies. v1.0 will always mean this page."
+},
+{
+"key": "0a183c811754",
+"text": "A named marker on a commit is a tag. Tag it v1.0."
+},
+{
+"key": "a5204144766a",
+"text": "Banners don't travel on their own. Send it up to the Sky Library."
+},
+{
+"key": "b37a692b5f1a",
+"text": "v1.0 flies over the Sky Library too."
+},
+{
+"key": "eb20f215a2e7",
+"text": "Tags need their own push: push origin v1.0, or --tags."
+},
+{
+"key": "66f7f23b852c",
+"text": "Now anyone can ask for v1.0 by name. Next, the realm must hear about it."
+},
+{
+"key": "d1821d3b7bc0",
+"text": "Raise the next banner: v1.1."
+},
+{
+"key": "7521c812ea67",
+"text": "v1.1 is raised."
+},
+{
+"key": "06ab6e9b00f4",
+"text": "Tag the commit v1.1."
+},
+{
+"key": "6063a9b798b0",
+"text": "Send the banner up to the Library."
+},
+{
+"key": "47d919020257",
+"text": "The banner reached the clouds."
+},
+{
+"key": "3c90461ca924",
+"text": "Push the tag to origin."
+},
+{
+"key": "cdad7a683a0f",
+"text": "Now send the herald: announce v1.1 to the whole realm from the Library."
+},
+{
+"key": "a95bbaec44d6",
+"text": "The herald's horn rings. v1.1 is released!"
+},
+{
+"key": "9f927fb684b1",
+"text": "A release is made with gh: gh release create, with the tag's name."
+},
+{
+"key": "0a1cfd391f5b",
+"text": "Everyone knows v1.1 exists. But knowing about a spell isn't the same as casting it..."
+},
+{
+"key": "4621ff3604dc",
+"text": "Mark this page as v1.2."
+},
+{
+"key": "abf8fa263ba0",
+"text": "Marked."
+},
+{
+"key": "95f8f996d3ed",
+"text": "Tag v1.2."
+},
+{
+"key": "7b5fc053ada0",
+"text": "Send the banner up."
+},
+{
+"key": "e366585ffd55",
+"text": "It flies over the Library."
+},
+{
+"key": "847c04fa19bc",
+"text": "Push the tag."
+},
+{
+"key": "750033d15183",
+"text": "Have the herald announce v1.2."
+},
+{
+"key": "6339bdaaba6a",
+"text": "Announced."
+},
+{
+"key": "4e2756bd2d2c",
+"text": "gh release create v1.2."
+},
+{
+"key": "1183831ea68d",
+"text": "Now the big moment: send the latest release through the Portal, into the realm."
+},
+{
+"key": "49e8e94396c0",
+"text": "The Portal flares. v1.2 is live, and the realm is healthy!"
+},
+{
+"key": "55ad029a87d0",
+"text": "Shipping is a deploy: run the deploy workflow with gh workflow run."
+},
+{
+"key": "410bb21f8823",
+"text": "Your work is out in the world. Real people use it now. That changes everything..."
+},
+{
+"key": "46219d29f8e0",
+"text": "Send your spell's path up to the Library."
+},
+{
+"key": "6ec024427faa",
+"text": "Your path is in the clouds."
+},
+{
+"key": "d6fcc6318cdd",
+"text": "Push your branch with -u."
+},
+{
+"key": "c7dc54273914",
+"text": "Ask the Council to take your spell."
+},
+{
+"key": "ee3aea974111",
+"text": "Proposed. The wardens begin their trials..."
+},
+{
+"key": "60545cea72e0",
+"text": "Open a pull request."
+},
+{
+"key": "0fa59fe0299d",
+"text": "The wardens found a curse inside spell.js! Read it, rewrite it without the curse, and seal it."
+},
+{
+"key": "78f67e9ea9d2",
+"text": "The curse is gone from your path."
+},
+{
+"key": "a1d82c398513",
+"text": "Overwrite spell.js (echo \"power = 9\" > spell.js), add it and commit."
+},
+{
+"key": "ecf72a287545",
+"text": "Send the fix up so the wardens can test again."
+},
+{
+"key": "cee32790ba63",
+"text": "The trials run again..."
+},
+{
+"key": "c3b0ae0496d0",
+"text": "Push again."
+},
+{
+"key": "204c524eb343",
+"text": "The trials passed and Sam approved. Let the Council take it."
+},
+{
+"key": "bcf8074eaff0",
+"text": "Merged. The wardens nod."
+},
+{
+"key": "9254e23bc2e4",
+"text": "Merge the PR with gh."
+},
+{
+"key": "6cf58048b54e",
+"text": "Tests catch curses before they reach the realm. Usually."
+},
+{
+"key": "0e63c295cbef",
+"text": "Look at the herald's list of releases, and send the last good one back through the Portal."
+},
+{
+"key": "def80dbb6144",
+"text": "v1.0 is live again. The realm breathes. Now you can hunt the curse calmly."
+},
+{
+"key": "026f43907e8d",
+"text": "Deploy an older release: gh workflow run deploy -f version=..."
+},
+{
+"key": "c745b7c829d2",
+"text": "Rolling back buys time. Fixing it properly comes next."
+},
+{
+"key": "944845985fde",
+"text": "Write .env on the journal's list of forbidden things."
+},
+{
+"key": "dfa3e67593f2",
+"text": "The journal will pretend .env doesn't exist."
+},
+{
+"key": "897c10fbc02b",
+"text": "That list is the file .gitignore. Write .env into it with echo."
+},
+{
+"key": "de56364b21f5",
+"text": "Now gather everything and seal it. The secret will stay behind."
+},
+{
+"key": "22cc06b95a72",
+"text": "Sealed, and the dragon key is nowhere in the journal."
+},
+{
+"key": "df6fd3d0865e",
+"text": "add . then commit. Ignored files are skipped."
+},
+{
+"key": "fe6a8f0fd826",
+"text": "Secrets stay in your pocket, never in the journal."
+},
+{
+"key": "f4f8e04d3172",
+"text": "Find the page that fixes the bridge on the wild path, and copy only that page into your story."
+},
+{
+"key": "a0d9080aedef",
+"text": "Just the fix, nothing wild. The bridge rises."
+},
+{
+"key": "2288d42511b9",
+"text": "Copy one commit onto your branch: cherry-pick its hash. log --all shows it."
+},
+{
+"key": "98b83d405a9d",
+"text": "Take the good, leave the chaos."
+},
+{
+"key": "b3328cf4c46e",
+"text": "Start an urgent side path for the fix."
+},
+{
+"key": "e59c241e7358",
+"text": "On the fix path."
+},
+{
+"key": "5427a821b858",
+"text": "switch -c hotfix."
+},
+{
+"key": "42eed6f10f28",
+"text": "Rewrite spell.js without the curse, and seal it."
+},
+{
+"key": "ffcbd406dfc7",
+"text": "Fixed and sealed."
+},
+{
+"key": "4d33115ca72e",
+"text": "echo a clean spell.js, add, commit."
+},
+{
+"key": "dad99c8e34cc",
+"text": "Bring the fix back into the main story."
+},
+{
+"key": "87efcab4cd57",
+"text": "Main is clean again."
+},
+{
+"key": "f221915c9471",
+"text": "switch main, merge hotfix."
+},
+{
+"key": "efa2e095a5c0",
+"text": "Send the main story up to the Library."
+},
+{
+"key": "9d4b2ce2edaa",
+"text": "The Library has the fix."
+},
+{
+"key": "fe1a920853ff",
+"text": "Push main."
+},
+{
+"key": "0bdc2a78be5b",
+"text": "Raise a banner for the fix: v2.0.1."
+},
+{
+"key": "4af81dc1831a",
+"text": "v2.0.1 raised."
+},
+{
+"key": "ae2280a81265",
+"text": "Tag v2.0.1."
+},
+{
+"key": "ceddf1afe5f3",
+"text": "It flies."
+},
+{
+"key": "a0d5cb7c3254",
+"text": "Herald, announce v2.0.1!"
+},
+{
+"key": "b7c52f0b2a58",
+"text": "gh release create v2.0.1."
+},
+{
+"key": "6ce0025eb12c",
+"text": "Through the Portal. Save the realm."
+},
+{
+"key": "32b01c11e7cb",
+"text": "The curse lifts. The realm is whole!"
+},
+{
+"key": "b21462e5486c",
+"text": "gh workflow run deploy."
+},
+{
+"key": "3f75ae52a0a7",
+"text": "From an empty journal to saving a realm. You are a true keeper of the code."
+},
+{
+"key": "66cd6d497e92",
+"text": "You scribbled a secret in the main book, but it belongs to the quest. Your unsealed ink travels with you, if you go now."
+},
+{
+"key": "4cba7a930f64",
+"text": "In the quest room, and the ink came along."
+},
+{
+"key": "67eb340e3cf6",
+"text": "Unsealed changes follow you when you change branch, if nothing clashes."
+},
+{
+"key": "ef22d5beddaa",
+"text": "Seal the note here, in the quest's pages."
+},
+{
+"key": "7a61e50d9968",
+"text": "Sealed in the quest."
+},
+{
+"key": "2027b7d29370",
+"text": "Stage the note and commit it on this branch."
+},
+{
+"key": "91dc936fa00b",
+"text": "The main book must stay exactly as it was."
+},
+{
+"key": "0a323b481000",
+"text": "Main untouched."
+},
+{
+"key": "edf24694d67d",
+"text": "Don't commit on main."
+},
+{
+"key": "302ab298d8f0",
+"text": "Leave no loose ink behind."
+},
+{
+"key": "f20534f98400",
+"text": "Not a drop left."
+},
+{
+"key": "a8460590dfd2",
+"text": "Nothing staged or modified should remain."
+},
+{
+"key": "4d737d51d1a9",
+"text": "The note found its room, and the main tale never knew."
+},
+{
+"key": "89f48e7d0526",
+"text": "Unwrite the curse, but only the curse. And the Library forbids tearing out pages it holds."
+},
+{
+"key": "9218d6ff5731",
+"text": "The curse is gone."
+},
+{
+"key": "49dd4a1bf1ec",
+"text": "Undo one commit from the middle with a new commit. Count back from HEAD."
+},
+{
+"key": "9482eadd5dfb",
+"text": "The tower must still stand."
+},
+{
+"key": "dd90e0beafdb",
+"text": "The tower stands."
+},
+{
+"key": "e7528bf2a2e4",
+"text": "Undo only the curse commit, not the tower."
+},
+{
+"key": "30a681cfc6b5",
+"text": "No page torn out."
+},
+{
+"key": "aef68a400955",
+"text": "History kept whole."
+},
+{
+"key": "a92306bb1082",
+"text": "Don't reset: revert."
+},
+{
+"key": "12e126f1b523",
+"text": "Now let the Library hear of it."
+},
+{
+"key": "dec61c5bd529",
+"text": "The Library agrees."
+},
+{
+"key": "e138ddf8668b",
+"text": "Push."
+},
+{
+"key": "c347039c6666",
+"text": "Two wrongs undone by one honest page."
+},
+{
+"key": "460d21960e60",
+"text": "Raise the banner where the stable spell was written, one page before where you stand."
+},
+{
+"key": "7ad9800149f2",
+"text": "The banner flies over the stable spell."
+},
+{
+"key": "a2da3f1bbc81",
+"text": "A tag can point at any commit: name it after the tag. One before HEAD."
+},
+{
+"key": "7c86793b52fc",
+"text": "Everyone can see it."
+},
+{
+"key": "00d2dce6fabd",
+"text": "Push that tag to origin."
+},
+{
+"key": "e31bf574be3a",
+"text": "A version is a promise. You made it about the right moment."
+},
+{
+"key": "e26ee95facca",
+"text": "Copy the bridge fix into main. Read the wild path's pages first, and count back carefully."
+},
+{
+"key": "ba9b08145747",
+"text": "The bridge rises, and no chaos came with it."
+},
+{
+"key": "5938a81f8337",
+"text": "cherry-pick a single commit. wild~2 is two before wild's tip."
+},
+{
+"key": "e975bacad09e",
+"text": "Now the lantern, alone."
+},
+{
+"key": "188d1d742dc3",
+"text": "The lantern glows."
+},
+{
+"key": "c59c54289598",
+"text": "cherry-pick the commit one before wild's tip."
+},
+{
+"key": "d2212d1ec661",
+"text": "Stay with the main story."
+},
+{
+"key": "3ce47d189ce1",
+"text": "Main holds them both."
+},
+{
+"key": "93f7d971174e",
+"text": "Be on main."
+},
+{
+"key": "fcd10f1673e4",
+"text": "Not a trace of chaos."
+},
+{
+"key": "e6774f3afd9c",
+"text": "Clean."
+},
+{
+"key": "485bca0db07a",
+"text": "wild.js must not be on main."
+},
+{
+"key": "e261dae1ea7d",
+"text": "The council is pleased. You have solved every riddle of the deep."
+},
+{
+"key": "15a48ccaf067",
+"text": "The page is unwritten. Its words lie loose on your desk."
+},
+{
+"key": "656b3881b5af",
+"text": "Move main back one commit but keep the files: reset (not --hard)."
+},
+{
+"key": "e29669d01817",
+"text": "Seal the spell again, but tell the journal never to look at the key."
+},
+{
+"key": "c3fa1f5b8b2c",
+"text": "The spell is sealed, the key hidden."
+},
+{
+"key": "e76109134866",
+"text": "Write .env into .gitignore, then add and commit."
+},
+{
+"key": "6b3a5e92d09b",
+"text": "The journal must know to ignore the key forever."
+},
+{
+"key": "0c73824e3354",
+"text": "The key is invisible to the journal."
+},
+{
+"key": "23a50b8b1e19",
+"text": ".gitignore must list .env."
+},
+{
+"key": "af0d3b8a2a99",
+"text": "Now the Library may have the spell."
+},
+{
+"key": "bc43f24a9efc",
+"text": "Safe in the Library."
+},
+{
+"key": "d8f860a90b02",
+"text": "A secret caught before it flew. The best kind of mistake."
+},
+{
+"key": "f6341a7ce14d",
+"text": "The Library won't take your page until you've read Sam's. Bring Sam's tale down and weave it into yours."
+},
+{
+"key": "1ca68730cebf",
+"text": "Both tales are woven together."
+},
+{
+"key": "e711ace3b137",
+"text": "Fetch and merge in one move: pull."
+},
+{
+"key": "576ba162a4ba",
+"text": "Your lantern must stay."
+},
+{
+"key": "72b541f9dc5f",
+"text": "The lantern still glows."
+},
+{
+"key": "c26a3877c3d4",
+"text": "Pulling keeps your commit."
+},
+{
+"key": "851c70660120",
+"text": "Now send the woven tale up."
+},
+{
+"key": "b4264a53f4ab",
+"text": "Two paths crossed, and the story grew from both."
+},
+{
+"key": "95db096ec992",
+"text": "Gather only the finished page into the satchel, and seal it."
+},
+{
+"key": "48855b28fdcd",
+"text": "Only the fix is sealed."
+},
+{
+"key": "fb54ace63183",
+"text": "Stage one file by name, then commit."
+},
+{
+"key": "5b3dd6fd02c8",
+"text": "Your half-written notes must stay unsealed, still on your desk."
+},
+{
+"key": "c92853cd2ba9",
+"text": "The draft waits for another day."
+},
+{
+"key": "d75676ae74b8",
+"text": "Don't stage notes.md."
+},
+{
+"key": "52438c48b5e6",
+"text": "Send the fix up."
+},
+{
+"key": "9347c8917269",
+"text": "Sent, and the draft stays home."
+},
+{
+"key": "a9d5afeead16",
+"text": "Send what's ready, keep what isn't. A scribe's best habit."
+},
+{
+"key": "f08d0a5814a3",
+"text": "First, stop the fire: put the last good version back in the realm."
+},
+{
+"key": "bc2534aedcaf",
+"text": "v1.0 is live. The realm breathes."
+},
+{
+"key": "4f1cfc216b89",
+"text": "Run the deploy workflow with version=v1.0."
+},
+{
+"key": "7807bcefd718",
+"text": "Now unwrite the cursed page, with a new honest page."
+},
+{
+"key": "282ad69b5527",
+"text": "The curse is undone."
+},
+{
+"key": "3d663bc4a0cc",
+"text": "Revert HEAD."
+},
+{
+"key": "b1607d118eca",
+"text": "Let the Library hear of it."
+},
+{
+"key": "5cb2c29f8c55",
+"text": "Raise a new banner, v2.1, where you stand."
+},
+{
+"key": "85673e48f23a",
+"text": "v2.1 flies."
+},
+{
+"key": "d7a021ba574d",
+"text": "Tag v2.1."
+},
+{
+"key": "18947cde59c4",
+"text": "Everyone sees v2.1."
+},
+{
+"key": "cab9eed0a8b5",
+"text": "Herald it, and send it to the realm."
+},
+{
+"key": "3aa195d41010",
+"text": "v2.1 is live and healthy."
+},
+{
+"key": "137caf33f56c",
+"text": "Release create v2.1, then deploy version=v2.1."
+},
+{
+"key": "9a8cedda83f6",
+"text": "Every riddle of the deep, solved. The realm is safe, and so is your history."
+},
+{
+"key": "0fb7ef85ce14",
+"text": "Send v1.1 through the small portal first, into the test realm, and watch it live there."
+},
+{
+"key": "76545f08b5e0",
+"text": "v1.1 runs well in the test realm."
+},
+{
+"key": "1271522409c9",
+"text": "Run the deploy workflow with version=v1.1 and env=staging."
+},
+{
+"key": "9b932caa49a2",
+"text": "Proven. Now open the great portal to the real realm."
+},
+{
+"key": "653d8a4ad385",
+"text": "v1.1 lives in production."
+},
+{
+"key": "dddca8be6075",
+"text": "Deploy v1.1 with env=production."
+},
+{
+"key": "f4cfd8b80bc9",
+"text": "Test realm first, real realm second. That's how keepers sleep at night."
+},
+{
+"key": "fdaac6e95e6c",
+"text": "Try v1.1 in the test realm and see what happens."
+},
+{
+"key": "fa18cc84cf93",
+"text": "The test realm burns, and the real one never felt a thing."
+},
+{
+"key": "d32916423971",
+"text": "Deploy v1.1 to staging."
+},
+{
+"key": "ac280ad7f6eb",
+"text": "Unwrite the risky spell with an honest new page."
+},
+{
+"key": "1f44f89c6a64",
+"text": "The curse is gone from the journal."
+},
+{
+"key": "7cdcb275cfa4",
+"text": "Send it to the Library."
+},
+{
+"key": "983098d26c2a",
+"text": "Raise a new banner, v1.2, and send it up."
+},
+{
+"key": "a9786cef1494",
+"text": "v1.2 flies."
+},
+{
+"key": "4edeff9bd9f6",
+"text": "Tag v1.2 and push the tag."
+},
+{
+"key": "e219923d973a",
+"text": "Herald v1.2."
+},
+{
+"key": "e41db6a0728f",
+"text": "v1.2 is announced."
+},
+{
+"key": "5fc5902ac0a9",
+"text": "Create a release for v1.2."
+},
+{
+"key": "4eefc4d61c0a",
+"text": "Prove v1.2 in the test realm."
+},
+{
+"key": "47a3245b265d",
+"text": "Healthy in staging."
+},
+{
+"key": "7fa0d485e034",
+"text": "Deploy v1.2 to staging."
+},
+{
+"key": "7ba092fea236",
+"text": "Promote it."
+},
+{
+"key": "4a8b56466523",
+"text": "v1.2 lives in production."
+},
+{
+"key": "8a4fe3ba64ae",
+"text": "Deploy v1.2 to production."
+},
+{
+"key": "38b86b09996e",
+"text": "Staging caught the curse before anyone else could. That's its whole job."
+},
+{
+"key": "fbce1f96eac6",
+"text": "Place the dragon key in the Library's sealed vault, not in any page."
+},
+{
+"key": "7e65cba3c675",
+"text": "The key is sealed in the vault. No page will ever show it."
+},
+{
+"key": "4c8a9c093d58",
+"text": "Set a repository secret named DRAGON_KEY with gh secret set."
+},
+{
+"key": "e757c0de7de2",
+"text": "Now the deploy can unlock the gate. Send v1.1."
+},
+{
+"key": "6f64f82889d9",
+"text": "v1.1 is live, and the key never left the vault."
+},
+{
+"key": "40ad720f223e",
+"text": "Deploy v1.1."
+},
+{
+"key": "9c427d633fef",
+"text": "Keys in the vault, spells in the journal. Never mix the two."
+},
+{
+"key": "027e86a23980",
+"text": "Raise the v2.0 banner and send it up."
+},
+{
+"key": "4a2cc01a36d9",
+"text": "v2.0 flies over the Library."
+},
+{
+"key": "5f69b3e537d4",
+"text": "Tag v2.0, push the tag."
+},
+{
+"key": "bd9d5ca4e178",
+"text": "Herald v2.0."
+},
+{
+"key": "2379506c0829",
+"text": "Create the v2.0 release."
+},
+{
+"key": "084350a3728f",
+"text": "The gate needs its key in the vault."
+},
+{
+"key": "865ed4d70919",
+"text": "Key sealed."
+},
+{
+"key": "a0922ffec65e",
+"text": "gh secret set DRAGON_KEY."
+},
+{
+"key": "a4e492ff7bfe",
+"text": "Prove it in the test realm."
+},
+{
+"key": "be846be5e849",
+"text": "Staging is healthy."
+},
+{
+"key": "e4de3926b86b",
+"text": "Deploy v2.0 to staging."
+},
+{
+"key": "d50f87e3a882",
+"text": "Open the great hall."
+},
+{
+"key": "adea72cd45ce",
+"text": "The realm is open!"
+},
+{
+"key": "79c26673b728",
+"text": "Deploy v2.0 to production."
+},
+{
+"key": "44452c6a5f19",
+"text": "From an empty journal to a realm you can ship to safely. You are a keeper of releases now."
+}
+]

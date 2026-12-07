@@ -1,0 +1,238 @@
+[
+ {
+  "key": "88cb45c821e1",
+  "text": "The narrator is with you."
+ },
+ {
+  "key": "7738eafc2f11",
+  "text": "Git + Ai 1. The Familiar's Room. The keepers have a new helper: a familiar, a spirit that writes spells as fast as you can ask for them. It is quick, and it is sometimes wrong. So it never works in your journal. It gets a room of its own."
+ },
+ {
+  "key": "d66e442dcac9",
+  "text": "Summon the familiar into a room of its own, and ask it for a lantern."
+ },
+ {
+  "key": "7df13edee8d4",
+  "text": "In its own room, on its own branch, the familiar wrote a lantern. Your pages are untouched."
+ },
+ {
+  "key": "a11581671a1e",
+  "text": "Run claude with -w lantern: a worktree named lantern, on branch worktree-lantern."
+ },
+ {
+  "key": "08a8cfc8086e",
+  "text": "Never trust a spell you haven't read. See what changed in its room."
+ },
+ {
+  "key": "e95503fe9187",
+  "text": "One new page: a lantern. No curse. It looks good."
+ },
+ {
+  "key": "c9bf058582e1",
+  "text": "git diff worktree-lantern."
+ },
+ {
+  "key": "2fbe1f6b1002",
+  "text": "Bring the familiar's work home to your main tale."
+ },
+ {
+  "key": "49c08bd6ab69",
+  "text": "The lantern lights the main path."
+ },
+ {
+  "key": "0cbb0f5b4812",
+  "text": "Merge worktree-lantern."
+ },
+ {
+  "key": "dcb77eb81354",
+  "text": "Close the familiar's room. Its branch stays in the journal."
+ },
+ {
+  "key": "ba352454ade7",
+  "text": "The room is gone, the lantern stays."
+ },
+ {
+  "key": "13704694d31f",
+  "text": "git worktree remove .claude/worktrees/lantern."
+ },
+ {
+  "key": "591d7b095880",
+  "text": "A room of its own, then your review, then a merge. That's how you work with a familiar."
+ },
+ {
+  "key": "7ba0ee2b70d1",
+  "text": "Git + Ai 2. Checkpoints. You've drawn a new map, and it isn't sealed yet. The familiar wants to help, right here in your folder. Seal your own work first. A sealed page is a place you can always come back to."
+ },
+ {
+  "key": "d07f32c16d2f",
+  "text": "Seal your map as a checkpoint before anyone else touches it."
+ },
+ {
+  "key": "4a95ca7a99f8",
+  "text": "Checkpoint sealed. Whatever happens next, this page is safe."
+ },
+ {
+  "key": "e22e8647a18e",
+  "text": "Add everything, then commit with a message like checkpoint."
+ },
+ {
+  "key": "e9cd5a73d12a",
+  "text": "Now let the familiar work, right here in your folder."
+ },
+ {
+  "key": "a695b37dcf45",
+  "text": "It worked fast. Maybe too fast."
+ },
+ {
+  "key": "02f84bcf4b7a",
+  "text": "Run claude with no worktree."
+ },
+ {
+  "key": "589d5d8d1bbb",
+  "text": "Read what it changed. If it's wrong, throw it all back to your checkpoint."
+ },
+ {
+  "key": "4aecb77768e2",
+  "text": "Every cursed line is gone. Your checkpoint was waiting."
+ },
+ {
+  "key": "05a3ba242876",
+  "text": "git diff shows the curse. git restore . throws away everything since the checkpoint."
+ },
+ {
+  "key": "0f0939613482",
+  "text": "Send your checkpoint to the Library."
+ },
+ {
+  "key": "089b3203453f",
+  "text": "Safe on GitHub too."
+ },
+ {
+  "key": "16bc3f17c18d",
+  "text": "Commit before you let the familiar loose. A checkpoint turns any mess into one undo."
+ },
+ {
+  "key": "924eb26cfba4",
+  "text": "Git + Ai 3. Two Futures. The gorge has no way across. There are two ideas: a ladder, or a bridge. You don't have to choose blind. Fork the familiar's thought, and let each idea grow in its own room."
+ },
+ {
+  "key": "924470efead1",
+  "text": "Ask the familiar for the first idea, in a room of its own."
+ },
+ {
+  "key": "e09c8027d70d",
+  "text": "A ladder, in room ladder."
+ },
+ {
+  "key": "95c70a2bec01",
+  "text": "claude -w ladder."
+ },
+ {
+  "key": "607e3e338e85",
+  "text": "Fork its thought: the same memory, a new path, a second room."
+ },
+ {
+  "key": "23e91f67cad4",
+  "text": "The forked familiar built a bridge in room bridge. The first one still has its ladder."
+ },
+ {
+  "key": "66ed454e3fd0",
+  "text": "claude --continue --fork-session -w bridge."
+ },
+ {
+  "key": "bc58f9707f02",
+  "text": "Compare the two futures before you pick."
+ },
+ {
+  "key": "5b491387c838",
+  "text": "The ladder carries a curse. The bridge is sound."
+ },
+ {
+  "key": "d4db9e089a96",
+  "text": "git diff each branch: worktree-ladder, then worktree-bridge."
+ },
+ {
+  "key": "1228096a3122",
+  "text": "Bring home only the good future."
+ },
+ {
+  "key": "7393b8c014c0",
+  "text": "The bridge joins the main tale."
+ },
+ {
+  "key": "68ab4a9eeaf0",
+  "text": "Merge worktree-bridge."
+ },
+ {
+  "key": "8246d12394f5",
+  "text": "The curse came home with it. Undo that merge."
+ },
+ {
+  "key": "f91785480b4e",
+  "text": "The tale is clean again."
+ },
+ {
+  "key": "0df9b9717f6f",
+  "text": "git reset --hard HEAD~1, then merge the bridge."
+ },
+ {
+  "key": "de9366102637",
+  "text": "Two futures, two rooms, one merge. Forking costs nothing. Merging the wrong one costs a lot."
+ },
+ {
+  "key": "d142b3070b5c",
+  "text": "Git + Ai 4. The Familiar's Proposal. The main tale is guarded now. Nobody writes in it directly, not you, and not your familiar. The familiar's work goes to the council as a proposal, and the wardens test it like anyone else's."
+ },
+ {
+  "key": "a6958ce7fbad",
+  "text": "Let the familiar mend the torn scroll, in its own room."
+ },
+ {
+  "key": "7680d79bfb9c",
+  "text": "Mended, on branch worktree-scroll."
+ },
+ {
+  "key": "e886b0dd1a69",
+  "text": "claude -w scroll."
+ },
+ {
+  "key": "54963a840566",
+  "text": "Send its branch up to the Library."
+ },
+ {
+  "key": "f9b957f18b47",
+  "text": "The familiar's branch is on GitHub."
+ },
+ {
+  "key": "3b6a7e0b123b",
+  "text": "git push -u origin worktree-scroll."
+ },
+ {
+  "key": "c88744568b69",
+  "text": "Propose it to the council."
+ },
+ {
+  "key": "d2f72c72b087",
+  "text": "Proposal opened. The wardens are testing it."
+ },
+ {
+  "key": "2dc6718a1d8d",
+  "text": "gh pr create --head worktree-scroll."
+ },
+ {
+  "key": "0dc00123cbcc",
+  "text": "When the wardens pass it and the council approves, merge it."
+ },
+ {
+  "key": "c73c1f67e39b",
+  "text": "The familiar's work joins the tale, reviewed like everyone's."
+ },
+ {
+  "key": "77b7b67ffe0d",
+  "text": "gh pr merge 1."
+ },
+ {
+  "key": "1d8f1190ae4b",
+  "text": "Your familiar writes fast, git keeps it honest, and the council reviews it all. You are a guild master now."
+ }
+]

@@ -1,0 +1,90 @@
+# A Git Story: notes for Claude
+
+D&D-themed pixel puzzle platformer that teaches git (and gh, deploys, AI worktrees). Godot 4.7.2,
+GL Compatibility, 480x272 base viewport. The owner plays mostly the **web build on a phone in
+portrait**, so check every UI change in both desktop and portrait.
+
+## Where it runs
+
+- Live site (the real one): https://bigkemp.github.io/a-git-story/ served from the `gh-pages`
+  branch (built files only, plus `.nojekyll`). Pages redeploys about a minute after a push.
+- `main` holds the source. There is also an older claude.ai artifact copy; multiplayer can't work
+  there (artifact frames block WebRTC and outside WebSockets), so treat GitHub Pages as primary.
+
+## Build, test, publish
+
+    G=/path/to/Godot_v4.7.2-stable_linux.x86_64
+    $G --headless --path . --import                     # after adding assets (may segfault at exit; re-run, delete .godot/imported/*-XXXXXX temp files)
+    $G --headless -s tests/test_git_repo.gd              # unit checks for the fake git/gh engine
+    bash tools/build_web.sh $G <out dir>                 # web export, packed (wasm gz+base64 .txt, pck base64 .txt)
+    bash tools/deploy_pages.sh $G                        # build + push to gh-pages
+
+- `tools/web_shell.html` is the custom HTML shell: pixel loading screen (monotonic progress bar),
+  boot error box, DOM paste/code boxes (`window.gitStory`), and the party transport
+  (`window.gitStoryRoom`). Edit it, not the generated index.html.
+- Screenshots: `xvfb-run -a $G --path . --resolution 412x892 -- --capture --only=N --touch --portrait`
+  (or `960x544 ... --desktop`). `--resolution` must come before `--`. See `tools/capture.gd` for N:
+  1..48 play a level with the bot, -3 party wizard, -8 spellbook, -14 title, -15 HUD + results screens.
+  Shots land in `~/.local/share/godot/app_userdata/A Git Story/shots/`.
+- Browser smoke tests: `tools/smoke/README.md`.
+- Bump the version label in `scripts/ui/title_screen.gd` ("VERSION 0.xx - ...") with each release.
+
+## Layout
+
+- `scripts/main.gd`: screen flow (title, map, level, results, credits, party).
+- `scripts/game/levels.gd`: all 48 levels. 1-20 story chapters (`STORY`), 21-32 dungeon trials
+  (`TRIALS_FROM`, replays of 1-12 with par), 33-40 riddles (`RIDDLES_FROM`, spell budget,
+  outcome steps), 41-44 deploy academy (`ACADEMY_FROM`), 45-48 GIT + AI (`GUILD_FROM`, `claude -w`,
+  worktrees). `_chain`, `_riddle`, `_academy` build the later ones.
+- `scripts/game/story.gd`: every narrator line (chapter intros, per step [nudge, done, clue], win).
+- `scripts/game/git_repo.gd`: the simulated git/gh/claude command engine.
+- `scripts/game/level.gd`: gameplay, posts (>_), building bridges, narration triggers.
+- `scripts/ui/`: hud (floating narrator text, no goal box/timer by request), terminal, title
+  (campfire scene + block logo), spellbook (heavy tome), results (tome sized to content),
+  party_screen (3-step wizard), touch_controls, pause_menu.
+- `scripts/core/`: `net.gd` (party), `sfx.gd` (music/sfx/voice), `save.gd`.
+- Art is drawn in code (`scripts/art/`), character sprites baked by `tools/chars/bake.js` into
+  `assets/chars/` + `scripts/art/char_layout.gd`. Music/SFX rendered by `tools/make_audio.py`.
+
+## Multiplayer
+
+- Up to 10 players, Race (everyone plays their own copy, rivals as coloured shadows) or Co-op
+  (shared casts). Host picks only the mode; START locks the room; friends mirror the host's
+  menu/map and can only LEAVE PARTY.
+- Web transport: public MQTT-over-WebSocket brokers (hivemq, emqx, mosquitto), chosen by
+  `code % 3`; tiny MQTT client in `tools/web_shell.html` (`_relayJoin`). Each player publishes a
+  retained JSON state to `agitstory/v1/<5-digit code>/p/<id>` (empty last-will clears it),
+  heartbeat 2 s, peers dropped after 9 s silence, auto-reconnect. The GDScript side (`net.gd`,
+  transport "room") only sees `join/set/peers`. The backend is still named 'peer' in JS.
+  Direct WebRTC/PeerJS was dropped: its free TURN relays are dead, so phones on different
+  networks couldn't connect. Test locally with `?relay=ws%3A%2F%2F127.0.0.1%3A9001`.
+- Desktop builds also have ENet LAN (port 24565) and the old long-code WebRTC path.
+
+## Narrator voice
+
+- ElevenLabs voice 6sFKzaJr574YWVu4UuJF (Cornelius), model eleven_multilingual_v2.
+  Clip for a line: `assets/voice/<md5(text)[:12]>.mp3` (64 kbps mono) + optional word timings
+  `<key>.json` (estimate with `tools/voice/timing.py <mp3> "<text>" <key>`). No clip = device TTS.
+- `tools/voice/lines.json` = all lines (regenerate: `$G --headless --path . -s tools/voice/dump_lines.gd`).
+  `tools/voice/missing.json` = the 59 lines with no clip yet (mostly GIT + AI chapters 45-48 and
+  "The narrator is with you."). Changing any narrator text orphans its clip.
+- `tools/voice/check_clips.py` transcribes every clip (pocketsphinx) to catch clips holding the
+  wrong words. ASR is noisy on short lines; look for a neighbour line's words.
+- Mix (`sfx.gd`): voice +4 dB, music -14 dB, sfx about -5 dB; music/sfx duck while the narrator
+  talks. **Never create audio buses at runtime**: the web build goes silent (happened in v0.77).
+- The narrator jumps to the newest line if the player outpaces it (`hud.narrate`).
+- The web pck is close to big; keep an eye on size when adding clips.
+
+## Owner's preferences
+
+- Theme D&D; narrator hints imply the command with adventure metaphors, never name it at first.
+- No prologue or long cutscenes (cutscenes off: `main.SHOW_CUTSCENES`); short blurbs on the map.
+- No timer anywhere; no goal box; the GitHub URL only on the in-world sign.
+- Wants things to just work on a real phone; don't ask many questions, ship and show screenshots.
+
+## Open items
+
+- Two real phones on different networks haven't been tested together on the MQTT relay yet.
+- 59 narrator lines need ElevenLabs clips (`tools/voice/missing.json`).
+- SHARE and haptics untested on a real phone.
+- Dungeon trials still award 3 stars for beating a par time (owner said time doesn't matter; ask).
