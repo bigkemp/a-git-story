@@ -61,6 +61,14 @@ var remote_tags := {}
 var releases: Array = []
 var deployed := ""
 var deploys: Array = []
+## The test realm: deploys go here first when the production realm is protected.
+var staging := ""
+var staging_deploys: Array = []
+## Production only takes a version that is already live and healthy on staging.
+var gate_staging := false
+## Repository secrets the deploy needs (names), and the ones set so far.
+var needs_secret := ""
+var secrets: Array = []
 ## A file containing this word is "cursed": CI checks fail and the deployed realm breaks.
 const BUG := "CURSE"
 
@@ -142,6 +150,11 @@ func copy() -> GitRepo:
 	g.releases = releases.duplicate()
 	g.deployed = deployed
 	g.deploys = deploys.duplicate()
+	g.staging = staging
+	g.staging_deploys = staging_deploys.duplicate()
+	g.gate_staging = gate_staging
+	g.needs_secret = needs_secret
+	g.secrets = secrets.duplicate()
 	return g
 
 
@@ -182,6 +195,11 @@ func setup(s: Dictionary) -> void:
 		for f in c.files:
 			ltree[f] = c.files[f]
 		branches[lb] = _new_commit(c.msg, [branches[lb]], ltree)
+	gate_staging = s.get("gate_staging", false)
+	needs_secret = s.get("needs_secret", "")
+	for r in s.get("releases", []):
+		if not r in releases:
+			releases.append(r)
 	head = s.get("head", BRANCH)
 	var tree2 := head_tree()
 	index = tree2.duplicate()
@@ -1652,6 +1670,22 @@ func _gh(args: Array) -> bool:
 		return _release(args.slice(1))
 	if args[0] == "workflow":
 		return _workflow(args.slice(1))
+	if args[0] == "secret":
+		if args.size() > 1 and args[1] == "set" and args.size() > 2:
+			var name := str(args[2]).to_upper()
+			if not name in secrets:
+				secrets.append(name)
+			_say("✓ Set Actions secret %s for you/%s" % [name, PROJECT], "ok")
+			_builds.append({"kind": "secret", "name": name})
+			return true
+		if args.size() > 1 and args[1] == "list":
+			for n in secrets:
+				_say("%s  Updated just now" % n, "hint")
+			if secrets.is_empty():
+				_say("no secrets found")
+			return true
+		_say("usage: gh secret set <NAME>  |  gh secret list", "err")
+		return false
 	if args[0] == "run" and args.size() > 1 and args[1] == "list":
 		for d in deploys:
 			_say("✓ deploy  %s" % d, "hint")
@@ -2070,9 +2104,15 @@ func _workflow(args: Array) -> bool:
 		_say("usage: gh workflow run deploy [-f version=<tag>]", "err")
 		return false
 	var version := ""
+	var env := "production"
 	for i in args.size():
 		if args[i] in ["-f", "-F", "--field"] and i + 1 < args.size() and str(args[i + 1]).begins_with("version="):
 			version = str(args[i + 1]).get_slice("=", 1)
+		if args[i] in ["-f", "-F", "--field"] and i + 1 < args.size() and str(args[i + 1]).begins_with("env="):
+			env = str(args[i + 1]).get_slice("=", 1)
+	if not env in ["production", "staging"]:
+		_say("could not deploy: no environment named %s (try staging or production)" % env, "err")
+		return false
 	if version == "":
 		if releases.is_empty():
 			_say("could not deploy: there are no releases yet", "err")
@@ -2083,9 +2123,29 @@ func _workflow(args: Array) -> bool:
 		_say("could not deploy: no release named %s" % version, "err")
 		_say("hint: releases: %s" % (", ".join(releases) if not releases.is_empty() else "none yet"), "hint")
 		return false
+	if needs_secret != "" and not needs_secret in secrets:
+		_say("✓ Created workflow_dispatch event for deploy.yml at %s" % version, "ok")
+		_say("deploy: building %s... X failed: secret %s is not set" % [version, needs_secret], "err")
+		_say("hint: the realm needs its key. Store it on GitHub, never in the code: gh secret set %s" % needs_secret, "hint")
+		return false
+	if env == "production" and gate_staging and (staging != version or cursed(remote_tags[version])):
+		_say("could not deploy: production is protected.", "err")
+		_say("hint: %s must be live and healthy on staging first: gh workflow run deploy -f version=%s -f env=staging" % [version, version], "hint")
+		return false
+	var bad := cursed(remote_tags[version])
+	if env == "staging":
+		staging = version
+		staging_deploys.append(version)
+		_say("✓ Created workflow_dispatch event for deploy.yml at %s (staging)" % version, "ok")
+		_say("deploy: %s is on staging, the test realm." % version)
+		if bad:
+			_say("staging: the test realm reports errors! %s is cursed. Good thing it isn't production." % version, "err")
+		else:
+			_say("staging: %s is healthy. Safe to promote to production." % version, "ok")
+		_builds.append({"kind": "deploy", "version": version, "ok": not bad, "env": "staging"})
+		return true
 	deployed = version
 	deploys.append(version)
-	var bad := cursed(remote_tags[version])
 	_say("✓ Created workflow_dispatch event for deploy.yml at %s" % version, "ok")
 	_say("deploy: building %s... shipping to the realm..." % version)
 	if bad:

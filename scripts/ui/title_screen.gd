@@ -77,7 +77,7 @@ func _show_title() -> void:
 
 
 ## The chapter list comes in pages: the story, the shipping chapters, and the dungeon trials.
-const PAGES := [["THE STORY", 1, 12], ["SHIPPING", 13, 20], ["THE DUNGEON", 21, 32], ["THE DEEP RIDDLES", 33, 40]]
+const PAGES := [["THE STORY", 1, 12], ["SHIPPING", 13, 20], ["THE DUNGEON", 21, 32], ["THE DEEP RIDDLES", 33, 40], ["DEPLOY ACADEMY", 41, 44]]
 var _page := 0
 var _shown: Array = []
 
@@ -90,7 +90,9 @@ func _show_levels() -> void:
 		var n: int = int(l[0])
 		# Each part of the story has its own colour; the dungeon is torchlit stone.
 		var tint: Color = [Pal.GREEN, Pal.PURPLE, Pal.PURPLE, Pal.TEAL, Pal.BLUE, Pal.RED, Pal.LILAC, Pal.YELLOW, Pal.ORANGE, Pal.GOLD, Pal.SKY_BLUE, Pal.LILAC][(n - 1) % 12]
-		if n >= Levels.RIDDLES_FROM:
+		if n >= Levels.ACADEMY_FROM:
+			tint = [Pal.TEAL, Pal.GREEN, Pal.GOLD, Pal.SKY_BLUE][(n - Levels.ACADEMY_FROM) % 4]
+		elif n >= Levels.RIDDLES_FROM:
 			tint = Pal.PURPLE if n % 2 == 0 else Pal.TEAL
 		elif n >= Levels.TRIALS_FROM:
 			tint = Pal.RUST if n % 2 == 0 else Pal.STONE_LIGHT
@@ -127,6 +129,8 @@ func _show_levels() -> void:
 static func is_unlocked(id: int) -> bool:
 	if id > Levels.COUNT:
 		return false
+	if id >= Levels.ACADEMY_FROM:
+		return Save.best_stars(Levels.STORY if id == Levels.ACADEMY_FROM else id - 1) > 0
 	if id >= Levels.RIDDLES_FROM:
 		return Save.best_stars(12 if id == Levels.RIDDLES_FROM else id - 1) > 0
 	if id >= Levels.TRIALS_FROM:
@@ -171,9 +175,10 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 	var id: int = l[0]
 	var cx := b.size.x * 0.5
 	var trial := id >= Levels.TRIALS_FROM
-	var riddle := id >= Levels.RIDDLES_FROM
-	PixelFont.draw_centered(b, cx, 4, "RIDDLE" if riddle else "TRIAL" if trial else "CHAPTER", Color(Pal.WHITE, 0.6) if not b.disabled else Pal.STONE_LIGHT)
-	PixelFont.draw_centered(b, cx, 13, str(id - Levels.RIDDLES_FROM + 1 if riddle else id - Levels.TRIALS_FROM + 1 if trial else id), Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 3, Pal.INK)
+	var academy := id >= Levels.ACADEMY_FROM
+	var riddle := id >= Levels.RIDDLES_FROM and not academy
+	PixelFont.draw_centered(b, cx, 4, "ACADEMY" if academy else "RIDDLE" if riddle else "TRIAL" if trial else "CHAPTER", Color(Pal.WHITE, 0.6) if not b.disabled else Pal.STONE_LIGHT)
+	PixelFont.draw_centered(b, cx, 13, str(id - Levels.ACADEMY_FROM + 1 if academy else id - Levels.RIDDLES_FROM + 1 if riddle else id - Levels.TRIALS_FROM + 1 if trial else id), Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 3, Pal.INK)
 	var words: PackedStringArray = (l[1] as String).split(" ")
 	for i in words.size():
 		PixelFont.draw_centered(b, cx, 38 + i * 10, words[i], Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 1, Pal.INK)
@@ -220,11 +225,11 @@ func _draw() -> void:
 		var bob := round(sin(_time * 1.6) * 2.0)
 		if Layout.portrait:
 			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 3)
-			PixelFont.draw_centered(self, vp.x * 0.5, 76, "20 chapters, 12 trials, 8 riddles,", Pal.LILAC, 1, Pal.INK)
-			PixelFont.draw_centered(self, vp.x * 0.5, 86, "written in git commands", Pal.LILAC, 1, Pal.INK)
+			PixelFont.draw_centered(self, vp.x * 0.5, 76, "20 chapters, 12 trials, 8 riddles", Pal.LILAC, 1, Pal.INK)
+			PixelFont.draw_centered(self, vp.x * 0.5, 86, "and a deploy academy", Pal.LILAC, 1, Pal.INK)
 		else:
 			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 4)
-			PixelFont.draw_centered(self, vp.x * 0.5, 82, "20 chapters, 12 dungeon trials and 8 riddles, written in git", Pal.LILAC, 1, Pal.INK)
+			PixelFont.draw_centered(self, vp.x * 0.5, 82, "20 chapters, 12 trials, 8 riddles and a deploy academy", Pal.LILAC, 1, Pal.INK)
 		# Tiny commit graph under the title.
 		var colors := [Pal.GREEN, Pal.YELLOW, Pal.ORANGE, Pal.PURPLE]
 		for i in 4:
@@ -242,12 +247,12 @@ func _draw() -> void:
 			var info: String = _shown[i][2]
 			var lid: int = int(_shown[i][0])
 			if _buttons[i].disabled:
-				info = "finish chapter 12 to unlock" if lid == Levels.RIDDLES_FROM else ("solve the riddle before" if lid > Levels.RIDDLES_FROM else "finish chapter %d to unlock" % (lid - Levels.TRIALS_FROM + 1 if lid >= Levels.TRIALS_FROM else lid - 1))
+				info = "finish chapter 20 to unlock" if lid == Levels.ACADEMY_FROM else "finish chapter 12 to unlock" if lid == Levels.RIDDLES_FROM else ("solve the riddle before" if lid > Levels.RIDDLES_FROM else "finish chapter %d to unlock" % (lid - Levels.TRIALS_FROM + 1 if lid >= Levels.TRIALS_FROM else lid - 1))
 			var info_y := _buttons[_shown.size()].position.y - 13
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.20 - PARTY RACE", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.21 - DEPLOY ACADEMY", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.

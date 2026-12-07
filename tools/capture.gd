@@ -135,7 +135,7 @@ func _run() -> void:
 			if only == 0 or only == Levels.TRIALS_FROM + i:
 				await runs[i].call()
 		_offset = 0
-	for id in range(Levels.RIDDLES_FROM, Levels.COUNT + 1):
+	for id in range(Levels.RIDDLES_FROM, Levels.COUNT + 1):  # riddles and the academy
 		if only == 0 or only == id:
 			await _chain_level(id)
 	get_tree().quit()

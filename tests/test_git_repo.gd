@@ -17,6 +17,7 @@ func _init() -> void:
 	_conflict()
 	_pull_request()
 	_undo()
+	_deploy_academy()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -216,3 +217,18 @@ func _undo() -> void:
 	expect(kinds(t.run("git stash")) == ["stash"] and t.working["config.js"] == "speed = 1\n", "stash saves")
 	expect(t.run("git switch ladder").ok and t.run("git switch main").ok, "switch after stash")
 	expect(kinds(t.run("git stash pop")) == ["stash_pop"] and t.working["config.js"] == "speed = 9 // wip\n", "pop brings it back")
+
+
+
+func _deploy_academy() -> void:
+	var d := GitRepo.new()
+	d.setup({"initialized": true, "remote": true, "pushed": ["main"], "gate_staging": true, "needs_secret": "DRAGON_KEY",
+		"history": [{"msg": "first", "files": {"a.js": "a\n"}, "tag": "v1.0", "deployed": true},
+			{"msg": "cursed", "files": {"s.js": "power = CURSE\n"}, "tag": "v1.1"}]})
+	expect(not d.run("gh workflow run deploy -f version=v1.1").ok, "deploy needs the secret")
+	expect(d.run("gh secret set DRAGON_KEY").ok and "DRAGON_KEY" in d.secrets, "secret set")
+	expect(not d.run("gh workflow run deploy -f version=v1.1 -f env=production").ok, "production gated on staging")
+	var r := d.run("gh workflow run deploy -f version=v1.1 -f env=staging")
+	expect(r.ok and d.staging == "v1.1" and d.deployed == "v1.0", "staging takes it, production untouched")
+	expect(not d.run("gh workflow run deploy -f version=v1.1 -f env=production").ok, "a cursed staging version can't be promoted")
+	expect(not d.run("gh workflow run deploy -f version=v1 -f env=moon").ok, "unknown environment")

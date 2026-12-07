@@ -21,7 +21,7 @@ func _ready() -> void:
 		if lv == Levels.STORY:
 			label = "EPILOGUE"
 		elif lv >= Levels.TRIALS_FROM:
-			label = ("NEXT RIDDLE" if lv + 1 >= Levels.RIDDLES_FROM else "NEXT TRIAL") if lv < Levels.COUNT else "LEVELS"
+			label = ("NEXT LESSON" if lv + 1 >= Levels.ACADEMY_FROM else "NEXT RIDDLE" if lv + 1 >= Levels.RIDDLES_FROM else "NEXT TRIAL") if lv < Levels.COUNT else "LEVELS"
 		var nxt := PixelButton.new(label, Pal.GREEN, 1)
 		nxt.pressed.connect(func(): next.emit())
 		_buttons.append(nxt)
@@ -126,7 +126,7 @@ func _draw() -> void:
 		draw_texture_rect(tex, Rect2(center - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, c)
 	var y := panel.position.y + 66
 	var lv: int = result.get("level", 1)
-	var kind := "RIDDLE %d" % (lv - Levels.RIDDLES_FROM + 1) if lv >= Levels.RIDDLES_FROM else ("TRIAL %d" % (lv - Levels.TRIALS_FROM + 1) if lv >= Levels.TRIALS_FROM else "CHAPTER %d" % lv)
+	var kind := "ACADEMY %d" % (lv - Levels.ACADEMY_FROM + 1) if lv >= Levels.ACADEMY_FROM else "RIDDLE %d" % (lv - Levels.RIDDLES_FROM + 1) if lv >= Levels.RIDDLES_FROM else ("TRIAL %d" % (lv - Levels.TRIALS_FROM + 1) if lv >= Levels.TRIALS_FROM else "CHAPTER %d" % lv)
 	var rows := [
 		[kind, result.get("name", ""), Pal.GOLD],
 		["TIME", ("NEW RECORD!  " if result.get("record", false) else "") + "%d:%02d" % [int(result.get("time", 0.0)) / 60, int(result.get("time", 0.0)) % 60], Pal.YELLOW if result.get("record", false) else Pal.PAPER],

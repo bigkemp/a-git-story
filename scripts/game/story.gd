@@ -596,6 +596,64 @@ const LINES := {
 		},
 		"win": "Every riddle of the deep, solved. The realm is safe, and so is your history.",
 	},
+	41: {
+		"chapter": "ACADEMY 1 - THE PROVING GROUNDS",
+		"intro": [
+			"The realm is saved, and the keepers have built an academy for deploying well.",
+			"Lesson one: there are two realms. A small test realm called staging, and the real one, production.",
+		],
+		"steps": {
+			"staged:v1.1": [
+				"Send v1.1 through the small portal first, into the test realm, and watch it live there.",
+				"v1.1 runs well in the test realm.",
+				"Run the deploy workflow with version=v1.1 and env=staging.",
+			],
+			"live:v1.1": ["Proven. Now open the great portal to the real realm.", "v1.1 lives in production.", "Deploy v1.1 with env=production."],
+		},
+		"win": "Test realm first, real realm second. That's how keepers sleep at night.",
+	},
+	42: {
+		"chapter": "ACADEMY 2 - CAUGHT IN STAGING",
+		"intro": ["v1.1 is ready, they say. Its spell looks risky. Good thing there's a test realm."],
+		"steps": {
+			"tried:v1.1": ["Try v1.1 in the test realm and see what happens.", "The test realm burns, and the real one never felt a thing.", "Deploy v1.1 to staging."],
+			"uncursed:main": ["Unwrite the risky spell with an honest new page.", "The curse is gone from the journal.", "Revert HEAD."],
+			"synced:main": ["Send it to the Library.", "The Library has the fix.", "Push."],
+			"rtag:v1.2": ["Raise a new banner, v1.2, and send it up.", "v1.2 flies.", "Tag v1.2 and push the tag."],
+			"released:v1.2": ["Herald v1.2.", "v1.2 is announced.", "Create a release for v1.2."],
+			"staged:v1.2": ["Prove v1.2 in the test realm.", "Healthy in staging.", "Deploy v1.2 to staging."],
+			"live:v1.2": ["Promote it.", "v1.2 lives in production.", "Deploy v1.2 to production."],
+		},
+		"win": "Staging caught the curse before anyone else could. That's its whole job.",
+	},
+	43: {
+		"chapter": "ACADEMY 3 - THE DRAGON'S KEY",
+		"intro": [
+			"The realm's gate needs a dragon key to open. The key must never be written in the journal.",
+			"GitHub keeps a vault for keys like this, where only the deploy can read them.",
+		],
+		"steps": {
+			"secret:DRAGON_KEY": [
+				"Place the dragon key in the Library's sealed vault, not in any page.",
+				"The key is sealed in the vault. No page will ever show it.",
+				"Set a repository secret named DRAGON_KEY with gh secret set.",
+			],
+			"live:v1.1": ["Now the deploy can unlock the gate. Send v1.1.", "v1.1 is live, and the key never left the vault.", "Deploy v1.1."],
+		},
+		"win": "Keys in the vault, spells in the journal. Never mix the two.",
+	},
+	44: {
+		"chapter": "ACADEMY 4 - THE GRAND OPENING",
+		"intro": ["Tonight the great hall opens. Everything you've learned, in order, with the whole realm watching."],
+		"steps": {
+			"rtag:v2.0": ["Raise the v2.0 banner and send it up.", "v2.0 flies over the Library.", "Tag v2.0, push the tag."],
+			"released:v2.0": ["Herald v2.0.", "Announced.", "Create the v2.0 release."],
+			"secret:DRAGON_KEY": ["The gate needs its key in the vault.", "Key sealed.", "gh secret set DRAGON_KEY."],
+			"staged:v2.0": ["Prove it in the test realm.", "Staging is healthy.", "Deploy v2.0 to staging."],
+			"live:v2.0": ["Open the great hall.", "The realm is open!", "Deploy v2.0 to production."],
+		},
+		"win": "From an empty journal to a realm you can ship to safely. You are a keeper of releases now.",
+	},
 }
 
 

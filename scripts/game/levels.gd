@@ -7,7 +7,9 @@ extends Object
 ##
 ## Piece "on" keys: init, clone, remote, add:<file>. Mover "on" keys: commit, push.
 
-const COUNT := 40
+const COUNT := 44
+## The deploy academy: staging, secrets and a grand opening, after the story.
+const ACADEMY_FROM := 41
 ## The deep riddles: logic puzzles where only the result counts, with a spell budget.
 const RIDDLES_FROM := 33
 ## Story chapters 1-20; the dungeon trials 21-32 replay chapters 1-12 against the clock.
@@ -88,6 +90,14 @@ static func get_level(id: int) -> Dictionary:
 			return _half_page()
 		40:
 			return _broken_realm()
+		41:
+			return _proving_grounds()
+		42:
+			return _caught_in_staging()
+		43:
+			return _dragons_key()
+		44:
+			return _grand_opening()
 	if id >= TRIALS_FROM and id < TRIALS_FROM + 12:
 		return _trial(id)
 	return _first_commit()
@@ -385,6 +395,82 @@ static func _broken_realm() -> Dictionary:
 		{"rollback": "put the last good version back live: gh workflow run deploy -f version=v1.0", "uncursed:main": "undo the cursed page with a new one: git revert HEAD",
 			"synced:main": "git push", "tagtip:v2.1": "git tag v2.1", "rtag:v2.1": "git push origin v2.1",
 			"live:v2.1": "gh release create v2.1, then gh workflow run deploy -f version=v2.1"})
+
+
+## Academy levels keep the narrator and the open sky; gh commands work from any post.
+static func _academy(d: Dictionary, labels: Array, hints: Dictionary) -> Dictionary:
+	d["academy"] = true
+	d["hint_cmds"] = hints
+	d["win_title"] = "THE REALM IS LIVE!"
+	for i in labels.size():
+		if i < d.pieces.size():
+			d.pieces[i]["label"] = labels[i]
+	return d
+
+
+const BRIDGE_V11 := {"msg": "the sky bridge", "files": {"bridge.js": "height = 4\n"}, "tag": "v1.1"}
+
+
+## Academy 1: production is protected. Prove a version on staging, then promote it.
+static func _proving_grounds() -> Dictionary:
+	var d := _chain(41, "THE PROVING GROUNDS", "v1.1: STAGING, THEN PRODUCTION", "staging before production",
+		[["staged:v1.1"], ["live:v1.1"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "gate_staging": true,
+			"history": [SHIPPED.merged({"tag": "v1.0", "deployed": true}), BRIDGE_V11]},
+		{"staged": 0, "live": 1},
+		["gh", "workflow", "run", "deploy", "-f", "version=v1.1", "env=staging", "env=production", "release", "list"],
+		{"bridge.js": Vector2(120, 224)}, [Pal.TEAL, Pal.GREEN], "THE REALM")
+	d["solution"] = [["gh workflow run deploy -f version=v1.1 -f env=staging"], ["gh workflow run deploy -f version=v1.1 -f env=production"]]
+	return _academy(d, ["v1.1 ON STAGING", "v1.1 IN PRODUCTION"],
+		{"staged:v1.1": "try it in the test realm first: gh workflow run deploy -f version=v1.1 -f env=staging",
+			"live:v1.1": "now promote it: gh workflow run deploy -f version=v1.1 -f env=production"})
+
+
+## Academy 2: the new version is cursed. Staging catches it; fix forward and ship v1.2.
+static func _caught_in_staging() -> Dictionary:
+	var d := _chain(42, "CAUGHT IN STAGING", "SHIP A HEALTHY v1.2", "staging catches bugs",
+		[["tried:v1.1"], ["uncursed:main", "synced:main"], ["rtag:v1.2", "released:v1.2"], ["staged:v1.2", "live:v1.2"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "gate_staging": true,
+			"history": [SHIPPED.merged({"tag": "v1.0", "deployed": true}), {"msg": "a risky spell", "files": {"spell.js": "power = CURSE\n"}, "tag": "v1.1"}]},
+		{"tried": 0, "uncursed": 1, "revert": 1, "synced": 1, "push": 1, "rtag": 2, "tag": 2, "released": 2, "release": 2, "staged": 3, "live": 3},
+		["git", "gh", "workflow", "run", "deploy", "-f", "version=v1.1", "env=staging", "revert", "HEAD", "push", "tag", "v1.2", "origin", "release", "create", "version=v1.2", "env=production"],
+		{"spell.js": Vector2(120, 224)}, [Pal.RED, Pal.ORANGE, Pal.GOLD, Pal.GREEN], "THE REALM")
+	d["solution"] = [["gh workflow run deploy -f version=v1.1 -f env=staging"], ["git revert HEAD", "git push"], ["git tag v1.2", "git push origin v1.2", "gh release create v1.2"],
+		["gh workflow run deploy -f version=v1.2 -f env=staging", "gh workflow run deploy -f version=v1.2 -f env=production"]]
+	return _academy(d, ["STAGING CAUGHT IT", "CURSE UNWRITTEN", "v1.2 RELEASED", "v1.2 LIVE"],
+		{"tried:v1.1": "test v1.1 in the test realm: gh workflow run deploy -f version=v1.1 -f env=staging", "uncursed:main": "undo the risky spell: git revert HEAD",
+			"synced:main": "git push", "rtag:v1.2": "git tag v1.2, then git push origin v1.2", "released:v1.2": "gh release create v1.2",
+			"staged:v1.2": "gh workflow run deploy -f version=v1.2 -f env=staging", "live:v1.2": "gh workflow run deploy -f version=v1.2 -f env=production"})
+
+
+## Academy 3: the deploy needs a key. Keys live in GitHub's secrets, never in the journal.
+static func _dragons_key() -> Dictionary:
+	var d := _chain(43, "THE DRAGON'S KEY", "DEPLOY v1.1 WITH ITS SECRET KEY", "repository secrets",
+		[["secret:DRAGON_KEY"], ["live:v1.1"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "needs_secret": "DRAGON_KEY",
+			"history": [SHIPPED.merged({"tag": "v1.0", "deployed": true}), BRIDGE_V11]},
+		{"secret": 0, "live": 1},
+		["gh", "secret", "set", "DRAGON_KEY", "list", "workflow", "run", "deploy", "-f", "version=v1.1"],
+		{"bridge.js": Vector2(120, 224)}, [Pal.GOLD, Pal.GREEN], "THE REALM")
+	d["solution"] = [["gh secret set DRAGON_KEY"], ["gh workflow run deploy -f version=v1.1"]]
+	return _academy(d, ["KEY IN THE VAULT", "v1.1 LIVE"],
+		{"secret:DRAGON_KEY": "store the key on GitHub: gh secret set DRAGON_KEY", "live:v1.1": "gh workflow run deploy -f version=v1.1"})
+
+
+## Academy 4: the grand opening. Everything at once: version, release, key, staging, production.
+static func _grand_opening() -> Dictionary:
+	var d := _chain(44, "THE GRAND OPENING", "OPEN THE REALM WITH v2.0", "the whole deploy",
+		[["rtag:v2.0"], ["released:v2.0", "secret:DRAGON_KEY"], ["staged:v2.0"], ["live:v2.0"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "gate_staging": true, "needs_secret": "DRAGON_KEY",
+			"history": [SHIPPED.merged({"tag": "v1.0", "deployed": true}), {"msg": "the great hall", "files": {"hall.js": "doors = open\n"}}]},
+		{"rtag": 0, "tag": 0, "push": 0, "released": 1, "release": 1, "secret": 1, "staged": 2, "live": 3},
+		["git", "gh", "tag", "v2.0", "push", "origin", "release", "create", "secret", "set", "DRAGON_KEY", "workflow", "run", "deploy", "-f", "version=v2.0", "env=staging", "env=production"],
+		{"hall.js": Vector2(120, 224)}, [Pal.GOLD, Pal.LILAC, Pal.TEAL, Pal.GREEN], "GRAND HALL")
+	d["solution"] = [["git tag v2.0", "git push origin v2.0"], ["gh release create v2.0", "gh secret set DRAGON_KEY"],
+		["gh workflow run deploy -f version=v2.0 -f env=staging"], ["gh workflow run deploy -f version=v2.0 -f env=production"]]
+	return _academy(d, ["v2.0 RAISED", "HERALDED, KEY SET", "PROVEN ON STAGING", "THE REALM OPENS"],
+		{"rtag:v2.0": "git tag v2.0, then git push origin v2.0", "released:v2.0": "gh release create v2.0", "secret:DRAGON_KEY": "gh secret set DRAGON_KEY",
+			"staged:v2.0": "gh workflow run deploy -f version=v2.0 -f env=staging", "live:v2.0": "gh workflow run deploy -f version=v2.0 -f env=production"})
 
 
 static func _island(x: float, y: float, w: float) -> Rect2:

@@ -283,6 +283,16 @@ func _scene(r: Rect2) -> void:
 					draw_rect(Rect2(gx + 4 + i * 8, ground - 66, 5, 5), Color(Pal.LILAC, a))
 			_hero(Vector2(mid - 60, ground), "", "idle")
 			_friend_at(Vector2(mid + 60, ground), "MIRA", true)
+		41, 42, 43, 44:
+			# The academy: two portals, a small test realm and the great one.
+			_portal(Vector2(mid - 10, ground - 30), Pal.TEAL)
+			PixelFont.draw_centered(self, mid - 10, ground - 70, "STAGING", Pal.TEAL, 1, Pal.INK)
+			_portal(Vector2(mid + 60, ground - 30), Pal.GREEN if int(_time) % 3 else Pal.GOLD)
+			PixelFont.draw_centered(self, mid + 60, ground - 70, "PRODUCTION", Pal.GREEN, 1, Pal.INK)
+			_hero(Vector2(mid - 70, ground), "", "idle")
+			_friend_at(Vector2(mid - 50, ground), "SAM")
+			if chapter >= 43:
+				_key(Vector2(mid - 40, ground - 40 + bob))
 		0:
 			_cloud_house(Vector2(mid - 30, r.position.y + 6 + bob), "SKY LIBRARY")
 			_friend_at(Vector2(mid - 40, ground), "MIRA")

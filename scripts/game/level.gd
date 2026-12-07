@@ -82,7 +82,7 @@ func _ready() -> void:
 	backdrop.dungeon = def.get("dungeon", false) or def.get("dark", false)
 	# The sky changes as the tale goes on: dusk, aurora nights, a storm, dawn, then the ember sky.
 	var ch := int(def.id)
-	backdrop.mood = "" if ch <= 4 else ("aurora" if ch <= 8 else ("storm" if ch <= 12 else ("dawn" if ch <= 16 else "ember")))
+	backdrop.mood = "dawn" if def.get("academy", false) else "" if ch <= 4 else ("aurora" if ch <= 8 else ("storm" if ch <= 12 else ("dawn" if ch <= 16 else "ember")))
 	bg_layer.add_child(backdrop)
 
 	var decor := Decor.new()
@@ -423,6 +423,14 @@ func _step_check(step: String) -> bool:
 				return repo.tags.has(br) and repo.tags[br] == repo.tip(GitRepo.BRANCH)
 			"live":
 				return repo.deployed == br and repo.deploy_healthy()
+			"staged":
+				return repo.staging == br and repo.remote_tags.has(br) and not repo.cursed(repo.remote_tags[br])
+			"tried":
+				return br in repo.staging_deploys
+			"released":
+				return br in repo.releases
+			"secret":
+				return br in repo.secrets
 	if step == "clean":
 		return repo._local_changes().is_empty() and repo.untracked_files().is_empty()
 	if step.begins_with("merge:"):
@@ -779,8 +787,17 @@ func _apply_build(b: Dictionary) -> void:
 			return
 		"pr_open":
 			_start_review(b.num)
+		"secret":
+			hud.toast("KEY SEALED IN THE VAULT", Pal.GOLD)
+			Sfx.play("key")
+			fx.cast(player.position, Pal.GOLD)
+			_refresh_world(true)
+			return
 		"deploy":
-			if b.ok:
+			if b.get("env", "") == "staging":
+				hud.toast("STAGING IS LIVE" if b.ok else "STAGING CAUGHT A CURSE!", Pal.TEAL if b.ok else Pal.RED)
+				Sfx.play("ok" if b.ok else "error")
+			elif b.ok:
 				hud.toast("THE REALM IS LIVE!", Pal.GREEN)
 				Sfx.play("push")
 				fx.burst(player.position + Vector2(0, -20), Pal.GREEN, 30)
