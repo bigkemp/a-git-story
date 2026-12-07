@@ -148,7 +148,8 @@ func _draw() -> void:
 			PixelFont.draw(self, Vector2(x, y + 9), String(s[2]).to_upper(), Color(col.darkened(0.35), a))
 			_wrap(x, y + 18, s[3], left + col_w - x - 6, Color(Pal.WOOD_DARK, a))
 		else:
-			PixelFont.draw(self, Vector2(x, y), "~ SEALED ~", Color(Pal.STONE_LIGHT, a))
+			draw_texture(Sprites.lock(), Vector2(x, y), Color(1, 1, 1, a * 0.7))
+			PixelFont.draw(self, Vector2(x + 10, y), "~ SEALED ~", Color(Pal.STONE_LIGHT, a))
 			var where := "WIN CHAPTER %d TO LEARN IT" % s[0] if int(s[0]) <= Levels.STORY else "FOUND IN THE ACADEMY"
 			PixelFont.draw(self, Vector2(x, y + 9), where, Color(Pal.STONE_LIGHT, a * 0.8))
 		if k % rows < rows - 1:
