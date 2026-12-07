@@ -79,6 +79,14 @@ func _run() -> void:
 		(main._screen as TitleScreen)._show_levels()
 		await wait(0.4)
 		await shot("02_levels")
+	if only == -5:
+		main.start_level(1)
+		await wait(1.5)
+		(main._screen as Level)._toggle_pause()
+		await wait(0.5)
+		await shot("Z_pause")
+		get_tree().quit()
+		return
 	if only == -4:
 		main.show_title()
 		var ts: TitleScreen = main._screen

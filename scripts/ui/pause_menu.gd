@@ -12,7 +12,6 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var labels := [["RESUME", Pal.GREEN, resume], ["RESTART LEVEL", Pal.YELLOW, restart], ["MAIN MENU", Pal.ORANGE, quit]]
-	var y := 110.0
 	for l in labels:
 		var b := PixelButton.new(l[0], l[1], 1)
 		b.size = Vector2(120, 18)
@@ -20,7 +19,22 @@ func _ready() -> void:
 		var sig: Signal = l[2]
 		b.pressed.connect(func(): sig.emit())
 		_buttons.append(b)
-		y += 24
+	# Sound and narrator switches, so a phone player can change them mid-chapter.
+	var sound := PixelButton.new("SOUND: ON" if not Sfx.muted else "SOUND: OFF", Pal.SKY_BLUE, 1)
+	sound.pressed.connect(func():
+		Sfx.muted = not Sfx.muted
+		sound.text = "SOUND: ON" if not Sfx.muted else "SOUND: OFF"
+		sound.queue_redraw())
+	var voice := PixelButton.new("VOICE: ON" if Sfx.voice_on else "VOICE: OFF", Pal.LILAC, 1)
+	voice.pressed.connect(func():
+		Sfx.voice_on = not Sfx.voice_on
+		voice.text = "VOICE: ON" if Sfx.voice_on else "VOICE: OFF"
+		if not Sfx.voice_on:
+			Sfx.stop_voice()
+		voice.queue_redraw())
+	for b in [voice, sound]:
+		add_child(b)
+		_buttons.insert(2, b)
 	_layout()
 	get_viewport().size_changed.connect(_layout)
 	_buttons[0].grab_focus.call_deferred()
@@ -28,8 +42,13 @@ func _ready() -> void:
 
 func _layout() -> void:
 	var vp := get_viewport_rect().size
+	var w := 170.0 if Layout.portrait else 120.0
+	var h := 26.0 if Layout.portrait else 18.0
+	var step := h + 6.0
+	var top := vp.y * 0.5 - 30.0
 	for i in _buttons.size():
-		_buttons[i].position = Vector2(round(vp.x * 0.5 - 60), round(vp.y * 0.5 - 20 + i * 24))
+		_buttons[i].size = Vector2(w, h)
+		_buttons[i].position = Vector2(round(vp.x * 0.5 - w * 0.5), round(top + i * step))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -41,4 +60,4 @@ func _unhandled_input(event: InputEvent) -> void:
 func _draw() -> void:
 	var vp := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, 0.7))
-	PixelFont.draw_title(self, vp.x * 0.5, vp.y * 0.5 - 56, "PAUSED", Pal.WHITE, Pal.GOLD, 2)
+	PixelFont.draw_title(self, vp.x * 0.5, vp.y * 0.5 - 66, "PAUSED", Pal.WHITE, Pal.GOLD, 2)
