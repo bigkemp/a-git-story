@@ -29,10 +29,15 @@ var _term_rect := Rect2()
 var _time := 0.0
 var _used := false
 var _stick_jump := false
+## Expanding rings where a thumb tapped to jump: [position, age].
+var _ripples: Array = []
 
 
 func _process(delta: float) -> void:
 	_time += delta
+	for r in _ripples:
+		r[1] += delta
+	_ripples = _ripples.filter(func(r): return r[1] < 0.35)
 	var vp := get_viewport_rect().size
 	_term_rect = Rect2(Vector2(round(vp.x * 0.5 - TERM_SIZE.x * 0.5), vp.y - TERM_SIZE.y - 6), TERM_SIZE)
 	if Layout.portrait or not show_terminal:
@@ -90,6 +95,7 @@ func _input(event: InputEvent) -> void:
 					_stick_pos = p
 			elif _jump_finger < 0:
 				_jump_finger = i
+				_ripples.append([p, 0.0])
 				Input.action_press("jump")
 			get_viewport().set_input_as_handled()
 		else:
@@ -144,7 +150,20 @@ func _draw() -> void:
 	if _stick_finger >= 0:
 		_ring(_stick_origin, REACH + 6, Color(Pal.PAPER, 0.25))
 		var knob := _stick_origin + Vector2(clampf(_stick_pos.x - _stick_origin.x, -REACH, REACH), clampf(_stick_pos.y - _stick_origin.y, -REACH, 0.0))
+		# Arrows on the base: the one you're pushing toward lights up.
+		var dx := _stick_pos.x - _stick_origin.x
+		for side in [-1, 1]:
+			var lit: bool = signf(dx) == side and absf(dx) > DEAD
+			var ax: float = _stick_origin.x + side * (REACH + 1)
+			var col := Color(Pal.GOLD, 0.95) if lit else Color(Pal.PAPER, 0.3)
+			for k in 4:
+				draw_rect(Rect2(ax - side * k - (0 if side > 0 else 1), _stick_origin.y - k, 1, k * 2 + 1), col)
+		var up_lit := _stick_jump
+		for k in 4:
+			draw_rect(Rect2(_stick_origin.x - k, _stick_origin.y - REACH - 1 + k, k * 2 + 1, 1), Color(Pal.GREEN, 0.95) if up_lit else Color(Pal.PAPER, 0.3))
+		draw_line(_stick_origin, knob, Color(Pal.INK, 0.5), 3.0)
 		_disc(knob, 12, Color(Pal.PAPER, 0.55))
+		draw_circle(knob + Vector2(-3, -3), 3, Color(Pal.WHITE, 0.35))
 	var ab := _area().end.y
 	if _stick_finger < 0 and (not _used or _time < 6.0):
 		# Until the first touch: show where things are.
@@ -154,6 +173,9 @@ func _draw() -> void:
 		var j := Vector2(vp.x - 58, ab - 40)
 		_ring(j, 30, Color(Pal.GREEN, 0.25))
 		PixelFont.draw_centered(self, j.x, j.y - 4, "TAP: JUMP", Color(Pal.GREEN, 0.75), 1, Pal.INK)
+	for r in _ripples:
+		var k: float = r[1] / 0.35
+		draw_arc(r[0], 6.0 + k * 22.0, 0, TAU, 24, Color(Pal.GREEN, 0.7 * (1.0 - k)), 2.0)
 	if _jump_finger >= 0:
 		_disc(Vector2(vp.x - 58, ab - 40), 14, Color(Pal.GREEN, 0.35))
 	if Layout.portrait or not show_terminal:

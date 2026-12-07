@@ -91,6 +91,26 @@ func _run() -> void:
 		await shot("Z_credits")
 		get_tree().quit()
 		return
+	if only == -11:
+		main.start_level(1)
+		await wait(2.0)
+		var vp: Vector2 = Vector2(DisplayServer.window_get_size())
+		var t := InputEventScreenTouch.new()
+		t.index = 0; t.pressed = true; t.position = Vector2(50, vp.y * 0.3)
+		Input.parse_input_event(t)
+		await wait(0.1)
+		var d := InputEventScreenDrag.new()
+		d.index = 0; d.position = Vector2(80, vp.y * 0.3 - 6)
+		Input.parse_input_event(d)
+		var j := InputEventScreenTouch.new()
+		j.index = 1; j.pressed = true; j.position = Vector2(vp.x - 50, vp.y * 0.3)
+		Input.parse_input_event(j)
+		await wait(0.02)
+		await shot("Z_touch0")
+		await wait(0.1)
+		await shot("Z_touch")
+		get_tree().quit()
+		return
 	if only == -10:
 		# The journal map mid-way through the hotfix chapter and the merge chapter.
 		for lv in [20, 5]:
