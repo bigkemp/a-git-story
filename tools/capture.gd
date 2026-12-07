@@ -91,6 +91,22 @@ func _run() -> void:
 		await shot("Z_credits")
 		get_tree().quit()
 		return
+	if only == -10:
+		# The journal map mid-way through the hotfix chapter and the merge chapter.
+		for lv in [20, 5]:
+			main.start_level(lv)
+			await wait(1.0)
+			var l: Level = main._screen
+			for c in (["git switch -c hotfix", "echo \"power = 9\" > spell.js", "git add .", "git commit -m \"fix\"", "git switch main", "git merge hotfix", "git tag v2.0.1"] if lv == 20 else ["git merge ladder"]):
+				l.repo.run(c)
+			l._toggle_pause()
+			await wait(0.3)
+			l._pause_layer.get_child(0).journal_map.emit()
+			await wait(0.6)
+			await shot("Z_map_%d" % lv)
+			l._toggle_pause()
+		get_tree().quit()
+		return
 	if only == -9:
 		main.start_level(5)
 		await wait(1.0)

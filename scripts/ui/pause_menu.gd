@@ -5,6 +5,7 @@ signal resume
 signal restart
 signal quit
 signal spellbook
+signal journal_map
 
 var _buttons: Array[PixelButton] = []
 
@@ -41,7 +42,9 @@ func _ready() -> void:
 		buzz.queue_redraw())
 	var book := PixelButton.new("SPELLBOOK", Pal.GOLD, 1)
 	book.pressed.connect(func(): spellbook.emit())
-	var extras: Array = [voice, sound, book]
+	var map := PixelButton.new("JOURNAL MAP", Pal.TEAL, 1)
+	map.pressed.connect(func(): journal_map.emit())
+	var extras: Array = [voice, sound, book, map]
 	if DisplayServer.is_touchscreen_available():
 		extras.push_front(buzz)
 	for b in extras:

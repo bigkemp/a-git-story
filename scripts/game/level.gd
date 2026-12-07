@@ -1109,6 +1109,14 @@ func _toggle_pause() -> void:
 	menu.resume.connect(_toggle_pause)
 	menu.restart.connect(func(): get_tree().paused = false; request_restart.emit())
 	menu.quit.connect(func(): get_tree().paused = false; request_menu.emit())
+	menu.journal_map.connect(func():
+		var m := JournalMap.new()
+		m.repo = repo
+		menu.visible = false
+		_pause_layer.add_child(m)
+		m.back.connect(func():
+			m.queue_free()
+			menu.visible = true))
 	menu.spellbook.connect(func():
 		var book := Spellbook.new()
 		book.overlay = true
