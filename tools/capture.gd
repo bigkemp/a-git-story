@@ -118,7 +118,7 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	if only == -1 or only == -2:
-		for ch in ([21, 33, 0] if only == -2 else [1]):
+		for ch in ([4, 33, 0] if only == -2 else [1]):
 			main.play_story(ch)
 			await wait(6.0)
 			await shot("C%d_cutscene" % ch)

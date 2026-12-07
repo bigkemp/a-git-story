@@ -102,9 +102,16 @@ func _draw() -> void:
 		y += 7 * ts + 8
 	# The scene.
 	var sw := minf(page.size.x - 20.0, 260.0)
-	var scene := Rect2(round(cx - sw * 0.5), y, sw, 92.0)
+	var scene := Rect2(round(cx - sw * 0.5), y, sw, 150.0 if Layout.portrait else 92.0)
 	draw_rect(scene.grow(1), Pal.INK)
-	_scene(scene)
+	if sw < 260.0:
+		# Narrow phone pages: draw the scene at its full width, shrunk to fit.
+		var k := sw / 260.0
+		draw_set_transform(scene.position, 0.0, Vector2(k, k))
+		_scene(Rect2(Vector2.ZERO, Vector2(260.0, scene.size.y / k)))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		_scene(scene)
 	y = scene.end.y + 10
 	# The words.
 	var chars := int((page.size.x - 20.0) / PixelFont.ADVANCE)
@@ -118,6 +125,16 @@ func _draw() -> void:
 			left -= row.length() + 1
 			y += 10
 		y += 4
+	# How far along the journey this page is: a pip per story chapter.
+	if chapter >= 1 and chapter <= Levels.STORY and Layout.portrait:
+		var py := page.end.y - 32
+		var pip := 8.0
+		var x0 := cx - Levels.STORY * pip * 0.5
+		for i in Levels.STORY:
+			var c: Color = Pal.RUST if i + 1 < chapter else (Pal.GOLD if i + 1 == chapter else Pal.PAPER_SHADE)
+			draw_rect(Rect2(x0 + i * pip + 1, py, pip - 3, 5), Pal.WOOD_DARK)
+			draw_rect(Rect2(x0 + i * pip + 2, py + 1, pip - 5, 3), c)
+		PixelFont.draw_centered(self, cx, py - 11, "CHAPTER %d OF %d" % [chapter, Levels.STORY], Pal.RUST)
 	if _typed >= _text.length() and int(_time * 2.5) % 2 == 0:
 		var prompt := "TAP TO BEGIN" if chapter != 0 else "TAP TO CONTINUE"
 		PixelFont.draw_centered(self, cx, page.end.y - 14, prompt, Pal.RUST)
