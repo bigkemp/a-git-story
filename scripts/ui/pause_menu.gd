@@ -60,7 +60,7 @@ func _layout() -> void:
 	var w := 170.0 if Layout.portrait else 120.0
 	var h := 26.0 if Layout.portrait else 18.0
 	var step := h + 6.0
-	var top := vp.y * 0.5 - step * _buttons.size() * 0.5 + 6.0
+	var top := vp.y * 0.5 - step * _buttons.size() * 0.5 + 14.0
 	for i in _buttons.size():
 		_buttons[i].size = Vector2(w, h)
 		_buttons[i].position = Vector2(round(vp.x * 0.5 - w * 0.5), round(top + i * step))
@@ -75,4 +75,4 @@ func _unhandled_input(event: InputEvent) -> void:
 func _draw() -> void:
 	var vp := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, 0.7))
-	PixelFont.draw_title(self, vp.x * 0.5, vp.y * 0.5 - 66, "PAUSED", Pal.WHITE, Pal.GOLD, 2)
+	PixelFont.draw_title(self, vp.x * 0.5, _buttons[0].position.y - 24, "PAUSED", Pal.WHITE, Pal.GOLD, 2)

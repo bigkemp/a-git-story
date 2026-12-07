@@ -664,7 +664,7 @@ func _on_command(line: String) -> void:
 		_shake = 0.15
 		return
 	var result := repo.run(line)
-	if result.ok:
+	if result.ok and not result.lines.any(func(l): return "CONFLICT" in str(l[0])):
 		_maybe_new_spell(line)
 	if result.clear:
 		terminal.clear()
