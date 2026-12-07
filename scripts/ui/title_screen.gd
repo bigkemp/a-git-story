@@ -290,6 +290,16 @@ func _draw() -> void:
 			var lit := int(_time * 2.0) % 5 > i
 			draw_rect(Rect2(p, Vector2(7, 7)), colors[i] if lit else Pal.NIGHT_2)
 	else:
+		var hw := PixelFont.width(PAGES[_page][0], 2) * 0.5 + 18
+		var ban := Rect2(vp.x * 0.5 - hw, 17, hw * 2, 24)
+		draw_rect(Rect2(ban.position + Vector2(0, 2), ban.size), Color(Pal.INK, 0.6))
+		draw_rect(ban.grow(1), Pal.INK)
+		draw_rect(ban, Color("3a1a2e"))
+		draw_rect(Rect2(ban.position, Vector2(ban.size.x, 1)), Color("5a2a4a"))
+		draw_rect(Rect2(ban.position.x, ban.end.y - 2, ban.size.x, 1), Pal.GOLD)
+		for side in [-1, 1]:
+			var ex: float = ban.position.x if side < 0 else ban.end.x
+			draw_colored_polygon(PackedVector2Array([Vector2(ex, ban.position.y + 3), Vector2(ex + side * 12.0, ban.position.y + 3), Vector2(ex + side * 8.0, ban.get_center().y + 1), Vector2(ex + side * 12.0, ban.end.y + 3), Vector2(ex, ban.end.y + 3)]), Color("2a1222"))
 		PixelFont.draw_title(self, vp.x * 0.5, 22, PAGES[_page][0], Pal.WHITE, Pal.GOLD, 2)
 		var f := get_viewport().gui_get_focus_owner()
 		var i := _buttons.find(f)
@@ -302,7 +312,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.44 - THE CHRONICLER", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.45 - BANNERS UNFURLED", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.

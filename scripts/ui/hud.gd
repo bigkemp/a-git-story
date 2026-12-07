@@ -85,11 +85,23 @@ func _draw() -> void:
 		PixelFont.draw(self, Vector2(6, size.y - 11), hint, Color(Pal.PAPER, 0.55), 1, Pal.INK)
 	# Intro card.
 	if _intro > 0.0:
+		# A band that unrolls from the centre, gold rules either side, the title, then the goal.
 		var a := clampf(_intro, 0.0, 1.0)
+		var open := clampf((3.0 - _intro) * 4.0, 0.0, 1.0)
 		var cy := size.y * 0.36
-		draw_rect(Rect2(0, cy - 4, w, 34), Color(Pal.INK, 0.75 * a))
-		PixelFont.draw_title(self, w * 0.5, cy, level_name, Color(Pal.WHITE, a), Color(Pal.GOLD, a), 1 if Layout.portrait else 2)
-		PixelFont.draw_centered(self, w * 0.5, cy + 20, "GOAL: " + goal, Color(Pal.GREEN, a), 1, Color(Pal.INK, a))
+		var bw := w * open
+		draw_rect(Rect2(w * 0.5 - bw * 0.5, cy - 6, bw, 38), Color(Pal.INK, 0.8 * a))
+		draw_rect(Rect2(w * 0.5 - bw * 0.5, cy - 6, bw, 1), Color(Pal.GOLD, 0.7 * a))
+		draw_rect(Rect2(w * 0.5 - bw * 0.5, cy + 31, bw, 1), Color(Pal.GOLD, 0.7 * a))
+		if open >= 1.0:
+			var tw := PixelFont.width(level_name, 1 if Layout.portrait else 2) * 0.5 + 10
+			for side in [-1, 1]:
+				var x0: float = w * 0.5 + side * tw
+				draw_rect(Rect2(minf(x0, x0 + side * 30), cy + 3, 30, 1), Color(Pal.GOLD, a))
+				draw_rect(Rect2(x0 + side * 32 - 1, cy + 2, 3, 3), Color(Pal.GOLD, a))
+			PixelFont.draw_title(self, w * 0.5, cy, level_name, Color(Pal.WHITE, a), Color(Pal.GOLD, a), 1 if Layout.portrait else 2)
+			var ga := clampf((2.6 - _intro) * 3.0, 0.0, 1.0) * a
+			PixelFont.draw_centered(self, w * 0.5, cy + 20, "GOAL: " + goal, Color(Pal.GREEN, ga), 1, Color(Pal.INK, ga))
 	if size.y > size.x and not Layout.portrait:
 		PixelFont.draw_centered(self, w * 0.5, size.y * 0.5 + 60, "TURN YOUR PHONE SIDEWAYS FOR MORE ROOM", Pal.YELLOW, 1, Pal.INK)
 	_say_bottom = 0.0
