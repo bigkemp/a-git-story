@@ -167,48 +167,27 @@ func _draw_narrator(w: float, idle: bool = false) -> void:
 	var right := w - 4.0
 	if not Layout.portrait and repo != null:
 		right = w - _status_width() - 10.0
-	var icon_w := 22.0
-	var max_chars := int((right - left - icon_w - 12.0) / PixelFont.ADVANCE)
+	# Floating words, no panel: pale text with a dark outline so it reads over any sky.
+	var max_chars := int((right - left - 8.0) / PixelFont.ADVANCE)
 	var rows := _wrap_words(line, max_chars)
-	var box := Rect2(left, top, right - left, rows.size() * 9 + 9)
 	var a := fade
-	draw_rect(Rect2(box.position + Vector2(0, 2), box.size).grow(1), Color(Pal.INK, a))
-	draw_rect(box.grow(1), Color(Pal.INK, a))
-	draw_rect(box, Color(Pal.PAPER, a))
-	draw_rect(Rect2(box.position, Vector2(box.size.x, 1)), Color(Pal.WHITE, 0.6 * a))
-	draw_rect(Rect2(box.position.x, box.end.y - 2, box.size.x, 2), Color(Pal.PAPER_SHADE, a))
-	# Rolled scroll ends on both sides.
-	for sx in [box.position.x - 2, box.end.x - 1]:
-		draw_rect(Rect2(sx - 1, box.position.y - 2, 4, box.size.y + 4), Color(Pal.INK, a))
-		draw_rect(Rect2(sx, box.position.y - 1, 2, box.size.y + 2), Color(Pal.PAPER_SHADE, a))
-		draw_rect(Rect2(sx, box.position.y - 1, 1, box.size.y + 2), Color(Pal.WHITE, 0.5 * a))
-	# The narrator: a crystal ball on a little stand, swirling brighter while it speaks.
-	var talking := shown < line.length()
-	var orb := Vector2(box.position.x + 11, box.position.y + 9)
-	var glow := 0.5 + 0.5 * sin(_time * (9.0 if talking else 2.0))
-	draw_circle(orb, 7.5, Color(Pal.INK, a))
-	draw_circle(orb, 6.5, Color(Pal.NAVY, a))
-	draw_circle(orb, 5.0, Color(Pal.PURPLE.lerp(Pal.SKY_BLUE, glow), a * (0.55 + 0.35 * glow)))
-	var sw := _time * (5.0 if talking else 1.5)
-	for k in 3:
-		var ang := sw + k * TAU / 3.0
-		draw_rect(Rect2(orb + Vector2(cos(ang), sin(ang)) * 3.0 - Vector2(0.5, 0.5), Vector2(1, 1)), Color(Pal.WHITE, a * 0.8))
-	draw_rect(Rect2(orb + Vector2(-3, -4), Vector2(2, 1)), Color(Pal.WHITE, a * 0.7))
-	draw_rect(Rect2(orb.x - 5, orb.y + 6, 10, 3), Color(Pal.INK, a))
-	draw_rect(Rect2(orb.x - 4, orb.y + 6, 8, 2), Color(Pal.WOOD, a))
-	draw_rect(Rect2(orb.x - 4, orb.y + 6, 8, 1), Color(Pal.GOLD, a))
-	# The words, typing out.
-	var x := box.position.x + icon_w + 2
-	var y := box.position.y + 5
+	var cx := (left + right) * 0.5
+	var y: float = top + 3.0 + round(sin(_time * 1.6) * 1.0)
 	var left_chars := shown
+	var ink := Color(Pal.INK, 0.9 * a)
+	var col := Color(Pal.PAPER if not idle else Pal.ICE, a)
 	for r in rows:
 		var part: String = r.substr(0, clampi(left_chars, 0, r.length()))
-		PixelFont.draw(self, Vector2(x, y), part, Color(Pal.SOIL, a))
+		# Centre on the full row so the words don't slide while they type.
+		var x: float = round(cx - PixelFont.width(r) * 0.5)
+		for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)]:
+			PixelFont.draw(self, Vector2(x, y) + o, part, ink)
+		PixelFont.draw(self, Vector2(x, y), part, col)
 		left_chars -= r.length() + 1
-		y += 9
+		y += 10
 	if shown >= line.length() and _say.size() > 1 and int(_time * 3.0) % 2 == 0:
-		draw_rect(Rect2(box.end.x - 8, box.end.y - 6, 4, 2), Color(Pal.RUST, a))
-	_say_bottom = box.end.y + 2
+		PixelFont.draw_centered(self, cx, y, "...", Color(Pal.GOLD, a), 1, Pal.INK)
+	_say_bottom = y + 2
 
 
 static func _wrap_words(text: String, n: int) -> Array:

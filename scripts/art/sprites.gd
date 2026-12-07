@@ -10,19 +10,20 @@ static var _cache := {}
 const HERO_COLORS := {
 	"#": "0c0a09", "O": "c4522a", "o": "8a3a22", "K": "1c1613", "W": "f0f0a0",
 	"B": "3d6bcd", "b": "2a3a6a", "S": "3a312c", "Y": "f0c14a", "P": "6a4fc4",
+	"y": "c8902a", "F": "e8b48a", "f": "c98e6a",
 }
 
 const HERO_HEAD := [
 	".......##...",
-	"......#PP#..",
+	"......#P#...",
 	".....#PPP#..",
-	"....#PPPPP#.",
-	"...#PPYPPPP#",
-	".###########",
-	".#OKKKKKKo#.",
-	".#OKKWKKWo#.",
-	".#ooKKKKoo#.",
-	"..##oooo##..",
+	"....#PPYP#..",
+	"...#PPPPPP#.",
+	"..#yyyyyyy#.",
+	"#PPPPPPPPPP#",
+	".##########.",
+	"..#FKFFKF#..",
+	"..#fFFFFf#..",
 ]
 
 ## Hoodie rows, with or without arms out.
@@ -111,10 +112,10 @@ static func hero(pose: String, blink: bool = false, who: String = "") -> Texture
 	var spec: Array = HERO_POSES.get(pose, HERO_POSES["idle"])
 	var top: Array = HERO_HEAD.duplicate()
 	if blink:
-		top[7] = ".#OKKKKKKo#."
+		top[8] = "..#FFFFFF#.."
 	if spec[0] == "up":
-		top[8] = "O#ooKKKKoo#O"
-		top[9] = "#O##oooo##O#"
+		top[8] = "O.#FKFFKF#.O"
+		top[9] = "#O#fFFFFf#O#"
 	top.append_array(HERO_BODY[spec[0]])
 	var legs: Array = HERO_LEGS[spec[1]].duplicate()
 	var rows: Array = []

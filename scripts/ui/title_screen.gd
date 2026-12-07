@@ -102,6 +102,14 @@ func _show_title() -> void:
 
 ## The chapter list comes in pages: the story, the shipping chapters, and the dungeon trials.
 const PAGES := [["THE STORY", 1, 12], ["SHIPPING", 13, 20], ["THE DUNGEON", 21, 32], ["THE DEEP RIDDLES", 33, 40], ["DEPLOY ACADEMY", 41, 44], ["GIT + AI", 45, 48]]
+const PAGE_BLURB := [
+	"A fog erases any work that isn't saved. Walk to each >_ post and type git commands to build your path.",
+	"Ship your work: tags, releases and deploys send it out to the realm.",
+	"Chapters 1-12 again, against the clock. No hints down here.",
+	"Logic puzzles: only the result counts, and your commands are limited.",
+	"Deploy safely: staging first, secrets in the vault.",
+	"Work with an AI helper: give it its own branch, read its work, then merge.",
+]
 var _page := 0
 var _shown: Array = []
 
@@ -326,9 +334,15 @@ func _draw() -> void:
 				info = "finish chapter 12 to unlock" if lid == Levels.GUILD_FROM else "finish chapter 20 to unlock" if lid == Levels.ACADEMY_FROM else "finish chapter 12 to unlock" if lid == Levels.RIDDLES_FROM else ("solve the riddle before" if lid > Levels.RIDDLES_FROM else "finish chapter %d to unlock" % (lid - Levels.TRIALS_FROM + 1 if lid >= Levels.TRIALS_FROM else lid - 1))
 			var info_y := _buttons[_shown.size()].position.y - 13
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
+		# What this part of the map is about, in a line or two under the buttons.
+		var by: float = _buttons[_shown.size()].position.y + _buttons[_shown.size()].size.y + 10.0
+		var rows := Hud._wrap_words(PAGE_BLURB[_page], int((vp.x - 24.0) / PixelFont.ADVANCE))
+		for r in rows:
+			PixelFont.draw_centered(self, vp.x * 0.5, by, r, Pal.PAPER, 1, Pal.INK)
+			by += 10
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.59 - THE FAMILIAR", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.60 - FLOATING WORDS", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.
