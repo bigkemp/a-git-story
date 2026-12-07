@@ -14,6 +14,8 @@ var muted := false:
 		if v:
 			stop_voice()
 var voice_on := true
+## Little phone buzzes on landings, spells and fizzles (web: navigator.vibrate, Android/iOS where allowed).
+var haptics := true
 var _music: AudioStreamPlayer
 var _music_name := ""
 var _voice_id := ""
@@ -149,3 +151,10 @@ func _tone(notes: Array, volume: float, wave: String) -> AudioStreamWAV:
 	wav.stereo = false
 	wav.data = data
 	return wav
+
+
+## A short buzz on touch devices. Silent on desktops, or when haptics or sound are off.
+func buzz(ms: int) -> void:
+	if not haptics or muted or not DisplayServer.is_touchscreen_available():
+		return
+	Input.vibrate_handheld(ms)

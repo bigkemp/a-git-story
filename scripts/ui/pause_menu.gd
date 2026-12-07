@@ -32,7 +32,16 @@ func _ready() -> void:
 		if not Sfx.voice_on:
 			Sfx.stop_voice()
 		voice.queue_redraw())
-	for b in [voice, sound]:
+	var buzz := PixelButton.new("BUZZ: ON" if Sfx.haptics else "BUZZ: OFF", Pal.TEAL, 1)
+	buzz.pressed.connect(func():
+		Sfx.haptics = not Sfx.haptics
+		buzz.text = "BUZZ: ON" if Sfx.haptics else "BUZZ: OFF"
+		Sfx.buzz(30)
+		buzz.queue_redraw())
+	var extras: Array = [voice, sound]
+	if DisplayServer.is_touchscreen_available():
+		extras.push_front(buzz)
+	for b in extras:
 		add_child(b)
 		_buttons.insert(2, b)
 	_layout()
@@ -45,7 +54,7 @@ func _layout() -> void:
 	var w := 170.0 if Layout.portrait else 120.0
 	var h := 26.0 if Layout.portrait else 18.0
 	var step := h + 6.0
-	var top := vp.y * 0.5 - 30.0
+	var top := vp.y * 0.5 - step * _buttons.size() * 0.5 + 6.0
 	for i in _buttons.size():
 		_buttons[i].size = Vector2(w, h)
 		_buttons[i].position = Vector2(round(vp.x * 0.5 - w * 0.5), round(top + i * step))

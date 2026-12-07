@@ -140,7 +140,9 @@ func _ready() -> void:
 	_checkpoint = def.start
 	add_child(player)
 	player.landed.connect(_on_landed)
-	player.hard_landed.connect(func(): _shake = maxf(_shake, 0.12))
+	player.hard_landed.connect(func():
+		_shake = maxf(_shake, 0.12)
+		Sfx.buzz(18))
 	player.fx = fx
 	add_child(fx)
 
@@ -663,6 +665,7 @@ func _on_command(line: String) -> void:
 		Sfx.play("error")
 		_shake = 0.3
 		fx.fizzle(player.position + Vector2(0, -18))
+		Sfx.buzz(70)
 		player.flash()
 		if hud.errors == 3 or hud.errors == 6:
 			terminal.print_line(level_hint(), "hint")
@@ -672,6 +675,7 @@ func _on_command(line: String) -> void:
 		player.cast()
 		var kind: String = result.builds[0].get("kind", "")
 		fx.cast(player.position, Pal.COMMAND.get(kind, Pal.LILAC))
+		Sfx.buzz(25)
 	for b in result.builds:
 		_apply_build(b)
 	_refresh_world(true)
@@ -1060,6 +1064,7 @@ func _play_star_pickup() -> void:
 	tw.parallel().tween_property(star, "scale", Vector2(1.6, 1.6), 0.35)
 	tw.tween_callback(func():
 		Sfx.play("win")
+		Sfx.buzz(120)
 		fx.burst(star.position, Pal.GOLD, 30)
 		player.cheer())
 	tw.tween_property(star, "position", head, 0.25).set_trans(Tween.TRANS_BACK)
