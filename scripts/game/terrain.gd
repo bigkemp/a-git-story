@@ -55,8 +55,47 @@ func _draw_island(r: Rect2) -> void:
 		while x < r.end.x - 2:
 			draw_rect(Rect2(x, y + 1, 3, 1), Color(face.lightened(0.12), 1.0 - depth))
 			x += 16
+		# Per-brick character: a tint, now and then a crack, a moss patch or a carved rune.
+		x = r.position.x + (8.0 if row % 2 == 0 else 0.0) - 16.0
+		var bi := 0
+		while x < r.end.x:
+			var bx0 := maxf(x + 1.0, r.position.x + 1.0)
+			var bx1 := minf(x + 16.0, r.end.x - 1.0)
+			if bx1 - bx0 >= 4.0 and h >= 6.0:
+				var hsh := absi(int(x) * 73856093 ^ int(y) * 19349663) % 97
+				if hsh % 3 == 0:
+					draw_rect(Rect2(bx0, y + 1, bx1 - bx0, h - 1), Color(face.darkened(0.08), 0.8))
+				elif hsh % 5 == 0:
+					draw_rect(Rect2(bx0, y + 1, bx1 - bx0, h - 1), Color(face.lightened(0.06), 0.7))
+				if hsh % 11 == 0 and bx1 - bx0 >= 10.0:
+					var cx := bx0 + 4.0
+					draw_rect(Rect2(cx, y + 2, 1, 2), line)
+					draw_rect(Rect2(cx + 1, y + 4, 1, 1), line)
+					draw_rect(Rect2(cx + 2, y + 5, 1, 2), line)
+				elif hsh % 13 == 0 and depth < 0.6:
+					draw_rect(Rect2(bx0, y + 1, 4, 2), Color(Pal.MOSS_DARK, 0.85))
+					draw_rect(Rect2(bx0, y + 3, 2, 1), Color(Pal.MOSS_DARK, 0.6))
+				elif hsh % 29 == 0 and bx1 - bx0 >= 10.0 and depth > 0.15:
+					# A faint carved rune that glows like the build beams.
+					var rc := Color(Pal.TEAL, 0.5)
+					var mx := floorf((bx0 + bx1) * 0.5)
+					draw_rect(Rect2(mx, y + 2, 1, 5), rc)
+					draw_rect(Rect2(mx - 2, y + 3, 2, 1), rc)
+					draw_rect(Rect2(mx + 1, y + 5, 2, 1), rc)
+			x += 16.0
+			bi += 1
 		y += 8
 		row += 1
+	# Hanging roots under the moss line.
+	var rx := r.position.x + 7.0
+	var ri := 0
+	while rx < r.end.x - 4.0:
+		var rlen := 4 + (ri * 5) % 9
+		if ri % 2 == 0:
+			draw_rect(Rect2(rx, r.position.y + 9, 1, rlen), Color(Pal.SOIL, 0.9))
+			draw_rect(Rect2(rx + 1, r.position.y + 9 + rlen - 2, 1, 2), Color(Pal.MOSS_DARK, 0.9))
+		rx += 13.0 + float(ri % 3) * 4.0
+		ri += 1
 	# Mossy top.
 	draw_rect(Rect2(r.position.x, r.position.y, r.size.x, 5), Pal.MOSS_DARK)
 	draw_rect(Rect2(r.position.x, r.position.y, r.size.x, 3), Pal.MOSS)
