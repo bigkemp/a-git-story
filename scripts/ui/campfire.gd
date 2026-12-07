@@ -79,32 +79,10 @@ func _bake(l: Dictionary) -> void:
 		"snow": Color("d8d0f4"), "snow_dark": Color("9488c8"), "snowline": 0.74}, 1.0, sky_low, 0.55)
 	_mountains(img, hor + 14.0, 44.0, 29, {"base": Color("2b2052"), "lit": Color("47376f"), "dark": Color("1f1740"),
 		"snow": Color("b4aade"), "snow_dark": Color("6c62a0"), "snowline": 0.82}, 0.8, Color("3a2560"), 0.4)
-	# The castle hill.
+	# The castle's crag: a flat rock top the castle stands on, jagged cliffs with ledges and rock
+	# strata, then grassy slopes running down to the valley.
 	var c: Vector2 = l.castle
-	for x in w:
-		var d := (x - c.x) / (w * 0.36)
-		var top := c.y + 14.0 + d * d * 90.0 + sin(x * 0.09) * 1.5
-		var y0 := int(round(minf(top, ground)))
-		img.fill_rect(Rect2i(x, y0, 1, h - y0), Color("1d1640"))
-		# The hill's far side turns from the moon: dithered into shadow.
-		if d < -0.12:
-			for yy in range(y0 + 2, int(ground)):
-				if d < -0.4 or (x + yy) % 2 == 0:
-					img.set_pixel(x, yy, Color("18123a"))
-		elif d > 0.25:
-			for yy in range(y0 + 1, mini(y0 + 4, int(ground))):
-				if (x + yy) % 2 == 0:
-					img.set_pixel(x, yy, Color("2a2252"))
-		# A moonlit rim along the hilltop, grass tufts and the odd rock on its face.
-		if top < ground - 2:
-			img.set_pixel(x, y0, Color("3b3070") if d > -0.1 else Color("2a2252"))
-			if _hash(x, 3) > 0.6:
-				img.set_pixel(x, y0 - 1, Color("2a2252"))
-			for yy in range(y0 + 3, int(ground) - 14, 5):
-				var hv := _hash(x, yy)
-				if hv > 0.93:
-					img.set_pixel(x, yy, Color("2c2456"))
-					img.set_pixel(x, yy + 1, Color("151030"))
+	_crag(img, c, ground)
 	_castle(img, c)
 	_forest(img, ground - 12.0, l.W)
 	img.fill_rect(Rect2i(0, int(ground), w, h - int(ground)), Color("120e28"))
@@ -143,6 +121,103 @@ func _ridge(img: Image, base: float, amp: float, seed: float, col: Color, f: Arr
 		var hh := base - amp * (0.55 * sin(x * f[0] + seed) + 0.3 * sin(x * f[1] + seed * 2.1) + 0.15 * sin(x * f[2] + seed * 3.7))
 		var y0 := int(round(hh))
 		img.fill_rect(Rect2i(x, y0, 1, img.get_height() - y0), col)
+
+
+## Height of the crag's surface at column x (smaller is higher). Also says which part it is.
+func _crag_top(x: int, c: Vector2, ground: float, w: float) -> Array:
+	var by := c.y + 14.0
+	var dx := absf(x - c.x)
+	var side := 1 if x >= c.x else -1
+	var plateau := 35.0 + (_noise(side * 3.0, 5) - 0.5) * 4.0
+	var cliff := 14.0
+	if dx <= plateau:
+		return [by - 1.0 + (1.0 if _hash(x, 77) > 0.8 else 0.0), "top"]
+	# Cliffs fall in steps: a steep run, a small ledge, steep again.
+	var cb := by + 34.0
+	if dx <= plateau + cliff:
+		var u := (dx - plateau) / cliff
+		var stepped: float = floor(u * 4.0) / 4.0 + clampf(fmod(u * 4.0, 1.0) * 1.6, 0.0, 1.0) / 4.0
+		return [by + stepped * (cb - by) + (_hash(x, 13) - 0.5) * 2.0, "cliff"]
+	var span := maxf(40.0, minf(c.x, w - c.x) - plateau - cliff + 10.0)
+	var t := clampf((dx - plateau - cliff) / span, 0.0, 1.0)
+	var y := cb + (ground - cb) * pow(t, 0.75) + (_noise(x / 6.0, 21) - 0.5) * 3.0
+	return [minf(y, ground), "slope"]
+
+
+func _crag(img: Image, c: Vector2, ground: float) -> void:
+	var w := img.get_width()
+	var rock := Color("3a3160")
+	var lit := Color("5a4d8a")
+	var dark := Color("241d45")
+	var strata := Color("2d2650")
+	var crack := Color("17122e")
+	var grass := Color("233446")
+	var grass_lit := Color("35546a")
+	var hill := Color("1d1640")
+	for x in w:
+		var info := _crag_top(x, c, ground, w)
+		var top: float = info[0]
+		var kind: String = info[1]
+		var y0 := int(round(top))
+		var right := x >= c.x
+		var dx := absf(x - c.x)
+		for y in range(maxi(0, y0), int(ground) + 1):
+			var depth := y - y0
+			var col: Color
+			# Rock in the crag's core (it shows down to the cliffs' foot), grass and earth outside it.
+			# Rock in the crag's core, with ragged sides; grass and earth outside it.
+			var core := 38.0 + (y - c.y - 14.0) * 0.55 + (_noise(y / 3.0, 61 if right else 67) - 0.5) * 12.0
+			if dx < core and y < c.y + 14.0 + 52.0:
+				# Faceted chunks of stone: each chunk has its own shade, edges between them are dark.
+				var fx := int(floor((x + y * (0.45 if right else -0.45)) / 7.0))
+				var fy := int(floor((y + _noise(x / 4.0, 71) * 3.0) / 5.0))
+				var hv := _hash(fx, fy)
+				col = rock.lerp(lit, 0.55) if hv > 0.66 else (rock if hv > 0.3 else dark.lerp(rock, 0.4))
+				if right and dx > core - 6.0:
+					col = col.lerp(lit, 0.6)
+				elif not right and dx > core - 8.0:
+					col = col.lerp(dark, 0.7)
+				var fx2 := int(floor((x + 1 + y * (0.45 if right else -0.45)) / 7.0))
+				var fy2 := int(floor((y + 1 + _noise(x / 4.0, 71) * 3.0) / 5.0))
+				if fx2 != fx or fy2 != fy:
+					col = strata if hv > 0.3 else crack
+				if _hash(x / 2, y / 4) > 0.96 and depth > 2:
+					col = crack
+				if depth == 0:
+					col = lit if right or kind == "top" else rock
+				# Moss and grass hang over the lower rock.
+				if y > c.y + 40.0 and _hash(x, y / 2) > 0.9:
+					col = grass
+			else:
+				col = hill
+				if depth < 2 and kind == "slope":
+					col = grass_lit if right else grass
+				elif not right and (x + y) % 2 == 0:
+					col = Color("18123a")
+				if depth > 3 and _hash(x, y) > 0.985:
+					col = Color("2c2456")
+			# The crag fades into the hill at its foot.
+			if y > c.y + 14.0 + 38.0 and dx < core and _hash(x, y) < clampf((y - c.y - 52.0) / 14.0, 0.0, 1.0):
+				col = hill
+			img.set_pixel(x, y, col)
+		# Tufts of grass along the slopes, and the odd boulder.
+		if kind == "slope" and y0 > 0 and _hash(x, 3) > 0.55:
+			img.set_pixel(x, y0 - 1, grass if not right else grass_lit)
+		if kind == "slope" and _hash(x, 9) > 0.97 and y0 > 3:
+			for j in 3:
+				for i in 4:
+					if (i + j) != 0 and (i + j) != 5 and x + i < w:
+						img.set_pixel(x + i, y0 - 2 + j, lit if i >= 2 else rock)
+	# A rubble skirt where the castle meets the rock, so it sits in the stone, not on it.
+	var by := int(c.y) + 14
+	for x in range(int(c.x) - 36, int(c.x) + 37):
+		if x < 0 or x >= w:
+			continue
+		var r := _hash(x, 51)
+		if r > 0.45:
+			img.set_pixel(x, by - 1, rock if r < 0.8 else lit)
+		if r > 0.8:
+			img.set_pixel(x, by - 2, dark)
 
 
 func _hash(x: int, y: int) -> float:
@@ -291,6 +366,13 @@ func _castle(img: Image, c: Vector2) -> void:
 						put.call(x + k, top - 1, lit if float(x + k - x0) / wdt > 0.78 else stone)
 						put.call(x + k, top - 2, lit if float(x + k - x0) / wdt > 0.78 else stone)
 				x += 4
+	# A plinth of big dressed stones the walls rise from, sunk into the rock.
+	for x in range(bx - 33, bx + 34):
+		for y in range(by - 2, by + 2):
+			var col := Color("2f2858") if (x + (y % 2) * 3) % 6 != 0 else mortar
+			if x >= bx + 24:
+				col = col.lightened(0.12)
+			put.call(x, y, col)
 	# The gate: an arched dark opening with a portcullis.
 	for x in range(bx - 4, bx + 4):
 		var arch := 1 if absi(x - bx) >= 3 else 0

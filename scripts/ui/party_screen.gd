@@ -11,7 +11,6 @@ extends Control
 ## codes (browser) or LAN by IP address (desktop) take its place, still one step per screen.
 
 signal back
-signal start(level: int)
 
 var _step := "choose"
 var _buttons: Array[PixelButton] = []
@@ -143,11 +142,6 @@ func _build() -> void:
 				Net.party_mode = "coop"
 				_build(), half, bh)
 			coop.position = Vector2(round(cx - bw * 0.5 + half + 6), y)
-			var cy := y + gap + (40.0 if Layout.portrait else 44.0)
-			var prev := _btn("<", Pal.GOLD, func(): _shift_chapter(-1), 28, bh)
-			prev.position = Vector2(round(cx - bw * 0.5), cy)
-			var nxt := _btn(">", Pal.GOLD, func(): _shift_chapter(1), 28, bh)
-			nxt.position = Vector2(round(cx + bw * 0.5 - 28), cy)
 			next_text = "NEXT"
 			next_cb = _open_party
 		"host_lobby":
@@ -162,10 +156,10 @@ func _build() -> void:
 				var ans := _btn("2. PASTE THEIR ANSWER", Pal.SKY_BLUE, func(): _ask_paste("answer"), bw, bh)
 				ans.position = Vector2(round(cx - bw * 0.5), y + gap)
 			back_text = "LEAVE"
-			next_text = "START"
+			next_text = "TO THE MAP" if Net.locked else "START"
 			next_cb = func():
 				Sfx.play("ok")
-				start.emit(_chapter)
+				Net.start_party()
 		"join_code":
 			if _resolve_kind() == "room" or _kind == "lan" or _kind == "":
 				var box := _btn("", Pal.GOLD, _ask_code, bw, 34 if Layout.portrait else 26)
@@ -463,14 +457,10 @@ func _draw() -> void:
 			for line in _wrap(desc, wrap):
 				PixelFont.draw_centered(self, cx, dy, line, Pal.ORANGE if Net.party_mode == "race" else Pal.TEAL, 1, Pal.INK)
 				dy += 9
-			var r2 := _buttons[2].get_rect()
-			PixelFont.draw_centered(self, cx, r2.position.y - 10, "CHAPTER", Pal.PAPER_SHADE, 1, Pal.INK)
-			var name := _chapter_name(_chapter)
-			var lines := _wrap(name if name.begins_with("CHAPTER") else "%d. %s" % [_chapter, name], int((pr.size.x - 90) / 6))
-			var ly := r2.position.y + r2.size.y * 0.5 - lines.size() * 4.5
-			for l in lines:
-				PixelFont.draw_centered(self, cx, ly, l, Pal.GOLD, 1, Pal.INK)
-				ly += 9
+			dy += 8
+			for line in _wrap("NEXT YOU GET A 5-NUMBER CODE FOR YOUR FRIENDS. ONCE YOU START, THE DOOR CLOSES AND EVERYONE FOLLOWS YOU TO THE MAP, WHERE YOU PICK THE CHAPTERS.", wrap):
+				PixelFont.draw_centered(self, cx, dy, line, Pal.PAPER_SHADE, 1, Pal.INK)
+				dy += 9
 		"host_lobby":
 			if _kind == "room":
 				head = "YOUR PARTY CODE"
@@ -485,8 +475,9 @@ func _draw() -> void:
 			else:
 				head = "PARTY OPEN ON YOUR NETWORK"
 				body = [Net.status.to_upper()]
-			body.append("%s  CHAPTER %d" % ["QUEST TOGETHER" if Net.party_mode == "coop" else "RACE", _chapter])
+			body.append("QUEST TOGETHER" if Net.party_mode == "coop" else "RACE")
 			body.append(_here_line())
+			body.append("THE PARTY HAS STARTED: THE DOOR IS CLOSED." if Net.locked else "PRESS START WHEN EVERYONE IS HERE. NOBODY CAN JOIN AFTER THAT.")
 		"join_code":
 			head = "ENTER THE PARTY CODE" if _kind != "rtc" else "PASTE THE HOST'S INVITE"
 			if _kind == "":
@@ -503,7 +494,7 @@ func _draw() -> void:
 			body = ["YOUR ANSWER CODE IS COPIED. SEND IT TO THE HOST, WHO PASTES IT IN.", "", "WAITING FOR THE HOST... %d" % int(_rtc_wait)]
 		"join_lobby":
 			head = "YOU'RE IN THE PARTY"
-			body = [Net.status.to_upper(), "MODE: " + ("QUEST TOGETHER" if Net.party_mode == "coop" else "RACE"), _here_line(), "", "WAITING FOR THE HOST TO START" + ".".repeat(int(_time * 2.0) % 4)]
+			body = [Net.status.to_upper(), "MODE: " + ("QUEST TOGETHER" if Net.party_mode == "coop" else "RACE"), _here_line(), "", "WAITING FOR THE HOST TO START" + ".".repeat(int(_time * 2.0) % 4), "THEN YOU FOLLOW THE HOST TO THE MAP."]
 	for line in _wrap(head, wrap):
 		PixelFont.draw_centered(self, cx, t, line, Pal.YELLOW, 1, Pal.INK)
 		t += 10

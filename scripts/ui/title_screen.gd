@@ -17,6 +17,9 @@ var _selected := 0
 ## The title's campfire scene; the chapter map keeps the drifting sky.
 var _camp: Campfire
 var _backdrop: Backdrop
+## In someone else's party: this screen mirrors the host's menu and only LEAVE PARTY works.
+var _follow := false
+var _leave: PixelButton
 
 
 func _ready() -> void:
@@ -35,6 +38,17 @@ func _ready() -> void:
 	bg.add_child(_backdrop)
 	_camp = Campfire.new()
 	bg.add_child(_camp)
+	_follow = Net.follower()
+	if _follow:
+		_leave = PixelButton.new("LEAVE PARTY", Pal.RED, 1)
+		_leave.size = Vector2(110, 22 if Layout.portrait else 16)
+		_leave.pressed.connect(func():
+			Net.leave()
+			_follow = false
+			_leave.queue_free()
+			_leave = null
+			_show_title())
+		add_child(_leave)
 	_show_title()
 	get_viewport().size_changed.connect(_layout)
 
@@ -197,6 +211,17 @@ static func is_unlocked(id: int) -> bool:
 
 
 func _layout() -> void:
+	_layout_inner()
+	if _follow:
+		for b in _buttons:
+			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if is_instance_valid(_leave):
+			var vp := get_viewport_rect().size
+			_leave.position = Vector2(round(vp.x * 0.5 - _leave.size.x * 0.5), round(vp.y - _leave.size.y - (40 if Layout.portrait else 22)))
+			move_child(_leave, get_child_count() - 1)
+
+
+func _layout_inner() -> void:
 	var vp := get_viewport_rect().size
 	if _mode == "title":
 		# Floating words over the campfire: on the left on desktop, centred under the fire on
@@ -290,6 +315,12 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 			b.draw_texture(t, Vector2(cx - 13 + s * 9, 66), Color.WHITE if s < stars else Color(0.2, 0.2, 0.25))
 
 
+func _input(event: InputEvent) -> void:
+	# Friends watch the host's menu: keys and pads do nothing here (the LEAVE button still taps).
+	if _follow and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and _mode == "levels":
 		_show_title()
@@ -311,7 +342,33 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if _follow:
+		_follow_host()
+	elif Net.mode == "host" and Net.online():
+		var f := get_viewport().gui_get_focus_owner()
+		var i := _buttons.find(f)
+		var lid := int(_shown[i][0]) if _mode == "levels" and i >= 0 and i < _shown.size() else 0
+		Net.set_ui("map" if _mode == "levels" else "title", _page, lid)
 	queue_redraw()
+
+
+## Mirror the host: the same screen, map page and highlighted chapter.
+func _follow_host() -> void:
+	if not Net.follower():
+		return
+	var ui := Net.host_ui
+	var s := str(ui.get("s", "title"))
+	if s == "map":
+		var pg := clampi(int(ui.get("pg", 0)), 0, PAGES.size() - 1)
+		if _mode != "levels" or _page != pg:
+			_page = pg
+			_show_levels()
+		var fc := int(ui.get("fc", 0))
+		for i in _shown.size():
+			if int(_shown[i][0]) == fc and get_viewport().gui_get_focus_owner() != _buttons[i]:
+				_buttons[i].grab_focus()
+	elif _mode != "title":
+		_show_title()
 
 
 func _draw() -> void:
@@ -361,9 +418,14 @@ func _draw() -> void:
 			by += 10
 	if _mode == "levels" and Layout.portrait:
 		_draw_parade(vp)
+	if _follow and Net.follower():
+		var host := str(Net.players.get(1, {}).get("name", "THE HOST")).to_upper()
+		var msg := "%s PICKS THE CHAPTER. YOU FOLLOW." % host
+		var my := (_leave.position.y - 12.0) if is_instance_valid(_leave) else vp.y - 40.0
+		PixelFont.draw_centered(self, vp.x * 0.5, my, msg, Color("ffd76a"), 1, Pal.INK)
 	# On an upright phone the logo fills the top, so the version moves to the bottom corner.
-	var vy := vp.y - 26.0 if Layout.portrait and _mode == "title" else 4.0
-	PixelFont.draw_right(self, vp.x - 4, vy, "VERSION 0.70 - BLOCK LOGO", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
+	if not (Layout.portrait and _mode == "title"):
+		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.71 - HOST LEADS", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
 
 
 ## Every few seconds a sheen sweeps across the gold title.

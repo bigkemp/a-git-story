@@ -11,6 +11,10 @@ signal changed
 signal said(text: String)
 ## The host started a chapter: everyone in the party goes there too (a race).
 signal summoned(level: int)
+## The host closed the door and went to the map: friends now follow the host's menu.
+signal party_started
+## The host's menu changed (screen, map page, highlighted chapter).
+signal host_ui_changed
 ## Co-op: a friend's spell worked in their world, so it is cast in everyone's.
 signal coop_cast(level: int, who: String, line: String)
 
@@ -59,6 +63,11 @@ func _ready() -> void:
 	my_name = "%s%d" % [names[randi() % names.size()], randi() % 90 + 10]
 	multiplayer.peer_connected.connect(func(id):
 		status = "a wizard joined (%d here)" % (players.size() + 2)
+		if mode == "host" and locked:
+			# The party already started: the door is closed.
+			if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+				(multiplayer.multiplayer_peer as ENetMultiplayerPeer).disconnect_peer(id)
+			return
 		if mode == "host":
 			_set_mode.rpc_id(id, party_mode)
 		Sfx.play("door")
@@ -306,6 +315,9 @@ func leave() -> void:
 	_room_t = 0.0
 	_host_seen_t = 0.0
 	_last_go = -1
+	locked = false
+	host_ui = {}
+	_started_seen = false
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -520,6 +532,12 @@ func _sim_ground(lv: Level, x: float, built: Array, y_was: float) -> float:
 # The host's object also carries the mode, the seat (colour) of each wizard and the chapter to go to.
 
 var _room_in := false
+## Host: the party has started, so no one new may join.
+var locked := false
+## Client: the host's menu as the host sees it: {"s": "title"|"map"|"level", "pg": page, "fc": level id}.
+var host_ui := {}
+var _ui_sent := {}
+var _started_seen := false
 var _room_t := 0.0
 var _host_seen_t := 0.0
 var _pres := {}
@@ -636,7 +654,7 @@ func _room_tick(delta: float) -> void:
 		var here := {}
 		for pr in peers:
 			here[str(pr.id)] = true
-			if not _label_seat.has(str(pr.id)):
+			if not _label_seat.has(str(pr.id)) and not locked:
 				var used: Array = _label_seat.values()
 				for seat in range(2, MAX_PLAYERS + 1):
 					if not seat in used:
@@ -666,6 +684,9 @@ func _room_tick(delta: float) -> void:
 			_label_seat = seats if seats is Dictionary else {}
 			_label_seat[host_label] = 1
 			if not _label_seat.has(_me_label):
+				if int(host_p.get("lk", 0)) == 1 and _room_t > 3.0:
+					_fail("That party has already started. Ask the host to open a new one.")
+					return
 				if _room_t > 8.0:
 					_fail("That party is full (%d wizards)." % MAX_PLAYERS)
 					return
@@ -673,6 +694,11 @@ func _room_tick(delta: float) -> void:
 				_room_in = true
 				status = "you're in %s's party" % str(host_p.get("n", "the host")).substr(0, 12)
 				Sfx.play("ok")
+			if _room_in and int(host_p.get("lk", 0)) == 1 and not _started_seen:
+				_started_seen = true
+				party_started.emit()
+			if _room_in:
+				_take_ui(host_p.get("ui", {}))
 			var m := str(host_p.get("m", "race"))
 			if m in ["race", "coop"] and m != party_mode:
 				party_mode = m
@@ -749,3 +775,52 @@ func _hear(label: String, name: String, pp: Dictionary) -> void:
 		seen.fin = str(fin)
 		_finish(int(fin[0]), name)
 	_seen[label] = seen
+
+
+## A friend in someone else's party: they watch the host's menu and can only leave.
+func follower() -> bool:
+	return mode == "client" and online()
+
+
+## Host: close the door and go to the chapter map together.
+func start_party() -> void:
+	locked = true
+	if transport == "room":
+		_pres.lk = 1
+	elif online() and mode == "host":
+		_start_rpc.rpc()
+	party_started.emit()
+
+
+@rpc("authority", "reliable")
+func _start_rpc() -> void:
+	_started_seen = true
+	party_started.emit()
+
+
+## Host: where the host is in the menus, so friends see the same.
+func set_ui(screen: String, page: int = 0, focus: int = 0) -> void:
+	if mode != "host":
+		return
+	var ui := {"s": screen, "pg": page, "fc": focus}
+	if ui == _ui_sent:
+		return
+	_ui_sent = ui
+	if transport == "room":
+		_pres.ui = ui
+	elif online():
+		_ui_rpc.rpc(ui)
+
+
+@rpc("authority", "reliable")
+func _ui_rpc(ui: Dictionary) -> void:
+	_take_ui(ui)
+
+
+func _take_ui(ui) -> void:
+	if not (ui is Dictionary):
+		return
+	var clean := {"s": str(ui.get("s", "title")).substr(0, 8), "pg": int(ui.get("pg", 0)), "fc": int(ui.get("fc", 0))}
+	if clean != host_ui:
+		host_ui = clean
+		host_ui_changed.emit()
