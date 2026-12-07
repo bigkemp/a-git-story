@@ -181,98 +181,206 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func _draw() -> void:
+const LEATHER := Color("5a2a2a")
+const LEATHER_DARK := Color("3a1a1e")
+const LEATHER_HI := Color("7a3a34")
+const PARCH := Color("ead9b0")
+const PARCH_EDGE := Color("cdb584")
+const INK_BROWN := Color("3a2418")
+
+
+## Where the book sits: the leather cover, and one page (phone) or two (desktop).
+func _geom() -> Dictionary:
 	var vp := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, 0.8 if overlay else 0.35))
-	# The open book.
-	var bottom := _buttons[0].position.y - 6.0
-	var book := Rect2(8, 30, vp.x - 16, bottom - 30)
-	draw_rect(book.grow(2), Pal.INK)
-	draw_rect(Rect2(book.position + Vector2(0, 3), book.size), Pal.WOOD_DARK)
-	draw_rect(book, Pal.PAPER)
-	draw_rect(Rect2(book.position, Vector2(book.size.x, 2)), Pal.WHITE)
-	draw_rect(Rect2(book.position.x, book.end.y - 3, book.size.x, 3), Pal.PAPER_SHADE)
-	var learned := learned_count()
+	var bottom := _buttons[0].position.y - 8.0
+	var top := 26.0
+	var cover := Rect2(6, top, vp.x - 12, bottom - top)
+	if not Layout.portrait:
+		cover = Rect2(round(vp.x * 0.5 - minf(vp.x - 12, 452) * 0.5), top, minf(vp.x - 12, 452), bottom - top)
+	var g := {"vp": vp, "cover": cover}
+	if Layout.portrait:
+		# One page, bound on the left.
+		g.spine = cover.position.x + 10.0
+		g.pages = [Rect2(cover.position.x + 13, cover.position.y + 6, cover.size.x - 21, cover.size.y - 15)]
+	else:
+		var cx := round(cover.get_center().x)
+		g.spine = cx
+		var pw := cover.size.x * 0.5 - 10.0
+		g.pages = [Rect2(cx - pw - 1, cover.position.y + 6, pw, cover.size.y - 15), Rect2(cx + 1, cover.position.y + 6, pw, cover.size.y - 15)]
+	return g
+
+
+func _draw() -> void:
+	var g := _geom()
+	var vp: Vector2 = g.vp
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, 0.82 if overlay else 0.45))
+	var cover: Rect2 = g.cover
 	PixelFont.draw_title(self, vp.x * 0.5, 6, "SPELLBOOK", Pal.WHITE, Pal.GOLD, 2)
-	PixelFont.draw_centered(self, vp.x * 0.5, book.position.y + 4, "%d OF %d SPELLS LEARNED   PAGE %d/%d" % [learned, SPELLS.size(), _page + 1, pages()], Pal.WOOD_DARK)
-	var cols := 1 if Layout.portrait else 2
-	var rows := per_page() / cols
-	var col_w := book.size.x / cols
-	if cols == 2:
-		# The spine down the middle of an open book.
-		draw_rect(Rect2(book.get_center().x - 1, book.position.y + 12, 2, book.size.y - 14), Pal.PAPER_SHADE.darkened(0.15))
-	var row_h := (book.size.y - 18.0) / rows
-	var first := _page * per_page()
-	for i in range(first, mini(first + per_page(), SPELLS.size())):
-		var k := i - first
-		var s: Array = SPELLS[i]
-		var y := book.position.y + 16.0 + (k % rows) * row_h
-		var left := book.position.x + (k / rows) * col_w
-		var slide := clampf((_t - k * 0.05) * 6.0, 0.0, 1.0)
-		var x := left + 8 + (1.0 - slide) * 12.0
+	# Shadow under the book, then the leather cover with gold tooling and corner guards.
+	draw_rect(Rect2(cover.position + Vector2(3, 5), cover.size), Color(Pal.INK, 0.6))
+	draw_rect(cover.grow(1), Pal.INK)
+	draw_rect(cover, LEATHER)
+	for i in int(cover.size.y / 5):
+		var gx := cover.position.x + 3 + (i * 53 % 23)
+		draw_rect(Rect2(gx, cover.position.y + 3 + i * 5, cover.size.x - 6 - (i * 29 % 30), 1), Color(LEATHER_HI, 0.25))
+	draw_rect(Rect2(cover.position, Vector2(cover.size.x, 1)), LEATHER_HI)
+	draw_rect(Rect2(cover.position.x, cover.end.y - 2, cover.size.x, 2), LEATHER_DARK)
+	var tool := cover.grow(-2)
+	for r in [Rect2(tool.position, Vector2(tool.size.x, 1)), Rect2(tool.position.x, tool.end.y - 1, tool.size.x, 1)]:
+		draw_rect(r, Color(Pal.GOLD, 0.55))
+	for corner in [cover.position, Vector2(cover.end.x - 9, cover.position.y), Vector2(cover.position.x, cover.end.y - 9), cover.end - Vector2(9, 9)]:
+		draw_rect(Rect2(corner, Vector2(9, 9)), Pal.INK)
+		draw_rect(Rect2(corner + Vector2(1, 1), Vector2(7, 7)), Pal.GOLD.darkened(0.2))
+		draw_rect(Rect2(corner + Vector2(2, 2), Vector2(3, 1)), Pal.GOLD.lightened(0.3))
+		draw_rect(Rect2(corner + Vector2(3, 3), Vector2(3, 3)), Pal.GOLD.darkened(0.45))
+	var pages: Array = g.pages
+	var spine: float = g.spine
+	if Layout.portrait:
+		# The binding: a raised spine with stitching.
+		draw_rect(Rect2(cover.position.x + 2, cover.position.y + 2, 10, cover.size.y - 4), LEATHER_DARK)
+		draw_rect(Rect2(cover.position.x + 10, cover.position.y + 2, 1, cover.size.y - 4), Pal.INK)
+		var sy := cover.position.y + 14.0
+		while sy < cover.end.y - 14.0:
+			draw_rect(Rect2(cover.position.x + 5, sy, 3, 1), Color(Pal.GOLD, 0.6))
+			sy += 8.0
+	# Page block: a few sheets of thickness showing at the outer edges and the foot.
+	for i in pages.size():
+		var pg: Rect2 = pages[i]
+		var outer_left := i == 0 and pages.size() == 2
+		for k in [3, 2, 1]:
+			var off := Vector2(-k if outer_left else k, k)
+			var sheet := Rect2(pg.position + off, pg.size)
+			draw_rect(sheet.grow(1), Pal.INK)
+			draw_rect(sheet, PARCH_EDGE.lerp(PARCH, 0.3 * (3 - k)))
+	for i in pages.size():
+		_draw_page(pages[i], i, pages.size(), spine)
+	if pages.size() == 2:
+		# The fold: a dark crease where the pages meet the binding.
+		var p0: Rect2 = pages[0]
+		draw_rect(Rect2(spine - 1, p0.position.y - 1, 2, p0.size.y + 3), INK_BROWN)
+		draw_rect(Rect2(spine - 3, p0.end.y, 6, 4), LEATHER_DARK)
+	# A ribbon bookmark hanging out of the foot.
+	# It lies in the fold and only its tail shows below the pages.
+	var rx: float = spine + 3.0 if pages.size() == 2 else (pages[-1] as Rect2).position.x + 6.0
+	var ry0: float = (pages[-1] as Rect2).end.y - 2
+	var ry1: float = cover.end.y + 6
+	draw_rect(Rect2(rx - 1, ry0, 6, ry1 - ry0), Pal.INK)
+	draw_rect(Rect2(rx, ry0, 4, ry1 - ry0), Pal.RED.darkened(0.15))
+	draw_rect(Rect2(rx, ry0, 1, ry1 - ry0), Pal.RED.lightened(0.2))
+	draw_colored_polygon(PackedVector2Array([Vector2(rx, ry1), Vector2(rx + 2, ry1 - 3), Vector2(rx + 4, ry1)]), Pal.INK)
+	_draw_cover_and_flip(g)
+
+
+## One parchment page: shading into the gutter, a running head, four or eight spells, a folio.
+func _draw_page(pg: Rect2, index: int, count: int, spine: float) -> void:
+	draw_rect(pg.grow(1), Pal.INK)
+	draw_rect(pg, PARCH)
+	# Light falls from the outside; the paper darkens as it curves into the binding.
+	var toward_left := index == 1 or count == 1
+	for band in 5:
+		var w := 3.0
+		var x: float = pg.position.x + band * w if toward_left else pg.end.x - (band + 1) * w
+		draw_rect(Rect2(x, pg.position.y, w, pg.size.y), Color(INK_BROWN, 0.16 - band * 0.03))
+	# Foxing: a few soft age spots, fixed per page.
+	for k in 5:
+		var h := (index * 7 + k * 13 + _page * 5) % 97
+		var spot := Vector2(pg.position.x + 10 + (h * 31 % int(maxf(pg.size.x - 20, 1))), pg.position.y + 14 + (h * 17 % int(maxf(pg.size.y - 28, 1))))
+		draw_rect(Rect2(spot, Vector2(2 + h % 3, 1 + h % 2)), Color(PARCH_EDGE, 0.5))
+	draw_rect(Rect2(pg.position.x, pg.end.y - 1, pg.size.x, 1), Color(PARCH_EDGE, 0.9))
+	# Running head.
+	var cx := pg.position.x + pg.size.x * 0.5
+	var head := "SPELLS OF THE ROAD" if index == 0 else "%d OF %d LEARNED" % [learned_count(), SPELLS.size()]
+	if count == 1:
+		head = "%d OF %d SPELLS LEARNED" % [learned_count(), SPELLS.size()]
+	PixelFont.draw_centered(self, cx, pg.position.y + 4, head, Color(INK_BROWN, 0.7))
+	var hw := PixelFont.width(head) * 0.5 + 6
+	for side in [-1, 1]:
+		var lx: float = cx + side * hw
+		draw_rect(Rect2(minf(lx, lx + side * 14), pg.position.y + 8, 14, 1), Color(Pal.GOLD.darkened(0.3), 0.8))
+	# Spells.
+	var per := per_page() / count
+	var first := _page * per_page() + index * per
+	var top := pg.position.y + 17.0
+	var row_h := (pg.size.y - 30.0) / per
+	for k in per:
+		var i := first + k
+		if i >= SPELLS.size():
+			break
+		var sp: Array = SPELLS[i]
+		var y := top + k * row_h
+		var slide := clampf((_t - k * 0.05 - index * 0.12) * 6.0, 0.0, 1.0)
 		var a := slide
-		if known(s):
-			var col: Color = Pal.COMMAND.get(_kind(s[1]), Pal.PURPLE)
-			draw_rect(Rect2(x - 4, y + 1, 2, row_h - 6), Color(col, a))
-			PixelFont.draw(self, Vector2(x, y), s[1], Color(Pal.INK, a))
-			PixelFont.draw(self, Vector2(x, y + 9), String(s[2]).to_upper(), Color(col.darkened(0.35), a))
-			_wrap(x, y + 18, s[3], left + col_w - x - 6, Color(Pal.WOOD_DARK, a))
+		var x := pg.position.x + 14 + (1.0 - slide) * 6.0
+		var right := pg.end.x - 8
+		if known(sp):
+			var col: Color = Pal.COMMAND.get(_kind(sp[1]), Pal.PURPLE)
+			# A little rune gem beside each spell.
+			draw_rect(Rect2(x - 9, y + 1, 5, 5), Color(Pal.INK, a))
+			draw_rect(Rect2(x - 8, y + 2, 3, 3), Color(col, a))
+			draw_rect(Rect2(x - 8, y + 2, 1, 1), Color(Pal.WHITE, 0.7 * a))
+			PixelFont.draw(self, Vector2(x, y), sp[1], Color(INK_BROWN, a))
+			PixelFont.draw(self, Vector2(x, y + 9), String(sp[2]).to_upper(), Color(col.darkened(0.45), a))
+			_wrap(x, y + 18, sp[3], right - x, Color(Color("6b4a32"), a))
 		else:
-			draw_texture(Sprites.lock(), Vector2(x, y), Color(1, 1, 1, a * 0.7))
-			PixelFont.draw(self, Vector2(x + 10, y), "~ SEALED ~", Color(Pal.STONE_LIGHT, a))
-			var where := "WIN CHAPTER %d TO LEARN IT" % s[0] if int(s[0]) <= Levels.STORY else "FOUND IN THE ACADEMY"
-			PixelFont.draw(self, Vector2(x, y + 9), where, Color(Pal.STONE_LIGHT, a * 0.8))
-		if k % rows < rows - 1:
-			draw_rect(Rect2(left + 6, y + row_h - 4, col_w - 12, 1), Color(Pal.PAPER_SHADE.darkened(0.1), 0.8))
-	_draw_cover_and_flip(book)
+			draw_texture(Sprites.lock(), Vector2(x - 10, y), Color(1, 1, 1, a * 0.6))
+			PixelFont.draw(self, Vector2(x, y), "~ sealed ~", Color(PARCH_EDGE.darkened(0.25), a))
+			var where := "WIN CHAPTER %d TO LEARN IT" % sp[0] if int(sp[0]) <= Levels.STORY else "FOUND IN THE ACADEMY"
+			PixelFont.draw(self, Vector2(x, y + 9), where, Color(PARCH_EDGE.darkened(0.2), a * 0.9))
+		if k < per - 1 and i + 1 < SPELLS.size():
+			# A small flourish between entries.
+			var fy := y + row_h - 4
+			draw_rect(Rect2(cx - 18, fy, 14, 1), Color(PARCH_EDGE, 0.9))
+			draw_rect(Rect2(cx + 4, fy, 14, 1), Color(PARCH_EDGE, 0.9))
+			draw_rect(Rect2(cx - 1, fy - 1, 2, 3), Color(Pal.GOLD.darkened(0.3), 0.8))
+	# Folio at the outer foot.
+	var folio := str(_page * count + index + 1)
+	var fx: float = pg.position.x + 8 if (count == 2 and index == 0) else pg.end.x - 8 - PixelFont.width(folio)
+	PixelFont.draw(self, Vector2(fx, pg.end.y - 11), folio, Color(INK_BROWN, 0.6))
 
 
-## The leather cover, swinging on its left hinge, and a page turning over the spine.
-func _draw_cover_and_flip(book: Rect2) -> void:
+## The leather cover, swinging on its hinge, and a page turning over the spine.
+func _draw_cover_and_flip(g: Dictionary) -> void:
+	var pages: Array = g.pages
+	var cover: Rect2 = g.cover
 	if _flip > 0.0:
 		var f := 1.0 - _flip
-		var spine := book.get_center().x
-		var half := book.size.x * 0.5
+		var spine: float = g.spine
+		var pg: Rect2 = pages[-1]
+		var half := pg.size.x
 		var w := absf(cos(f * PI)) * half
-		var right_side := (f < 0.5) == (_flip_dir > 0)
+		var right_side := (f < 0.5) == (_flip_dir > 0) or pages.size() == 1
 		var x := spine if right_side else spine - w
-		var sheet := Rect2(x, book.position.y + 1, w, book.size.y - 2)
-		draw_rect(sheet, Pal.PAPER.lerp(Pal.PAPER_SHADE, 0.5 + 0.5 * sin(f * PI)))
-		draw_rect(Rect2(sheet.end.x - 1 if right_side else sheet.position.x, sheet.position.y, 1, sheet.size.y), Color(Pal.WOOD_DARK, 0.6))
-		for k in 6:
-			draw_rect(Rect2(sheet.position.x + 4, sheet.position.y + 14 + k * 18, maxf(0.0, w - 10), 1), Color(Pal.STONE_LIGHT, 0.35))
+		var sheet := Rect2(x, pg.position.y - 1, w, pg.size.y + 2)
+		draw_rect(sheet.grow(1), Pal.INK)
+		draw_rect(sheet, PARCH.lerp(PARCH_EDGE, 0.3 + 0.5 * sin(f * PI)))
+		for k in 7:
+			draw_rect(Rect2(sheet.position.x + 5, sheet.position.y + 16 + k * 16, maxf(0.0, w - 12), 1), Color(PARCH_EDGE.darkened(0.1), 0.5))
 	if _open >= 1.0:
 		return
-	var o := _open
-	# The closed book rests a moment, then the cover swings open on its hinge.
-	var swing := clampf((o - 0.3) / 0.7, 0.0, 1.0)
+	var swing := clampf((_open - 0.3) / 0.7, 0.0, 1.0)
 	swing = swing * swing * (3.0 - 2.0 * swing)
-	var arrive := 1.0
-	var cw := book.size.x * (1.0 - swing)
+	# The front cover lies over the right-hand page (or the single page) and swings open to the left.
+	var hinge: float = g.spine
+	var span: float = cover.end.x - hinge
+	var cw := span * (1.0 - swing)
 	if cw < 1.0:
 		return
-	var cover := Rect2(book.position.x - 2, book.position.y - 2, cw + 4, book.size.y + 4)
-	draw_rect(cover.grow(1), Color(Pal.INK, arrive))
-	draw_rect(cover, Color("5a2a2a").lerp(Color("3a1a1e"), swing))
-	# Tooling: a gold border, corner studs and the emblem.
-	var g := Color(Pal.GOLD, arrive * (1.0 - swing * 0.6))
-	var inner := cover.grow(-5)
+	var c := Rect2(hinge, cover.position.y - 1, cw, cover.size.y + 2)
+	draw_rect(c.grow(1), Pal.INK)
+	draw_rect(c, LEATHER.lerp(LEATHER_DARK, swing))
+	var gl := Color(Pal.GOLD, 1.0 - swing * 0.6)
+	var inner := c.grow(-5)
 	if inner.size.x > 4:
-		draw_rect(Rect2(inner.position, Vector2(inner.size.x, 1)), g)
-		draw_rect(Rect2(inner.position.x, inner.end.y - 1, inner.size.x, 1), g)
-		draw_rect(Rect2(inner.position, Vector2(1, inner.size.y)), g)
-		draw_rect(Rect2(inner.end.x - 1, inner.position.y, 1, inner.size.y), g)
-	if cw > book.size.x * 0.5:
-		var c := cover.get_center()
-		for d in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-			draw_rect(Rect2(c + d * Vector2(cover.size.x * 0.5 - 9, cover.size.y * 0.5 - 9) - Vector2(2, 2), Vector2(4, 4)), g)
-		draw_circle(c, 16, Color(Pal.INK, arrive))
-		draw_circle(c, 14, g)
-		draw_circle(c, 11, Color("5a2a2a"))
-		PixelFont.draw_centered(self, c.x, c.y - 4, ">_", g)
-		PixelFont.draw_centered(self, c.x, c.y + 22, "SPELLBOOK", g, 1, Pal.INK)
-	# The hinge.
-	draw_rect(Rect2(cover.position.x, cover.position.y, 3, cover.size.y), Color(Pal.INK, 0.5 * arrive))
+		for r in [Rect2(inner.position, Vector2(inner.size.x, 1)), Rect2(inner.position.x, inner.end.y - 1, inner.size.x, 1), Rect2(inner.position, Vector2(1, inner.size.y)), Rect2(inner.end.x - 1, inner.position.y, 1, inner.size.y)]:
+			draw_rect(r, gl)
+	if cw > span * 0.6:
+		var ce := c.get_center()
+		draw_circle(ce, 16, Pal.INK)
+		draw_circle(ce, 14, gl)
+		draw_circle(ce, 11, LEATHER)
+		PixelFont.draw_centered(self, ce.x, ce.y - 4, ">_", gl)
+		PixelFont.draw_centered(self, ce.x, ce.y + 22, "SPELLBOOK", gl, 1, Pal.INK)
+	draw_rect(Rect2(c.position.x, c.position.y, 3, c.size.y), Color(Pal.INK, 0.5))
 
 
 ## One line of plain meaning, wrapped to two lines if needed.

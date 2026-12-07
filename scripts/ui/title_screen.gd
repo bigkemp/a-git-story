@@ -425,7 +425,7 @@ func _draw() -> void:
 		PixelFont.draw_centered(self, vp.x * 0.5, my, msg, Color("ffd76a"), 1, Pal.INK)
 	# On an upright phone the logo fills the top, so the version moves to the bottom corner.
 	if not (Layout.portrait and _mode == "title"):
-		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.77 - CLEAR VOICE", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
+		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.78 - SPELLBOOK", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
 
 
 ## Every few seconds a sheen sweeps across the gold title.
