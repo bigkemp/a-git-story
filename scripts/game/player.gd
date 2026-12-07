@@ -55,6 +55,17 @@ func _ready() -> void:
 	sprite.offset = Vector2(-6, -16)
 	sprite.texture = Sprites.hero("idle")
 	add_child(sprite)
+	# Standing still for a while, the wizard opens their journal and reads (drawn over the sprite).
+	_book = Node2D.new()
+	_book.draw.connect(func():
+		if _idle_t > 4.0 and _cheer <= 0.0 and sprite.visible:
+			var bx := 2.0 * facing
+			var flip := int(_idle_t * 0.8) % 4 == 0
+			_book.draw_rect(Rect2(bx - 4, -9, 8, 5), Pal.INK)
+			_book.draw_rect(Rect2(bx - 3, -8, 3, 3), Pal.PAPER)
+			_book.draw_rect(Rect2(bx + 0, -8, 3, 3), Pal.PAPER_SHADE if flip else Pal.PAPER)
+			_book.draw_rect(Rect2(bx - 3, -6, 6, 1), Pal.RUST))
+	add_child(_book)
 
 
 func _physics_process(delta: float) -> void:
@@ -127,8 +138,14 @@ func _physics_process(delta: float) -> void:
 	_animate(delta, on_floor)
 
 
+var _idle_t := 0.0
+var _book: Node2D
+
+
 func _animate(delta: float, on_floor: bool) -> void:
 	_anim_time += delta
+	_idle_t = _idle_t + delta if on_floor and absf(velocity.x) < 1.0 else 0.0
+	_book.queue_redraw()
 	_blink -= delta
 	if _blink < -3.0:
 		_blink = 0.12
