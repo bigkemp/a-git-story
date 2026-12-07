@@ -346,6 +346,13 @@ func _physics_process(delta: float) -> void:
 	camera.offset.y = move_toward(camera.offset.y, panel * 0.5, delta * 400.0)
 	if Layout.portrait:
 		backdrop.bottom_inset = camera.offset.y * 2.0 * camera.zoom.y
+		# Where the ground is on screen, so the hills and towers stand on it (smoothed).
+		var ground_y := player.position.y
+		for r in _islands:
+			if player.position.x >= r.position.x - 8 and player.position.x <= r.end.x + 8:
+				ground_y = r.position.y
+		var want_h := (ground_y - camera.get_screen_center_position().y) * camera.zoom.y + get_viewport_rect().size.y * 0.5
+		backdrop.horizon = want_h if backdrop.horizon == 0.0 else lerpf(backdrop.horizon, want_h, 0.08)
 		if touch:
 			touch.bottom_inset = camera.offset.y * 2.0
 	camera.limit_bottom = int(WORLD_BOTTOM + camera.offset.y + (70.0 if Layout.portrait else 0.0))

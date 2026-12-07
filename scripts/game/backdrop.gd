@@ -9,6 +9,9 @@ var camera: Camera2D
 var drift := 0.0
 ## Pixels at the bottom covered by the docked terminal in portrait, set by the level.
 var bottom_inset := 0.0
+## Screen y of the ground the player stands on (phones held upright): the hills sit on it,
+## instead of hiding below the stone. 0 = use the bottom of the screen.
+var horizon := 0.0
 var _time := 0.0
 var _stars: Array = []
 var _graph: Array = []
@@ -55,6 +58,8 @@ func _draw() -> void:
 	var vp := get_viewport_rect().size
 	if camera and Layout.portrait:
 		vp.y -= bottom_inset
+		if horizon > 0.0:
+			vp.y = clampf(horizon + 34.0, vp.y * 0.45, vp.y)
 	var cam := camera.get_screen_center_position() if camera else vp * 0.5 + Vector2(_time * drift, 0)
 	if dungeon:
 		_dungeon(vp, cam)
@@ -70,12 +75,23 @@ func _draw() -> void:
 			bands = [Color("2a2048"), Color("4a3060"), Color("7a4468"), Color("b0606a"), Color("d8886a"), Color("f0b878")]
 		"ember":
 			bands = [Color("1a0c14"), Color("2a1018"), Color("3e141c"), Color("5a1c1e"), Color("7a2a20"), Color("9a3c22")]
-	var band_h := vp.y / bands.size()
-	for i in bands.size():
-		draw_rect(Rect2(0, floor(i * band_h), vp.x, ceil(band_h) + 1), bands[i])
+	# A smooth sky: many thin steps between the mood's colours, with a dithered seam on each.
+	var steps := 24
+	var step_h := vp.y / steps
+	for i in steps:
+		var t := float(i) / float(steps - 1) * float(bands.size() - 1)
+		var k := mini(int(t), bands.size() - 2)
+		var c: Color = (bands[k] as Color).lerp(bands[k + 1], t - k)
+		var y0 := floorf(i * step_h)
+		draw_rect(Rect2(0, y0, vp.x, ceilf(step_h) + 1), c)
+		if i > 0:
+			var prev: Color = (bands[mini(int(float(i - 1) / float(steps - 1) * float(bands.size() - 1)), bands.size() - 2)] as Color)
+			for x in range(0, int(vp.x), 4):
+				draw_rect(Rect2(x + (2 if (x / 4) % 2 else 0), y0, 1, 1), c.lerp(prev, 0.5))
+	var star_k := clampf(vp.y * 0.72 / 170.0, 1.0, 3.0)
 	# Stars, slow parallax.
 	for s in _stars:
-		var p: Vector2 = s[0] - Vector2(cam.x * 0.05, 0)
+		var p: Vector2 = Vector2(s[0].x, s[0].y * star_k) - Vector2(cam.x * 0.05, 0)
 		p.x = fposmod(p.x, vp.x + 20) - 10
 		var tw := 0.5 + 0.5 * sin(_time * 1.5 + s[1])
 		var c := Color(Pal.LILAC, 0.35 + 0.5 * tw)
@@ -144,7 +160,7 @@ func _draw() -> void:
 	# Mist at the bottom.
 	draw_rect(Rect2(0, vp.y - 40, vp.x, 40), Color(Pal.NIGHT_3, 0.9))
 	draw_rect(Rect2(0, vp.y - 20, vp.x, 20), Color(Pal.VOID, 0.9))
-	draw_rect(Rect2(0, vp.y, vp.x, 2000), Pal.VOID)
+	draw_rect(Rect2(0, vp.y, vp.x, 4000), Pal.VOID)
 
 
 ## A far ridge of castles: towers with battlements, lit windows that flicker, and flags.

@@ -143,6 +143,15 @@ func _draw() -> void:
 		var pos := Vector2(round(cx - w * 0.5), top - 14)
 		if style == "steps":
 			pos = Vector2(rects[0].position.x, rects[0].end.y + 4)
+		# Keep the whole label on screen, sliding it along its bridge.
+		var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+		var span := Rect2(rects[0].position, Vector2(rects[rects.size() - 1].end.x - rects[0].position.x, 8))
+		if span.position.x < view.end.x and span.end.x > view.position.x:
+			# Slide within both the screen and the bridge itself.
+			var lo := maxf(view.position.x + 4.0, span.position.x - w * 0.5)
+			var hi := minf(view.end.x - w - 4.0, span.end.x - w * 0.5)
+			if lo <= hi:
+				pos.x = round(clampf(pos.x, lo, hi))
 		var k2 := clampf((_time - _build_start - 0.3) / 0.3, 0.0, 1.0)
 		if k2 > 0.0:
 			draw_rect(Rect2(pos - Vector2(3, 2), Vector2(w + 6, 11)), Color(Pal.INK, 0.8 * k2))

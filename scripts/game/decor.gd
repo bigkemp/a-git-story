@@ -115,6 +115,9 @@ func _friend(name: String, x: float) -> void:
 	draw_texture_rect(tex, spot, false)
 	Gear.draw(self, name, Vector2(x, ground + hop), 1.0, -1 if facing_left else 1, _time)
 	var tag_y := ground - 28 + hop - (8.0 if name == "SAM" else 0.0)
+	# A small dark plate so the name reads against a roof or a sign behind it.
+	var tw := PixelFont.width(name)
+	draw_rect(Rect2(round(x - tw * 0.5) - 2, tag_y - 1, tw + 4, 9), Color(Pal.INK, 0.65))
 	PixelFont.draw_centered(self, x, tag_y, name, Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
 	if not reacting and _nearest_friend() == name and absf(level.player.position.x - x) < 44.0 and absf(level.player.position.y - ground) < 40.0:
 		_say_line(name, x, minf(tag_y, ground + hop - 36.0) - 4)
