@@ -9,6 +9,8 @@ extends Node
 
 signal changed
 signal said(text: String)
+## The host started a chapter: everyone in the party goes there too (a race).
+signal summoned(level: int)
 
 const MAX_PLAYERS := 10
 const PORT := 24565
@@ -28,6 +30,8 @@ var _send_t := 0.0
 var _ice: Array = []
 var _sdp := {}
 var _code_cb: Callable
+## level -> names in the order they reached the goal, for the party race.
+var finishers := {}
 
 
 func _ready() -> void:
@@ -246,3 +250,38 @@ func shout(text: String) -> void:
 @rpc("any_peer", "reliable")
 func _shout(text: String) -> void:
 	said.emit(text)
+
+
+## Host: bring the whole party into a chapter, starting the race fresh.
+func summon(level: int) -> void:
+	finishers.erase(level)
+	if online() and mode == "host":
+		_summon.rpc(level)
+
+
+@rpc("authority", "reliable")
+func _summon(level: int) -> void:
+	finishers.erase(level)
+	summoned.emit(level)
+
+
+## Everyone: I reached the goal. Returns nothing; read place() afterwards.
+func finish(level: int) -> void:
+	if online():
+		_finish.rpc(level, my_name)
+	_finish(level, my_name)
+
+
+@rpc("any_peer", "reliable")
+func _finish(level: int, name: String) -> void:
+	var list: Array = finishers.get(level, [])
+	if not name in list:
+		list.append(name)
+	finishers[level] = list
+
+
+## 1-based place in this chapter's race, or 0 if not online.
+func place(level: int) -> int:
+	if not online():
+		return 0
+	return (finishers.get(level, []) as Array).find(my_name) + 1

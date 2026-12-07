@@ -20,6 +20,10 @@ func _ready() -> void:
 		# Fill phone and browser screens edge to edge; integer steps leave wide black bars there.
 		get_tree().root.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 	_portrait_forced = "--portrait" in args
+	# In a party, the host's choice of chapter takes everyone along.
+	Net.summoned.connect(func(id: int):
+		if not (_screen is Level and current_level == id):
+			start_level(id))
 	_apply_orientation()
 	get_tree().root.size_changed.connect(_apply_orientation)
 	show_title()
@@ -122,6 +126,7 @@ func play_story(id: int) -> void:
 
 func start_level(id: int) -> void:
 	current_level = id
+	Net.summon(id)
 	var level := Level.new()
 	level.def = Levels.get_level(id)
 	level.touch_mode = touch_mode

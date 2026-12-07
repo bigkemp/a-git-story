@@ -134,6 +134,10 @@ func _draw() -> void:
 		["ERRORS", str(result.get("errors", 0)), Pal.GREEN if result.get("errors", 0) == 0 else Pal.RED],
 		["COMMITS", str(result.get("commits", 0)), Pal.ORANGE],
 	]
+	if int(result.get("place", 0)) > 0:
+		var pl: int = result.place
+		var suffix: String = ["ST", "ND", "RD"][pl - 1] if pl <= 3 else "TH"
+		rows.insert(1, ["PARTY RACE", "%d%s OF %d" % [pl, suffix, int(result.get("party", 1))], Pal.GOLD if pl == 1 else Pal.LILAC])
 	for r in rows:
 		var m := 60.0 if panel.size.x >= 300 else 16.0
 		PixelFont.draw(self, Vector2(panel.position.x + m, y), r[0], Pal.DUSK)

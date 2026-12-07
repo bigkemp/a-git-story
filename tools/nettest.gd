@@ -19,6 +19,9 @@ func _ready() -> void:
 	else:
 		await get_tree().create_timer(1.0).timeout
 		print("NETTEST join ok=", Net.join_lan("127.0.0.1"))
+		return
+	# The host starts a chapter once the friend is in; the friend should be summoned along.
+	await get_tree().create_timer(2.0).timeout
 	main.start_level(1)
 
 
@@ -31,11 +34,14 @@ func _process(delta: float) -> void:
 		Input.action_release("move_right")
 	if _t > 5.0 and _t - delta <= 5.0 and role == "host":
 		Net.shout("finished THE TEST")
+		Net.finish(1)
+	if _t > 6.0 and _t - delta <= 6.0 and role == "join":
+		Net.finish(1)
 	if _t > 7.0:
 		print("NETTEST ", role, " online=", Net.online(), " count=", Net.count(), " players=", Net.players, " heard=", _heard)
 		var g = null
 		for c in main._screen.get_children():
 			if c is Ghosts:
 				g = c
-		print("NETTEST ", role, " ghosts shown=", g._shown if g else "none")
+		print("NETTEST ", role, " ghosts shown=", g._shown if g else "none", " screen=", main._screen.get_class(), " level=", main.current_level, " place=", Net.place(1), " finishers=", Net.finishers)
 		get_tree().quit()
