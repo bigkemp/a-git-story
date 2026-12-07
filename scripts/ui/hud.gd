@@ -127,10 +127,21 @@ func _draw() -> void:
 
 
 const SAY_CPS := 38.0
+var _clips := {}
+
+
+func _clip_of(line: String) -> float:
+	if not _clips.has(line):
+		_clips[line] = Sfx.clip_length(line)
+	return _clips[line]
 
 
 ## How long a line stays: typing time, then time to read it.
 func _say_len(line: String) -> float:
+	# A recorded line stays up until the voice is done, plus a beat to finish reading.
+	var clip := _clip_of(line)
+	if clip > 0.0:
+		return clip + 1.4
 	var typed := line.length() / SAY_CPS + 2.2 + line.length() * 0.03
 	if Sfx.voice_on and not Sfx.muted:
 		# Leave time for the spoken line too.
@@ -142,6 +153,10 @@ func _say_len(line: String) -> float:
 func _draw_narrator(w: float, idle: bool = false) -> void:
 	var line: String = quest_line if idle else _say[0]
 	var shown := line.length() if idle else mini(line.length(), int(_say_t * SAY_CPS))
+	if not idle and _clip_of(line) > 0.0:
+		# Words follow the voice (word timings when the clip has them).
+		var pos := Sfx.voice_pos()
+		shown = Sfx.chars_at(line, (pos if pos >= 0.0 else _say_t) + 0.15, _clip_of(line))
 	var fade := 0.88 if idle else clampf((_say_len(line) - _say_t) * 3.0, 0.0, 1.0)
 	if idle:
 		# Fade back in gently after a line ends.

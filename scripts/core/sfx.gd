@@ -125,6 +125,76 @@ func say(text: String) -> void:
 	DisplayServer.tts_speak(text, _voice_id, 70, 0.85, 0.95, 0, true)
 
 
+## The recorded clip's length for this line, in seconds, or 0 when it won't be played from a clip.
+func clip_length(text: String) -> float:
+	if muted or not voice_on or text.is_empty():
+		return 0.0
+	var clip := "res://assets/voice/%s.mp3" % voice_key(text)
+	if not ResourceLoader.exists(clip):
+		return 0.0
+	var s: AudioStream = load(clip)
+	return s.get_length() if s else 0.0
+
+
+## How many characters of this line have been spoken t seconds into its clip. Uses word timings
+## from assets/voice/<key>.json when present ({"duration", "words": [{"text", "start", "end"}]}),
+## otherwise paces evenly over the clip.
+var _timing_cache := {}
+
+
+func chars_at(text: String, t: float, clip_len: float) -> int:
+	var key := voice_key(text)
+	if not _timing_cache.has(key):
+		_timing_cache[key] = _load_timings(text, key)
+	var marks: Array = _timing_cache[key]
+	if marks.is_empty():
+		return int(clampf(t / maxf(clip_len, 0.1), 0.0, 1.0) * text.length())
+	var shown := 0
+	for m in marks:  # [char_start, char_end, start, end]
+		if t >= float(m[3]):
+			shown = int(m[1])
+		elif t >= float(m[2]):
+			var k := (t - float(m[2])) / maxf(float(m[3]) - float(m[2]), 0.01)
+			shown = int(lerpf(float(m[0]), float(m[1]), k))
+			break
+		else:
+			break
+	return shown
+
+
+func _load_timings(text: String, key: String) -> Array:
+	var path := "res://assets/voice/%s.json" % key
+	if not FileAccess.file_exists(path):
+		return []
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY or not data.has("words"):
+		return []
+	var out: Array = []
+	var from := 0
+	for w in data.words:
+		var word := str(w.get("text", "")).strip_edges()
+		if word == "":
+			continue
+		var at := text.find(word, from)
+		if at < 0 or at - from > 40:
+			continue
+		out.append([at, at + word.length(), float(w.get("start", 0.0)), float(w.get("end", 0.0))])
+		from = at + word.length()
+	return out
+
+
+## Where the playing clip is, in seconds, or -1 when no clip is playing.
+func voice_pos() -> float:
+	if _narrator == null or not _narrator.playing:
+		return -1.0
+	return _narrator.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+
+
+func voice_seek(t: float) -> void:
+	if _narrator and _narrator.playing:
+		_narrator.seek(maxf(t, 0.0))
+
+
 func stop_voice() -> void:
 	if _narrator:
 		_narrator.stop()

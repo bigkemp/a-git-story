@@ -50,15 +50,50 @@ func _ready() -> void:
 	Sfx.music("title")
 	Sfx.stop_voice()
 	var title := "Prologue. The Forgetting" if chapter == -1 else ("Epilogue" if chapter == 0 else Story.chapter(chapter).replace(" - ", ". ").capitalize())
-	Sfx.say(title + ". " + " ".join(lines))
+	var spoken: String = title + ". " + " ".join(lines)
+	Sfx.say(spoken)
 	# The title card holds the screen first; the narration types in after it.
 	_typed = -TITLE_HOLD * CPS
+	# With a recorded clip, the words follow the voice: each paragraph is a span of the spoken text.
+	_spoken = spoken
+	_clip = Sfx.clip_length(spoken)
+	if _clip > 0.0:
+		var at := (title + ". ").length()
+		_spans = []
+		for l in lines:
+			var n := str(l).length()
+			_spans.append([at, at + n])
+			at += n + 1
+
+
+## Voice sync: the clip's length, and each paragraph's [start, end] in it, in seconds.
+var _clip := 0.0
+var _spans: Array = []
+var _voice_t := 0.0
+var _spoken := ""
+
+
+func _synced() -> bool:
+	return _clip > 0.0 and _para < _spans.size()
 
 
 func _process(delta: float) -> void:
 	size = get_viewport_rect().size
 	_time += delta
 	var before := int(_typed)
+	if _synced():
+		var pos := Sfx.voice_pos()
+		_voice_t = pos if pos >= 0.0 else _voice_t + delta
+		var sp: Array = _spans[_para]
+		var said := Sfx.chars_at(_spoken, _voice_t, _clip)
+		_typed = clampf(maxf(_typed, float(said - int(sp[0]))), _typed, _text.length())
+		# The next paragraph starts when the voice reaches it.
+		if _para < _paras.size() - 1 and said >= int(_spans[_para + 1][0]):
+			_next_para()
+		if int(_typed) != before and int(_typed) % 3 == 0 and _typed < _text.length():
+			Sfx.play("key", randf_range(1.2, 1.5))
+		queue_redraw()
+		return
 	_typed = minf(_typed + delta * CPS, _text.length())
 	if int(_typed) != before and int(_typed) % 3 == 0 and _typed < _text.length():
 		Sfx.play("key", randf_range(1.2, 1.5))
@@ -84,6 +119,10 @@ func _advance() -> void:
 		_typed = _text.length()
 	elif _para < _paras.size() - 1:
 		_next_para()
+		if _synced():
+			# Skip the voice ahead with the words.
+			_voice_t = float(_spans[_para][0]) / maxf(1.0, float(_spoken.length())) * _clip
+			Sfx.voice_seek(_voice_t)
 	else:
 		Sfx.play("page")
 		Sfx.stop_voice()
