@@ -23,7 +23,6 @@ html, body { margin: 0; padding: 0; height: 100%; background: #120e28; color: #e
 <link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
-<script src="peerjs.min.js"></script>
 </head>
 <body>
 <canvas id="canvas">Your browser does not support the canvas tag.</canvas>
@@ -209,7 +208,7 @@ html, body { margin: 0; padding: 0; height: 100%; background: #120e28; color: #e
 	const SIZES = { 'index.wasm.txt': 13445732, 'index.pck.txt': 26560344 }, GOT = {};
 	let UNPACKED = 0;
 	async function unpack(name, gz, type, label) {
-		const r = await realFetch(name + '?v=1796651884', { cache: 'no-store' });
+		const r = await realFetch(name + '?v=1796652428', { cache: 'no-store' });
 		if (!r.ok) { throw new Error(name + ': HTTP ' + r.status); }
 		const reader = r.body.getReader(), chunks = [];
 		for (;;) {
@@ -302,7 +301,7 @@ window.gitStoryRoom = {state: 'none', joined: false, err: '', why: '', backend: 
   init: function() {
     if (this.state !== 'none' && this.state !== 'off') return;
     var inClaude = /claudeusercontent\.com$|claude\.ai$/.test(location.hostname);
-    if (!inClaude && window.Peer) { this.backend = 'peer'; this.state = 'ready'; this.why = 'open web party link ready'; return; }
+    if (!inClaude && window.WebSocket) { this.backend = 'peer'; this.state = 'ready'; this.why = 'party server link ready'; return; }
     this.backend = 'claude';
     this.state = 'checking'; this.why = 'asking the page for its party service';
     var self = this, t0 = Date.now();
@@ -323,7 +322,7 @@ window.gitStoryRoom = {state: 'none', joined: false, err: '', why: '', backend: 
   },
   join: function(code, host) {
     this.leave(); this.err = ''; this._busy = true;
-    if (this.backend === 'peer') { this._peerJoin(code, !!host); return; }
+    if (this.backend === 'peer') { this._leaving = false; this._reconnects = 0; this._relayJoin(code, !!host); return; }
     var self = this;
     if (!this._api) { this.err = 'unavailable'; this._busy = false; return; }
     this._api.join('gs-' + code).then(function(n){
@@ -335,8 +334,13 @@ window.gitStoryRoom = {state: 'none', joined: false, err: '', why: '', backend: 
     if (this._named) { try { this._named.leave(); } catch (e) {} }
     this._named = null; this.joined = false;
     if (this._tick) { clearInterval(this._tick); this._tick = null; }
-    if (this._peer) { try { this._peer.destroy(); } catch (e) {} this._peer = null; }
-    this._all = {}; this._pres = {}; this._conns = {}; this._mine = {}; this._hostConn = null;
+    if (this._ws) {
+      this._leaving = true; this._gen = (this._gen || 0) + 1;
+      var ws = this._ws; this._ws = null;
+      try { if (ws.readyState === 1) { ws.send(this._mqPublish(this._topic + this._me, '', true)); ws.send(new Uint8Array([0xE0, 0])); } } catch (e) {}
+      setTimeout(function(){ try { ws.close(); } catch (e) {} }, 200);
+    }
+    this._all = {}; this._seen = {}; this._mine = {};
   },
   set: function(json) {
     var self = this, patch = JSON.parse(json);
@@ -362,54 +366,115 @@ window.gitStoryRoom = {state: 'none', joined: false, err: '', why: '', backend: 
     });
     return JSON.stringify({me: me, peers: list});
   },
-  _peerOpts: function() {
-    // ?peerserver=host:port points at a test broker; otherwise PeerJS's free public one.
-    var m = /[?&]peerserver=([^&:]+):(\d+)/.exec(location.search);
-    var o = {debug: 0};
-    if (m) { o.host = m[1]; o.port = +m[2]; o.path = '/gs'; o.secure = false; }
-    return o;
+  // Public MQTT brokers hold the party: every player publishes their state to
+  // agitstory/v1/<code>/p/<id> (retained, cleared by a last will) and reads everyone else's.
+  // Nothing is peer to peer, so phones on any network can meet. The code picks the broker.
+  BROKERS: ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'],
+  _brokerFails: 0,
+  _relayUrl: function(code) {
+    var m = /[?&]relay=([^&]+)/.exec(location.search);
+    if (m) return decodeURIComponent(m[1]);
+    return this.BROKERS[(+code) % this.BROKERS.length];
   },
-  _peerJoin: function(code, host) {
-    var self = this, opts = this._peerOpts();
-    this._all = {}; this._pres = {}; this._conns = {}; this._mine = {}; this._dirty = true;
-    var peer;
-    try { peer = host ? new Peer('agitstory-' + code, opts) : new Peer(opts); }
-    catch (e) { this.err = 'service_down'; this._busy = false; return; }
-    this._peer = peer;
-    peer.on('open', function(myid) {
-      self._me = myid;
-      if (host) { self.joined = true; self._busy = false; return; }
-      var c = peer.connect('agitstory-' + code, {reliable: true});
-      self._hostConn = c;
-      c.on('open', function(){ self.joined = true; self._busy = false; self._dirty = true; });
-      c.on('data', function(d){ if (d && d.all && typeof d.all === 'object') self._all = d.all; });
-      c.on('close', function(){ self._all = {}; });
-    });
-    peer.on('connection', function(c) {
-      if (!host) { c.close(); return; }
-      self._conns[c.peer] = c;
-      c.on('data', function(d){ if (d && d.p && typeof d.p === 'object') self._pres[c.peer] = d.p; });
-      c.on('close', function(){ delete self._conns[c.peer]; delete self._pres[c.peer]; });
-    });
-    peer.on('error', function(e) {
-      var t = e && e.type;
-      self.err = t === 'unavailable-id' ? 'code_taken' : t === 'peer-unavailable' ? 'no_party'
-        : (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') ? 'service_down' : (t || 'upstream_error');
-      self._busy = false;
-    });
-    peer.on('disconnected', function(){ try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} });
-    this._tick = setInterval(function() {
-      if (host) {
-        var all = {}; all[self._me] = self._mine;
-        for (var k in self._pres) all[k] = self._pres[k];
-        self._all = all;
-        for (var j in self._conns) { var c = self._conns[j]; try { if (c.open) c.send({all: all}); } catch (e) {} }
-      } else if (self._hostConn && self._hostConn.open && self._dirty) {
-        self._dirty = false;
-        try { self._hostConn.send({p: self._mine}); } catch (e) {}
+  _relayJoin: function(code, host) {
+    var self = this, gen = (this._gen = (this._gen || 0) + 1);
+    var first = !this.joined;
+    this._all = {}; this._seen = {}; this._dirty = true; this._code = code; this._host = host;
+    if (first) this._mine = this._mine || {};
+    if (!this._me) this._me = 'gs' + Math.random().toString(36).slice(2, 12);
+    this._topic = 'agitstory/v1/' + code + '/p/';
+    var url = this._relayUrl(code), opened = false, buf = new Uint8Array(0);
+    var ws;
+    try { ws = new WebSocket(url, ['mqtt']); } catch (e) { this.err = 'service_down'; this._busy = false; return; }
+    ws.binaryType = 'arraybuffer';
+    this._ws = ws;
+    var dead = setTimeout(function(){
+      if (opened || gen !== self._gen) return;
+      try { ws.close(); } catch (e) {}
+      self._relayFailed(host);
+    }, 6000);
+    ws.onopen = function() {
+      ws.send(self._mqConnect(self._me, self._topic + self._me, 30));
+    };
+    ws.onmessage = function(ev) {
+      if (gen !== self._gen) return;
+      var d = new Uint8Array(ev.data), nb = new Uint8Array(buf.length + d.length);
+      nb.set(buf); nb.set(d, buf.length); buf = nb;
+      while (buf.length >= 2) {
+        var mul = 1, len = 0, i = 1, byte;
+        do { if (i >= buf.length) return; byte = buf[i++]; len += (byte & 127) * mul; mul *= 128; } while (byte & 128);
+        if (buf.length < i + len) return;
+        var type = buf[0] >> 4, body = buf.subarray(i, i + len), flags = buf[0] & 15;
+        buf = buf.slice(i + len);
+        if (type === 2) {  // CONNACK
+          if (body[1] !== 0) { clearTimeout(dead); self._relayFailed(host); return; }
+          opened = true; clearTimeout(dead); self._brokerFails = 0;
+          ws.send(self._mqSubscribe(self._topic + '+'));
+        } else if (type === 9) {  // SUBACK
+          if (host && first) {
+            // Give retained states a moment: a live host already on this code means pick another.
+            setTimeout(function(){
+              if (gen !== self._gen) return;
+              for (var id in self._all) { if (self._all[id] && self._all[id].h) { self.err = 'code_taken'; self._busy = false; self.leave(); return; } }
+              self.joined = true; self._busy = false; self._dirty = true;
+            }, 1500);
+          } else { self.joined = true; self._busy = false; self._dirty = true; }
+        } else if (type === 3) {  // PUBLISH
+          var tl = (body[0] << 8) | body[1], topic = new TextDecoder().decode(body.subarray(2, 2 + tl));
+          var off = 2 + tl + (((flags >> 1) & 3) ? 2 : 0);
+          var id = topic.slice(self._topic.length);
+          if (!id || id === self._me || topic.indexOf(self._topic) !== 0) continue;
+          var txt = new TextDecoder().decode(body.subarray(off));
+          if (!txt) { delete self._all[id]; delete self._seen[id]; continue; }
+          try { var st = JSON.parse(txt); if (st && typeof st === 'object') { self._all[id] = st; self._seen[id] = Date.now(); } } catch (e) {}
+        }
       }
+    };
+    ws.onclose = function() {
+      clearTimeout(dead);
+      if (gen !== self._gen || self._leaving) return;
+      if (!opened) { self._relayFailed(host); return; }
+      // Dropped (phone slept, network switched): come back quietly with the same id and state.
+      self._reconnects = (self._reconnects || 0) + 1;
+      if (self._reconnects > 20) { self.err = 'service_down'; self.joined = false; return; }
+      setTimeout(function(){ if (gen === self._gen && !self._leaving) self._relayJoin(self._code, self._host); }, 800);
+    };
+    ws.onerror = function() {};
+    if (this._tick) clearInterval(this._tick);
+    var lastBeat = 0, lastPing = Date.now();
+    this._tick = setInterval(function() {
+      if (gen !== self._gen || !opened || ws.readyState !== 1) return;
+      var now = Date.now();
+      if (self.joined && (self._dirty || now - lastBeat > 2000)) {
+        self._dirty = false; lastBeat = now;
+        ws.send(self._mqPublish(self._topic + self._me, JSON.stringify(self._mine), true));
+      }
+      if (now - lastPing > 15000) { lastPing = now; ws.send(new Uint8Array([0xC0, 0])); }
+      for (var id in self._seen) { if (now - self._seen[id] > 9000) { delete self._seen[id]; delete self._all[id]; } }
     }, 100);
   },
+  _relayFailed: function(host) {
+    this._brokerFails++;
+    // A host whose broker is down just takes another code (another broker).
+    this.err = (host && this._brokerFails < 3) ? 'code_taken' : 'service_down';
+    this._busy = false;
+  },
+  _mqStr: function(s) { var b = new TextEncoder().encode(s); var o = new Uint8Array(b.length + 2); o[0] = b.length >> 8; o[1] = b.length & 255; o.set(b, 2); return o; },
+  _mqPacket: function(head, parts) {
+    var n = 0, k; for (k = 0; k < parts.length; k++) n += parts[k].length;
+    var len = [], x = n; do { var e = x % 128; x = Math.floor(x / 128); if (x > 0) e |= 128; len.push(e); } while (x > 0);
+    var o = new Uint8Array(1 + len.length + n), p = 0; o[p++] = head;
+    for (k = 0; k < len.length; k++) o[p++] = len[k];
+    for (k = 0; k < parts.length; k++) { o.set(parts[k], p); p += parts[k].length; }
+    return o;
+  },
+  _mqConnect: function(id, willTopic, keep) {
+    // clean session, will flag, will retain (empty will clears our state if we vanish)
+    var vh = new Uint8Array([0, 4, 77, 81, 84, 84, 4, 0x02 | 0x04 | 0x20, keep >> 8, keep & 255]);
+    return this._mqPacket(0x10, [vh, this._mqStr(id), this._mqStr(willTopic), new Uint8Array([0, 0])]);
+  },
+  _mqSubscribe: function(filter) { return this._mqPacket(0x82, [new Uint8Array([0, 1]), this._mqStr(filter), new Uint8Array([0])]); },
+  _mqPublish: function(topic, text, retain) { return this._mqPacket(0x30 | (retain ? 1 : 0), [this._mqStr(topic), new TextEncoder().encode(text)]); },
   share: function(text) {
     if (navigator.share) { navigator.share({text: text}).catch(function(){}); return true; }
     return false;
