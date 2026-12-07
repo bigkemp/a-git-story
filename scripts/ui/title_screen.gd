@@ -226,6 +226,17 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 	var name: String = l[1]
 	if trial and not riddle and not academy:
 		name = Levels.get_level(id - Levels.TRIALS_FROM + 1).name
+	# A small gold rule between the number and the name.
+	var ink := Color(Pal.GOLD, 0.7) if not b.disabled else Color(Pal.STONE_LIGHT, 0.5)
+	b.draw_rect(Rect2(cx - 11, 35, 8, 1), ink)
+	b.draw_rect(Rect2(cx + 3, 35, 8, 1), ink)
+	b.draw_rect(Rect2(cx - 1, 34, 2, 3), ink)
+	# The chapter to play next wears a gold corner ribbon.
+	if not b.disabled and id == next_chapter() and Save.best_stars(id) == 0:
+		var w := b.size.x
+		b.draw_colored_polygon(PackedVector2Array([Vector2(w - 18, 0), Vector2(w, 0), Vector2(w, 18)]), Pal.GOLD)
+		b.draw_line(Vector2(w - 18, 0), Vector2(w, 18), Pal.INK)
+		PixelFont.draw(b, Vector2(w - 8, 2), "!", Pal.INK)
 	var lines := _card_lines(name, int(b.size.x / PixelFont.ADVANCE) - 1)
 	for i in lines.size():
 		PixelFont.draw_centered(b, cx, 38 + i * 10, lines[i], Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 1, Pal.INK)
@@ -312,7 +323,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.50 - THE VERDICT", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.52 - THE FELLOWSHIP", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.
