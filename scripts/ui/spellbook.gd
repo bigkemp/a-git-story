@@ -192,7 +192,7 @@ const INK_BROWN := Color("3a2418")
 ## Where the book sits: the leather cover, and one page (phone) or two (desktop).
 func _geom() -> Dictionary:
 	var vp := get_viewport_rect().size
-	var bottom := _buttons[0].position.y - 8.0
+	var bottom := _buttons[0].position.y - 12.0
 	var top := 26.0
 	var cover := Rect2(6, top, vp.x - 12, bottom - top)
 	if not Layout.portrait:
@@ -201,12 +201,12 @@ func _geom() -> Dictionary:
 	if Layout.portrait:
 		# One page, bound on the left.
 		g.spine = cover.position.x + 10.0
-		g.pages = [Rect2(cover.position.x + 13, cover.position.y + 6, cover.size.x - 21, cover.size.y - 15)]
+		g.pages = [Rect2(cover.position.x + 14, cover.position.y + 7, cover.size.x - 28, cover.size.y - 24)]
 	else:
 		var cx := round(cover.get_center().x)
 		g.spine = cx
-		var pw := cover.size.x * 0.5 - 10.0
-		g.pages = [Rect2(cx - pw - 1, cover.position.y + 6, pw, cover.size.y - 15), Rect2(cx + 1, cover.position.y + 6, pw, cover.size.y - 15)]
+		var pw := cover.size.x * 0.5 - 16.0
+		g.pages = [Rect2(cx - pw - 1, cover.position.y + 7, pw, cover.size.y - 24), Rect2(cx + 1, cover.position.y + 7, pw, cover.size.y - 24)]
 	return g
 
 
@@ -216,54 +216,100 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, 0.82 if overlay else 0.45))
 	var cover: Rect2 = g.cover
 	PixelFont.draw_title(self, vp.x * 0.5, 6, "SPELLBOOK", Pal.WHITE, Pal.GOLD, 2)
-	# Shadow under the book, then the leather cover with gold tooling and corner guards.
-	draw_rect(Rect2(cover.position + Vector2(3, 5), cover.size), Color(Pal.INK, 0.6))
-	draw_rect(cover.grow(1), Pal.INK)
-	draw_rect(cover, LEATHER)
-	for i in int(cover.size.y / 5):
-		var gx := cover.position.x + 3 + (i * 53 % 23)
-		draw_rect(Rect2(gx, cover.position.y + 3 + i * 5, cover.size.x - 6 - (i * 29 % 30), 1), Color(LEATHER_HI, 0.25))
-	draw_rect(Rect2(cover.position, Vector2(cover.size.x, 1)), LEATHER_HI)
-	draw_rect(Rect2(cover.position.x, cover.end.y - 2, cover.size.x, 2), LEATHER_DARK)
-	var tool := cover.grow(-2)
-	for r in [Rect2(tool.position, Vector2(tool.size.x, 1)), Rect2(tool.position.x, tool.end.y - 1, tool.size.x, 1)]:
-		draw_rect(r, Color(Pal.GOLD, 0.55))
-	for corner in [cover.position, Vector2(cover.end.x - 9, cover.position.y), Vector2(cover.position.x, cover.end.y - 9), cover.end - Vector2(9, 9)]:
-		draw_rect(Rect2(corner, Vector2(9, 9)), Pal.INK)
-		draw_rect(Rect2(corner + Vector2(1, 1), Vector2(7, 7)), Pal.GOLD.darkened(0.2))
-		draw_rect(Rect2(corner + Vector2(2, 2), Vector2(3, 1)), Pal.GOLD.lightened(0.3))
-		draw_rect(Rect2(corner + Vector2(3, 3), Vector2(3, 3)), Pal.GOLD.darkened(0.45))
+	# A heavy book: shadow, the lower board's thick edge, then the leather cover with worn
+	# gold tooling, scuffs and brass corner guards.
+	_round(Rect2(cover.position + Vector2(4, 8), cover.size), 5, Color(Pal.INK, 0.55))
+	_round(Rect2(cover.position + Vector2(0, 4), cover.size).grow(1), 5, Pal.INK)
+	_round(Rect2(cover.position + Vector2(0, 4), cover.size), 5, LEATHER_DARK.darkened(0.3))
+	_round(cover.grow(1), 5, Pal.INK)
+	_round(cover, 5, LEATHER)
+	for i in int(cover.size.y / 4):
+		var gx := cover.position.x + 4 + (i * 53 % 23)
+		draw_rect(Rect2(gx, cover.position.y + 3 + i * 4, cover.size.x - 8 - (i * 29 % 30), 1), Color(LEATHER_HI, 0.18 + (i % 3) * 0.05))
+	# Scuffs where hands have held it: worn, paler leather along the edges.
+	for k in 14:
+		var h := k * 7919 % 1000
+		var along := h / 1000.0
+		var on_top := k % 2 == 0
+		var wx: float = cover.position.x + 8 + along * (cover.size.x - 24)
+		var wy: float = (cover.position.y + 1 if on_top else cover.end.y - 3)
+		draw_rect(Rect2(wx, wy, 4 + h % 9, 2), Color(LEATHER_HI.lightened(0.15), 0.45))
+	for k in 6:
+		var h := k * 4271 % 1000
+		var wy: float = cover.position.y + 12 + h / 1000.0 * (cover.size.y - 30)
+		draw_rect(Rect2(cover.position.x + 1, wy, 2, 3 + h % 6), Color(LEATHER_HI.lightened(0.15), 0.4))
+		draw_rect(Rect2(cover.end.x - 3, wy + 9, 2, 3 + h % 5), Color(LEATHER_HI.lightened(0.15), 0.4))
+	draw_rect(Rect2(cover.position.x + 5, cover.position.y, cover.size.x - 10, 1), LEATHER_HI)
+	draw_rect(Rect2(cover.position.x + 5, cover.end.y - 2, cover.size.x - 10, 2), LEATHER_DARK)
+	# Gold tooling, rubbed away in places.
+	var tool := cover.grow(-3)
+	var tx := tool.position.x + 8
+	while tx < tool.end.x - 8:
+		var seg := 6 + int(tx) * 13 % 11
+		var worn := int(tx) * 31 % 7 == 0
+		if not worn:
+			draw_rect(Rect2(tx, tool.position.y, minf(seg, tool.end.x - 8 - tx), 1), Color(Pal.GOLD, 0.5))
+			draw_rect(Rect2(tx, tool.end.y - 1, minf(seg, tool.end.x - 8 - tx), 1), Color(Pal.GOLD, 0.45))
+		tx += seg + 1
+	# Brass corner guards, rounded, their shine worn to the metal underneath.
+	for ci in 4:
+		var right := ci % 2 == 1
+		var bottom := ci >= 2
+		var corner := Vector2(cover.end.x - 11 if right else cover.position.x - 1, cover.end.y - 11 if bottom else cover.position.y - 1)
+		var cg := Rect2(corner, Vector2(12, 12))
+		_round(cg.grow(1), 4, Pal.INK)
+		_round(cg, 4, Color("8a6a2e"))
+		var inner := Vector2(corner.x + (0 if right else 6), corner.y + (0 if bottom else 6))
+		draw_rect(Rect2(inner, Vector2(6, 6)), LEATHER)
+		draw_rect(Rect2(corner + Vector2(2, 2) if not (right or bottom) else corner + Vector2(right if 1 else 0, 0) + Vector2(3, 2), Vector2(3, 1)), Color("e8c56a"))
+		draw_rect(Rect2(corner + Vector2(5, 5), Vector2(2, 2)), Pal.INK)
+		draw_rect(Rect2(corner + Vector2(5, 5), Vector2(1, 1)), Color("e8c56a"))
 	var pages: Array = g.pages
 	var spine: float = g.spine
 	if Layout.portrait:
-		# The binding: a raised spine with stitching.
-		draw_rect(Rect2(cover.position.x + 2, cover.position.y + 2, 10, cover.size.y - 4), LEATHER_DARK)
-		draw_rect(Rect2(cover.position.x + 10, cover.position.y + 2, 1, cover.size.y - 4), Pal.INK)
+		# The binding: a raised spine with stitching and bands.
+		draw_rect(Rect2(cover.position.x + 3, cover.position.y + 4, 9, cover.size.y - 8), LEATHER_DARK)
+		draw_rect(Rect2(cover.position.x + 11, cover.position.y + 4, 1, cover.size.y - 8), Pal.INK)
+		for band in 4:
+			var by := cover.position.y + 20 + band * (cover.size.y - 40) / 3.0
+			draw_rect(Rect2(cover.position.x + 3, by, 9, 3), Pal.INK)
+			draw_rect(Rect2(cover.position.x + 3, by, 9, 1), LEATHER_HI)
 		var sy := cover.position.y + 14.0
 		while sy < cover.end.y - 14.0:
-			draw_rect(Rect2(cover.position.x + 5, sy, 3, 1), Color(Pal.GOLD, 0.6))
+			draw_rect(Rect2(cover.position.x + 6, sy, 3, 1), Color(Pal.GOLD, 0.5))
 			sy += 8.0
-	# Page block: a few sheets of thickness showing at the outer edges and the foot.
+	# The page block: a thick stack of sheets showing at the outer edges and the foot.
+	var depth := 8
 	for i in pages.size():
 		var pg: Rect2 = pages[i]
 		var outer_left := i == 0 and pages.size() == 2
-		for k in [3, 2, 1]:
-			var off := Vector2(-k if outer_left else k, k)
-			var sheet := Rect2(pg.position + off, pg.size)
-			draw_rect(sheet.grow(1), Pal.INK)
-			draw_rect(sheet, PARCH_EDGE.lerp(PARCH, 0.3 * (3 - k)))
+		var dir := -1.0 if outer_left else 1.0
+		var block := Rect2(pg.position + Vector2(dir * depth if outer_left else 0.0, 0), pg.size + Vector2(depth, depth))
+		if outer_left:
+			block.position.x = pg.position.x - depth
+		_round(block.grow(1), 3, Pal.INK)
+		_round(block, 3, PARCH_EDGE)
+		# Sheet lines along the foot and the outer side.
+		for k in depth:
+			var c := PARCH_EDGE.darkened(0.28) if k % 2 == 0 else PARCH_EDGE.lightened(0.12)
+			draw_rect(Rect2(block.position.x + 3, pg.end.y + k, block.size.x - 6, 1), c)
+			var sx: float = pg.position.x - 1 - k if outer_left else pg.end.x + k
+			draw_rect(Rect2(sx, pg.position.y + 3, 1, block.size.y - 6), c)
+		# Grime where thumbs turn the pages.
+		var tx2: float = block.position.x + 2 if outer_left else block.end.x - 8
+		draw_rect(Rect2(tx2, block.end.y - 10, 6, 8), Color(INK_BROWN, 0.12))
 	for i in pages.size():
 		_draw_page(pages[i], i, pages.size(), spine)
 	if pages.size() == 2:
 		# The fold: a dark crease where the pages meet the binding.
 		var p0: Rect2 = pages[0]
-		draw_rect(Rect2(spine - 1, p0.position.y - 1, 2, p0.size.y + 3), INK_BROWN)
-		draw_rect(Rect2(spine - 3, p0.end.y, 6, 4), LEATHER_DARK)
+		draw_rect(Rect2(spine - 1, p0.position.y - 1, 2, p0.size.y + depth + 2), INK_BROWN)
+		draw_rect(Rect2(spine - 3, p0.end.y + depth, 6, 4), LEATHER_DARK)
 	# A ribbon bookmark hanging out of the foot.
 	# It lies in the fold and only its tail shows below the pages.
 	var rx: float = spine + 3.0 if pages.size() == 2 else (pages[-1] as Rect2).position.x + 6.0
-	var ry0: float = (pages[-1] as Rect2).end.y - 2
-	var ry1: float = cover.end.y + 6
+	var ry0: float = (pages[-1] as Rect2).end.y + 4
+	var ry1: float = cover.end.y + 12
 	draw_rect(Rect2(rx - 1, ry0, 6, ry1 - ry0), Pal.INK)
 	draw_rect(Rect2(rx, ry0, 4, ry1 - ry0), Pal.RED.darkened(0.15))
 	draw_rect(Rect2(rx, ry0, 1, ry1 - ry0), Pal.RED.lightened(0.2))
@@ -273,8 +319,22 @@ func _draw() -> void:
 
 ## One parchment page: shading into the gutter, a running head, four or eight spells, a folio.
 func _draw_page(pg: Rect2, index: int, count: int, spine: float) -> void:
-	draw_rect(pg.grow(1), Pal.INK)
-	draw_rect(pg, PARCH)
+	# Thick vellum: rounded corners, a firm bevelled edge rather than a floppy sheet.
+	_round(pg.grow(1), 3, Pal.INK)
+	_round(pg, 3, PARCH)
+	draw_rect(Rect2(pg.position.x + 3, pg.position.y + 1, pg.size.x - 6, 1), Color("f6e9c8"))
+	draw_rect(Rect2(pg.position.x + 3, pg.end.y - 2, pg.size.x - 6, 1), PARCH_EDGE)
+	draw_rect(Rect2(pg.position.x + 1, pg.position.y + 3, 1, pg.size.y - 6), Color("f2e2bd") if index == 0 or count == 1 else PARCH_EDGE)
+	draw_rect(Rect2(pg.end.x - 2, pg.position.y + 3, 1, pg.size.y - 6), PARCH_EDGE if index == 0 and count == 2 else Color("f2e2bd"))
+	# Age: a faint ring stain on one page, a darker water mark at the foot of the other.
+	var seed_ := index + _page * 2
+	if seed_ % 3 == 0:
+		var rc := Vector2(pg.position.x + pg.size.x * (0.62 + 0.1 * (seed_ % 2)), pg.position.y + pg.size.y * 0.55)
+		draw_arc(rc, 11.0, 0.3, TAU - 0.6, 24, Color("b8955f", 0.35), 1.0)
+		draw_arc(rc, 10.0, 1.0, TAU - 1.4, 20, Color("b8955f", 0.2), 1.0)
+	else:
+		draw_rect(Rect2(pg.position.x + 6, pg.end.y - 9, pg.size.x * 0.4, 6), Color("c9ab78", 0.25))
+		draw_rect(Rect2(pg.position.x + 10, pg.end.y - 11, pg.size.x * 0.25, 2), Color("c9ab78", 0.18))
 	# Light falls from the outside; the paper darkens as it curves into the binding.
 	var toward_left := index == 1 or count == 1
 	for band in 5:
@@ -332,10 +392,32 @@ func _draw_page(pg: Rect2, index: int, count: int, spine: float) -> void:
 			draw_rect(Rect2(cx - 18, fy, 14, 1), Color(PARCH_EDGE, 0.9))
 			draw_rect(Rect2(cx + 4, fy, 14, 1), Color(PARCH_EDGE, 0.9))
 			draw_rect(Rect2(cx - 1, fy - 1, 2, 3), Color(Pal.GOLD.darkened(0.3), 0.8))
+	# A dog-eared corner, folded down long ago.
+	if (index == count - 1) and _page % 2 == 0:
+		var e := Vector2(pg.end.x, pg.position.y)
+		draw_colored_polygon(PackedVector2Array([e + Vector2(-9, -1), e + Vector2(1, -1), e + Vector2(1, 9)]), Color(Pal.INK, 0.85 if overlay else 0.5))
+		draw_colored_polygon(PackedVector2Array([e + Vector2(-9, 0), e + Vector2(0, 9), e + Vector2(-9, 9)]), PARCH_EDGE)
+		draw_line(e + Vector2(-9, 0), e + Vector2(0, 9), INK_BROWN, 1.0)
 	# Folio at the outer foot.
 	var folio := str(_page * count + index + 1)
 	var fx: float = pg.position.x + 8 if (count == 2 and index == 0) else pg.end.x - 8 - PixelFont.width(folio)
 	PixelFont.draw(self, Vector2(fx, pg.end.y - 11), folio, Color(INK_BROWN, 0.6))
+
+
+## A filled rectangle with pixel-rounded corners of radius r.
+func _round(rect: Rect2, r: int, col: Color) -> void:
+	r = mini(r, int(minf(rect.size.x, rect.size.y) * 0.5))
+	if r <= 0:
+		draw_rect(rect, col)
+		return
+	draw_rect(Rect2(rect.position.x, rect.position.y + r, rect.size.x, rect.size.y - r * 2), col)
+	for k in r:
+		# Inset of row k from the corner, on a quarter circle.
+		var dy := r - k - 0.5
+		var inset := float(r) - sqrt(maxf(0.0, float(r * r) - dy * dy))
+		inset = round(inset)
+		draw_rect(Rect2(rect.position.x + inset, rect.position.y + k, rect.size.x - inset * 2, 1), col)
+		draw_rect(Rect2(rect.position.x + inset, rect.end.y - 1 - k, rect.size.x - inset * 2, 1), col)
 
 
 ## The leather cover, swinging on its hinge, and a page turning over the spine.
