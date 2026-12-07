@@ -111,7 +111,7 @@ func _draw() -> void:
 	var bars := clampf(_time * 2.0, 0.0, 1.0)
 	var bar_h := round((34.0 if portrait else 24.0) * bars)
 	# The scene, scaled to the screen width, drifting slowly closer.
-	var area := Rect2(0, bar_h, vp.x, (vp.y * 0.56 if portrait else vp.y) - bar_h * (1.0 if portrait else 2.0))
+	var area := Rect2(0, bar_h, vp.x, (vp.y * 0.66 if portrait else vp.y) - bar_h * (1.0 if portrait else 2.0))
 	var push := 1.0 + minf(_time, 14.0) * 0.006
 	var k := vp.x / 260.0 * push
 	var scene_h := area.size.y / k
