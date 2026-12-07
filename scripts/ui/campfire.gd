@@ -40,7 +40,7 @@ func _draw() -> void:
 	_draw_stars(l)
 	_draw_moon(l.moon, 9)
 	_draw_castle(l.castle)
-	PixelFont.draw_outlined(self, Vector2(l.castle.x - PixelFont.width("origin") * 0.5, l.castle.y - 38 + round(sin(_t / 0.6))), "origin", Color("7fe3c0"))
+	PixelFont.draw_outlined(self, Vector2(l.castle.x - PixelFont.width("origin") * 0.5, l.castle.y - 58 + round(sin(_t / 0.6))), "origin", Color("7fe3c0"))
 	_draw_push()
 	_draw_party(l, true)
 	_draw_fire(l.fire)
@@ -72,8 +72,13 @@ func _bake(l: Dictionary) -> void:
 			while x < w:
 				img.set_pixel(x, mini(h - 1, yy + r), Color(cols[i - 1]))
 				x += 2 + r
-	_ridge(img, hor - 6.0, 26.0, 1.3, Color("2e1f55"), [0.011, 0.027, 0.06])
-	_ridge(img, hor + 10.0, 18.0, 4.1, Color("24194a"), [0.016, 0.04, 0.09])
+	# Mountains in three depths: hazy snow peaks far off, darker rocky peaks nearer, each with a
+	# lit face toward the moon, a shadow face, rock facets, snow caps and mist pooled at the feet.
+	var sky_low := Color(cols[cols.size() - 1])
+	_mountains(img, hor + 4.0, 64.0, 11, {"base": Color("3e2d6c"), "lit": Color("6a5098"), "dark": Color("2f2259"),
+		"snow": Color("d8d0f4"), "snow_dark": Color("9488c8"), "snowline": 0.74}, 1.0, sky_low, 0.55)
+	_mountains(img, hor + 14.0, 44.0, 29, {"base": Color("2b2052"), "lit": Color("47376f"), "dark": Color("1f1740"),
+		"snow": Color("b4aade"), "snow_dark": Color("6c62a0"), "snowline": 0.82}, 0.8, Color("3a2560"), 0.4)
 	# The castle hill.
 	var c: Vector2 = l.castle
 	for x in w:
@@ -81,7 +86,27 @@ func _bake(l: Dictionary) -> void:
 		var top := c.y + 14.0 + d * d * 90.0 + sin(x * 0.09) * 1.5
 		var y0 := int(round(minf(top, ground)))
 		img.fill_rect(Rect2i(x, y0, 1, h - y0), Color("1d1640"))
-	_ridge(img, ground - 14.0, 8.0, 2.2, Color("171233"), [0.02, 0.05, 0.11])
+		# The hill's far side turns from the moon: dithered into shadow.
+		if d < -0.12:
+			for yy in range(y0 + 2, int(ground)):
+				if d < -0.4 or (x + yy) % 2 == 0:
+					img.set_pixel(x, yy, Color("18123a"))
+		elif d > 0.25:
+			for yy in range(y0 + 1, mini(y0 + 4, int(ground))):
+				if (x + yy) % 2 == 0:
+					img.set_pixel(x, yy, Color("2a2252"))
+		# A moonlit rim along the hilltop, grass tufts and the odd rock on its face.
+		if top < ground - 2:
+			img.set_pixel(x, y0, Color("3b3070") if d > -0.1 else Color("2a2252"))
+			if _hash(x, 3) > 0.6:
+				img.set_pixel(x, y0 - 1, Color("2a2252"))
+			for yy in range(y0 + 3, int(ground) - 14, 5):
+				var hv := _hash(x, yy)
+				if hv > 0.93:
+					img.set_pixel(x, yy, Color("2c2456"))
+					img.set_pixel(x, yy + 1, Color("151030"))
+	_castle(img, c)
+	_forest(img, ground - 12.0, l.W)
 	img.fill_rect(Rect2i(0, int(ground), w, h - int(ground)), Color("120e28"))
 	for x in w:
 		img.fill_rect(Rect2i(x, int(ground), 1, 1 + (1 if (x * 7) % 3 == 0 else 0)), Color("1f2a3e"))
@@ -118,6 +143,195 @@ func _ridge(img: Image, base: float, amp: float, seed: float, col: Color, f: Arr
 		var hh := base - amp * (0.55 * sin(x * f[0] + seed) + 0.3 * sin(x * f[1] + seed * 2.1) + 0.15 * sin(x * f[2] + seed * 3.7))
 		var y0 := int(round(hh))
 		img.fill_rect(Rect2i(x, y0, 1, img.get_height() - y0), col)
+
+
+func _hash(x: int, y: int) -> float:
+	var n := (x * 374761393 + y * 668265263) & 0x7fffffff
+	n = ((n ^ (n >> 13)) * 1274126177) & 0x7fffffff
+	return float(n % 10000) / 10000.0
+
+
+## A smooth-ish 1D noise from hashed points.
+func _noise(x: float, seed: int) -> float:
+	var i := int(floor(x))
+	var f := x - i
+	f = f * f * (3.0 - 2.0 * f)
+	return lerpf(_hash(i, seed), _hash(i + 1, seed), f)
+
+
+## A mountain range: sharp peaks (each a pyramid with jittered slopes), shaded per face, with rock
+## facet streaks, snow caps with ragged edges and mist at the base. Light comes from the moon's
+## side (the right).
+func _mountains(img: Image, base: float, tall: float, seed: int, pal: Dictionary, density: float, mist: Color, mist_a: float) -> void:
+	var w := img.get_width()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var peaks: Array = []
+	var x := -30.0
+	while x < w + 30:
+		peaks.append([x, tall * rng.randf_range(0.45, 1.0), rng.randf_range(0.75, 1.25), rng.randf_range(0.75, 1.25)])
+		x += rng.randf_range(34.0, 64.0) / density
+	var hs := PackedFloat32Array()
+	hs.resize(w)
+	var who := PackedInt32Array()
+	who.resize(w)
+	for xi in w:
+		var best := 0.0
+		var bi := 0
+		for i in peaks.size():
+			var pk: Array = peaks[i]
+			var dx: float = xi - pk[0]
+			var slope: float = 0.9 * (pk[2] if dx < 0 else pk[3])
+			var hh: float = pk[1] - absf(dx) * slope
+			if hh > best:
+				best = hh
+				bi = i
+		best += (_noise(xi / 2.0, seed) - 0.5) * 3.0 + (_noise(xi / 7.0, seed + 5) - 0.5) * 5.0 + (_hash(xi, seed) - 0.5) * 1.2
+		hs[xi] = best
+		who[xi] = bi
+	for xi in w:
+		var top := int(round(base - hs[xi]))
+		var pk: Array = peaks[who[xi]]
+		var lit_side: bool = xi > pk[0]
+		var peak_top: float = base - pk[1]
+		var snow_to: float = peak_top + pk[1] * (1.0 - pal.snowline) + (_noise(xi / 2.0, seed + 9) - 0.5) * 6.0
+		for y in range(maxi(0, top), mini(img.get_height(), int(base) + 2)):
+			var depth := y - top
+			var col: Color = pal.lit if lit_side else pal.dark
+			if lit_side and depth > 2 + int(_noise(y / 4.0, seed + 3) * 8.0):
+				col = pal.base
+			# Facets: streaks running down the slope, a shade lighter or darker.
+			var streak := _hash(int((xi + (y - peak_top) * (0.8 if lit_side else -0.8)) / 3.0), seed)
+			if streak > 0.82:
+				col = col.lerp(pal.lit, 0.35) if lit_side else col.lerp(pal.base, 0.4)
+			elif streak < 0.12:
+				col = col.darkened(0.12)
+			# Snow runs further down the gullies in thin streaks.
+			var gully := _hash(int((xi + (y - peak_top) * (0.8 if lit_side else -0.8)) / 2.0), seed + 17)
+			if y < snow_to or (gully > 0.86 and y < snow_to + pk[1] * 0.22 and depth > 1):
+				col = pal.snow if lit_side else pal.snow_dark
+				if depth == 0:
+					col = col.lightened(0.15)
+			elif y < snow_to + 3 and _hash(xi, y) > 0.6:
+				col = pal.snow_dark
+			if depth == 0 and not y < snow_to:
+				col = col.lightened(0.18) if lit_side else col
+			# Mist pooled at the feet of the range.
+			var m := clampf((y - (base - 14.0)) / 16.0, 0.0, 1.0) * mist_a
+			if m > 0.0:
+				col = col.lerp(mist, m)
+			img.set_pixel(xi, y, col)
+		var foot: Color = (pal.base as Color).lerp(mist, mist_a)
+		img.fill_rect(Rect2i(xi, int(base) + 2, 1, maxi(0, img.get_height() - int(base) - 2)), foot)
+
+
+## The castle on its hill, in stone: curtain wall, two round towers and a keep with a tall spire,
+## conical slate roofs, battlements, banners, a gate, brick courses and an ink outline.
+const CASTLE_SHAPES := [
+	# [x0, x1, top above base, roof height (0 = battlements)]
+	[-22, 22, 13, 0], [-31, -20, 28, 13], [20, 31, 28, 13], [-12, 12, 34, 0], [-12, -6, 40, 8], [3, 10, 46, 13],
+]
+
+
+func _castle(img: Image, c: Vector2) -> void:
+	var bx := int(c.x)
+	var by := int(c.y) + 14
+	var stone := Color("433c72")
+	var lit := Color("6a5fa3")
+	var dark := Color("2b2552")
+	var mortar := Color("221d42")
+	var roof := Color("2a2858")
+	var roof_lit := Color("4d4a8c")
+	var ink := Color("0d0a20")
+	var mask := {}
+	var put := func(x: int, y: int, col: Color):
+		if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
+			img.set_pixel(x, y, col)
+			mask[Vector2i(x, y)] = true
+	for sh in CASTLE_SHAPES:
+		var x0: int = bx + sh[0]
+		var x1: int = bx + sh[1]
+		var top: int = by - sh[2]
+		var wdt := x1 - x0
+		for x in range(x0, x1):
+			var u := float(x - x0) / wdt
+			for y in range(top, by):
+				# Rounded shading across each tower: dark on the left, lit edge on the right.
+				var col := stone
+				if u < 0.3:
+					col = dark
+				elif u > 0.78:
+					col = lit if u > 0.9 else stone.lerp(lit, 0.5)
+				var row := (by - y) / 3
+				var brick_off := 2 if row % 2 == 0 else 0
+				if (by - y) % 3 == 0 or (x - x0 + brick_off) % 5 == 0:
+					col = col.lerp(mortar, 0.45)
+				elif _hash(x, y) > 0.85:
+					col = col.darkened(0.1)
+				put.call(x, y, col)
+		if sh[3] > 0:
+			# A conical roof with an overhang, lit on the right half.
+			var rh: int = sh[3]
+			for j in rh:
+				var t := float(j) / rh
+				var hw := int(round((wdt * 0.5 + 1) * (1.0 - t)))
+				var cx := (x0 + x1) / 2
+				for x in range(cx - hw, cx + hw + 1):
+					var col := roof_lit if x >= cx else roof
+					if j % 3 == 2 and x != cx:
+						col = col.darkened(0.15)
+					put.call(x, top - 1 - j, col)
+			put.call((x0 + x1) / 2, top - rh - 1, roof_lit)
+		else:
+			# Battlements: merlons two wide with two-wide gaps.
+			var x := x0
+			while x < x1:
+				for k in 2:
+					if x + k < x1:
+						put.call(x + k, top - 1, lit if float(x + k - x0) / wdt > 0.78 else stone)
+						put.call(x + k, top - 2, lit if float(x + k - x0) / wdt > 0.78 else stone)
+				x += 4
+	# The gate: an arched dark opening with a portcullis.
+	for x in range(bx - 4, bx + 4):
+		var arch := 1 if absi(x - bx) >= 3 else 0
+		for y in range(by - 8 + arch, by):
+			put.call(x, y, Color("120c22") if (x - bx) % 2 == 0 or (by - y) % 3 == 0 else Color("2e2238"))
+	# Hanging banners on the keep, red with a gold stripe and a notched tail.
+	for bxo in [-9, 6]:
+		for y in range(by - 31, by - 22):
+			for x in range(bx + bxo, bx + bxo + 3):
+				var tail: bool = y >= by - 24 and x == bx + bxo + 1
+				if tail:
+					continue
+				put.call(x, y, Color("c84a3c") if x != bx + bxo + 1 else Color("e8b44a"))
+	# Ink outline around everything, chunky style.
+	var outline: Array = []
+	for p in mask:
+		for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+			var q: Vector2i = p + o
+			if not mask.has(q):
+				outline.append(q)
+	for q in outline:
+		if q.x >= 0 and q.y >= 0 and q.x < img.get_width() and q.y < img.get_height():
+			img.set_pixel(q.x, q.y, ink)
+
+
+## A band of pines along the foot of the hills, tallest at the edges, lit on their moon side.
+func _forest(img: Image, base: float, w: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var x := -4.0
+	while x < w + 4:
+		var edge := absf(x / w - 0.5) * 2.0
+		var h := int(rng.randf_range(5.0, 9.0) + edge * 7.0)
+		var y := int(base + 6 + sin(x * 0.05) * 3.0)
+		_pine(img, int(x), y, h, Color("150f30"))
+		for j in range(1, h - 1):
+			var hw := int(round((1.0 - float(j) / h) * h * 0.34))
+			if j % 3 == 1 and int(x) + hw < img.get_width() and int(x) + hw >= 0 and y - j >= 0:
+				img.set_pixel(int(x) + hw, y - j, Color("2a2350"))
+		img.fill_rect(Rect2i(int(x) - 3, y, 7, maxi(0, img.get_height() - y)), Color("150f30"))
+		x += rng.randf_range(3.0, 6.0)
 
 
 func _pine(img: Image, cx: int, base: int, h: int, col: Color) -> void:
@@ -161,24 +375,27 @@ func _draw_moon(c: Vector2, r: int) -> void:
 
 
 func _draw_castle(c: Vector2) -> void:
-	var s := Color("0f0b24")
-	for r in [Rect2(c.x - 14, c.y, 28, 14), Rect2(c.x - 18, c.y - 8, 6, 22), Rect2(c.x + 12, c.y - 8, 6, 22), Rect2(c.x - 4, c.y - 16, 8, 16), Rect2(c.x, c.y - 24, 1, 8)]:
-		draw_rect(r, s)
-	for i in 3:
-		draw_rect(Rect2(c.x - 18 + i * 2, c.y - 10, 1, 2), s)
-		draw_rect(Rect2(c.x + 12 + i * 2, c.y - 10, 1, 2), s)
-	for i in 4:
-		draw_rect(Rect2(c.x - 4 + i * 2, c.y - 18, 1, 2), s)
-	# A gold pennant flapping on the keep.
+	var by := c.y + 14
+	# Pennants on the spire and the two round towers, flapping.
 	var w := int(_t / 0.22) % 3
-	draw_rect(Rect2(c.x + 1, c.y - 24, 4 + (1 if w == 1 else 0), 1), Pal.GOLD)
-	draw_rect(Rect2(c.x + 1, c.y - 23, 3 + (1 if w == 2 else 0), 1), Pal.GOLD)
-	draw_rect(Rect2(c.x + 1, c.y - 22, 2, 1), Pal.GOLD)
-	var lit := [[-16, -4, 1], [14, -4, 2], [-1, -12, 3], [1, -12, 4], [-8, 4, 5], [7, 4, 6]]
+	for tip in [[c.x + 6, by - 60, Pal.GOLD], [c.x - 26, by - 42, Color("c84a3c")], [c.x + 25, by - 42, Color("c84a3c")]]:
+		var col: Color = tip[2]
+		draw_rect(Rect2(tip[0], tip[1], 1, 4), Color("0d0a20"))
+		draw_rect(Rect2(tip[0] + 1, tip[1], 4 + (1 if w == 1 else 0), 1), col)
+		draw_rect(Rect2(tip[0] + 1, tip[1] + 1, 3 + (1 if w == 2 else 0), 1), col)
+		draw_rect(Rect2(tip[0] + 1, tip[1] + 2, 1 + (1 if w == 0 else 0), 1), col)
+	# Lit arched windows that flicker now and then.
+	var lit := [[-27, 20, 1], [24, 20, 2], [-27, 13, 7], [24, 13, 8], [-4, 26, 3], [2, 26, 4], [-9, 33, 9], [6, 38, 5],
+		[6, 31, 10], [-17, 8, 6], [15, 8, 11]]
 	for p in lit:
-		draw_rect(Rect2(c.x + p[0], c.y + p[1], 1, 2), Color("ffd080") if sin(_t / 0.5 + p[2]) > -0.7 else Color("c08a50"))
-	draw_rect(Rect2(c.x - 2, c.y + 9, 4, 5), Color("ffb860"))
-	_glow(c + Vector2(0, 2), 22, Color("ffc878"), 0.025, 3)
+		var on := sin(_t / 0.5 + p[2] * 1.7) > -0.75
+		var col := Color("ffd27e") if on else Color("b07848")
+		draw_rect(Rect2(c.x + p[0], by - p[1], 2, 3), Color("0d0a20"))
+		draw_rect(Rect2(c.x + p[0], by - p[1] + 1, 2, 2), col)
+		draw_rect(Rect2(c.x + p[0], by - p[1], 1, 1), col.darkened(0.2))
+	# Warm light spilling from the gate.
+	draw_rect(Rect2(c.x - 2, by - 5, 4, 5), Color(Color("ffb860"), 0.55 + 0.15 * sin(_t * 3.0)))
+	_glow(c + Vector2(0, 6), 30, Color("ffc878"), 0.022, 3)
 
 
 ## Commits along the road light up gold as a push travels up to origin.
