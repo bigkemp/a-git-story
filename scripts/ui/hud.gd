@@ -30,6 +30,7 @@ var _say_bottom := 0.0
 var level_id := 0
 ## The narrator's clue for the next step, shown whenever nothing new is being said.
 var quest_line := ""
+var _goal_bottom := 36.0
 var _idle_t := 0.0
 ## Riddles: the spell budget, and spells cast so far.
 var budget := 0
@@ -134,9 +135,7 @@ func _draw_narrator(w: float, idle: bool = false) -> void:
 		# Fade back in gently after a line ends.
 		_idle_t += get_process_delta_time()
 		fade *= clampf(_idle_t * 2.0, 0.0, 1.0)
-	var top := 40.0
-	if github_url != "":
-		top = 58.0
+	var top := maxf(40.0, _goal_bottom + 4.0)
 	var left := 4.0
 	var right := w - 4.0
 	if not Layout.portrait and repo != null:
@@ -237,12 +236,26 @@ func _draw_goal() -> void:
 	var r := Rect2(4, 4, maxf(150.0, PixelFont.width(goal) + 42.0), 32)
 	if Layout.portrait:
 		r.size.x = size.x - 8 - (24 if touch_mode else 0)
+	# A long goal on a narrow phone wraps onto a second line.
+	var goal_lines := [goal]
+	var avail := r.size.x - 38.0
+	if PixelFont.width(goal) > avail:
+		var words := goal.split(" ")
+		var first := ""
+		var i := 0
+		while i < words.size() and PixelFont.width((first + " " + words[i]).strip_edges()) <= avail:
+			first = (first + " " + words[i]).strip_edges()
+			i += 1
+		goal_lines = [first, " ".join(words.slice(i))]
+		r.size.y += 9
 	_panel(r)
 	PixelFont.draw(self, r.position + Vector2(5, 4), "GOAL", Pal.DUSK)
-	PixelFont.draw(self, r.position + Vector2(33, 4), goal, Pal.GREEN)
+	for gi in goal_lines.size():
+		PixelFont.draw(self, r.position + Vector2(33, 4 + gi * 9), goal_lines[gi], Pal.GREEN)
+	_goal_bottom = r.end.y
 	# One pip per command built so far.
 	var x := r.position.x + 5
-	var y := r.position.y + 17
+	var y := r.end.y - 15
 	var mins := int(elapsed) / 60
 	var secs := int(elapsed) % 60
 	PixelFont.draw(self, Vector2(x, y), "%d:%02d" % [mins, secs], Pal.PAPER_SHADE)
@@ -261,6 +274,7 @@ func _draw_goal() -> void:
 		var shown := github_url.trim_prefix("https://") if Layout.portrait else github_url
 		var g := Rect2(4, r.end.y + 5, PixelFont.width(shown) + 54, 13)
 		_panel(g)
+		_goal_bottom = g.end.y
 		PixelFont.draw(self, g.position + Vector2(5, 3), "GITHUB", Pal.LILAC)
 		PixelFont.draw(self, g.position + Vector2(47, 3), shown, Pal.WHITE)
 	if touch_mode:
