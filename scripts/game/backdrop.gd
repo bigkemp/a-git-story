@@ -83,6 +83,8 @@ func _draw() -> void:
 		if s[2] == 0 and tw > 0.8:
 			draw_rect(Rect2(p.round() + Vector2(-1, 0), Vector2(3, 1)), Color(c, 0.5))
 			draw_rect(Rect2(p.round() + Vector2(0, -1), Vector2(1, 3)), Color(c, 0.5))
+	if mood != "storm":
+		_shooting_stars(vp)
 	# The commit-graph constellation.
 	var off := Vector2(fposmod(-cam.x * 0.08 + 260, vp.x + 300) - 150, 10)
 	for seg in _graph:
@@ -358,3 +360,32 @@ func _storm(vp: Vector2) -> void:
 			draw_line(Vector2(x, y), Vector2(nx, y + 8), Color(1, 1, 0.9, 0.8), 1.0)
 			x = nx
 			y += 8.0
+
+
+## Every few seconds a shooting star streaks down the sky: a bright head, a fading tail and a
+## last glint where it burns out. Where and how steep come from the cycle number.
+func _shooting_stars(vp: Vector2) -> void:
+	for lane in 2:
+		var every := 5.5 + lane * 3.1
+		var t := _time + lane * 2.3
+		var cycle := int(t / every)
+		var age := fmod(t, every)
+		var life := 0.9
+		if age > life + 0.25:
+			continue
+		var start := Vector2(vp.x * (0.25 + 0.6 * _hash(cycle, lane)), 6 + 40 * _hash(lane, cycle))
+		var dir := Vector2(-1.0, 0.35 + 0.3 * _hash(cycle + 7, lane)).normalized()
+		var speed := 170.0 + 60.0 * _hash(cycle, lane + 3)
+		var f := minf(age, life) / life
+		var head := start + dir * speed * minf(age, life)
+		if age <= life:
+			for j in 16:
+				var p := (head - dir * j * 2.2).round()
+				var a := (1.0 - j / 16.0) * (1.0 - f * 0.6)
+				draw_rect(Rect2(p, Vector2.ONE), Color(Pal.WHITE if j < 3 else Pal.ICE, a))
+			draw_rect(Rect2(head.round() - Vector2(1, 0), Vector2(3, 1)), Color(Pal.WHITE, 0.9))
+			draw_rect(Rect2(head.round() - Vector2(0, 1), Vector2(1, 3)), Color(Pal.WHITE, 0.9))
+		else:
+			var g := 1.0 - (age - life) / 0.25
+			draw_rect(Rect2(head.round() - Vector2(2, 0), Vector2(5, 1)), Color(Pal.YELLOW, g))
+			draw_rect(Rect2(head.round() - Vector2(0, 2), Vector2(1, 5)), Color(Pal.YELLOW, g))

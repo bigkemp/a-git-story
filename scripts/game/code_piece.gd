@@ -110,12 +110,30 @@ func _draw() -> void:
 	for b in _blocks:
 		var r: Rect2 = b[0]
 		var t: float = _time - _build_start - b[1] * 0.06
-		if t < 0.0:
+		if t < -0.18:
 			continue
-		var k := clampf(t / 0.12, 0.0, 1.0)
-		var drop := (1.0 - k) * -14.0
+		if t < 0.0:
+			# Summoning: a rune square glows where the block will land.
+			var a := 1.0 - (-t / 0.18)
+			_rune(r, Color(color, a))
+			continue
+		# A beam of light from above, the block dropping down it and settling with a bounce.
+		if t < 0.35:
+			var beam := 1.0 - t / 0.35
+			draw_rect(Rect2(r.position.x + 1, r.position.y - 40, r.size.x - 2, 40), Color(Pal.light(color, 0.5), 0.18 * beam))
+			draw_rect(Rect2(r.position.x + r.size.x * 0.5 - 1, r.position.y - 40, 2, 40), Color(Pal.WHITE, 0.25 * beam))
+		var k := clampf(t / 0.14, 0.0, 1.0)
+		var drop := -16.0 * (1.0 - k) * (1.0 - k)
+		if t > 0.14 and t < 0.24:
+			drop = sin((t - 0.14) / 0.1 * PI) * 1.5
 		var rr := Rect2(r.position + Vector2(0, round(drop)), r.size)
 		_draw_block(rr, b[1], t)
+		if t > 0.12 and t < 0.6:
+			# Sparks rise off the fresh stone.
+			var u := (t - 0.12) / 0.48
+			for i in 3:
+				var sx := r.position.x + 2 + fposmod(i * 7.0 + b[1] * 3.0, maxf(1.0, r.size.x - 4))
+				draw_rect(Rect2(sx, r.position.y - 2 - u * (8 + i * 4), 1, 1), Color(Pal.light(color, 0.6), 1.0 - u))
 	if label != "":
 		var top := rects[0].position.y
 		for r in rects:
@@ -129,6 +147,18 @@ func _draw() -> void:
 		if k2 > 0.0:
 			draw_rect(Rect2(pos - Vector2(3, 2), Vector2(w + 6, 11)), Color(Pal.INK, 0.8 * k2))
 			PixelFont.draw(self, pos, label, Color(color, k2))
+
+
+## A glowing rune outline: corners and a sigil in the middle.
+func _rune(r: Rect2, c: Color) -> void:
+	var l := minf(4.0, r.size.x * 0.3)
+	for corner in [r.position, Vector2(r.end.x - l, r.position.y), Vector2(r.position.x, r.end.y - 1), Vector2(r.end.x - l, r.end.y - 1)]:
+		draw_rect(Rect2(corner, Vector2(l, 1)), c)
+	draw_rect(Rect2(r.position, Vector2(1, minf(4.0, r.size.y))), c)
+	draw_rect(Rect2(Vector2(r.end.x - 1, r.position.y), Vector2(1, minf(4.0, r.size.y))), c)
+	var m := r.get_center().round()
+	draw_rect(Rect2(m - Vector2(1, 0), Vector2(3, 1)), c)
+	draw_rect(Rect2(m - Vector2(0, 1), Vector2(1, 3)), c)
 
 
 func _draw_block(r: Rect2, index: int, t: float) -> void:

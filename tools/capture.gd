@@ -91,6 +91,21 @@ func _run() -> void:
 		await shot("Z_credits")
 		get_tree().quit()
 		return
+	if only == -12:
+		main.start_level(1)
+		await wait(2.5)
+		var lv: Level = main._screen
+		var piece = lv.pieces.values()[0]
+		lv.player.position = piece.position + Vector2(-30, -10) if piece.position != Vector2.ZERO else lv.player.position
+		await wait(0.6)
+		piece.build("git init")
+		for n in 4:
+			await wait(0.07)
+			await shot("Z_build_%d" % n)
+		await wait(4.0)
+		await shot("Z_sky")
+		get_tree().quit()
+		return
 	if only == -11:
 		main.start_level(1)
 		await wait(2.0)
