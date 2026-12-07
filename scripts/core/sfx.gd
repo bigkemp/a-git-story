@@ -10,7 +10,7 @@ var _next := 0
 var muted := false:
 	set(v):
 		muted = v
-		_music.volume_db = -80.0 if v else MUSIC_DB
+		_music_db = -80.0 if v else MUSIC_DB
 		if v:
 			stop_voice()
 var voice_on := true
@@ -24,8 +24,8 @@ const MUSIC_DB := -14.0
 const DUCK_MUSIC_DB := -12.0
 const DUCK_SFX_DB := -7.0
 const VOICE_DB := 4.0
-var _music_bus := 0
-var _sfx_bus := 0
+## The music's own level (fades between tracks); ducking is added on top each frame.
+var _music_db := MUSIC_DB
 var _duck := 0.0
 var _voice_len := 0.0
 const FILES := ["step", "jump", "land", "appear", "block", "key", "click", "ok", "error", "fall", "push", "win", "star", "page", "door", "hint", "thunder", "spell"]
@@ -33,12 +33,9 @@ const FILES := ["step", "jump", "land", "appear", "block", "key", "click", "ok",
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_music_bus = _make_bus("Music")
-	_sfx_bus = _make_bus("Sfx")
 	for i in 8:
 		var p := AudioStreamPlayer.new()
 		p.volume_db = -10.0
-		p.bus = "Sfx"
 		add_child(p)
 		_players.append(p)
 	_streams["jump"] = _tone([[330, 0.03], [520, 0.05]], 0.5, "square")
@@ -57,7 +54,6 @@ func _ready() -> void:
 			_streams[f] = load(path)
 	_music = AudioStreamPlayer.new()
 	_music.volume_db = MUSIC_DB
-	_music.bus = "Music"
 	add_child(_music)
 	_pick_voice()
 
@@ -74,12 +70,12 @@ func music(name: String) -> void:
 	var stream: AudioStreamOggVorbis = load(path)
 	stream.loop = true
 	var tw := create_tween()
-	tw.tween_property(_music, "volume_db", -40.0, 0.4)
+	tw.tween_property(self, "_music_db", -40.0, 0.4)
 	tw.tween_callback(func():
 		_music.stream = stream
 		_music.play()
-		_music.volume_db = -40.0)
-	tw.tween_property(_music, "volume_db", -80.0 if muted else MUSIC_DB, 0.8)
+		_music_db = -40.0)
+	tw.tween_property(self, "_music_db", -80.0 if muted else MUSIC_DB, 0.8)
 
 
 var _voice_tries := 0
@@ -217,16 +213,6 @@ func voice_seek(t: float) -> void:
 		_voice_start = Time.get_ticks_usec() - int(maxf(t, 0.0) * 1000000.0)
 
 
-func _make_bus(name: String) -> int:
-	var i := AudioServer.get_bus_index(name)
-	if i < 0:
-		AudioServer.add_bus()
-		i = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(i, name)
-		AudioServer.set_bus_send(i, "Master")
-	return i
-
-
 ## True while a line is being spoken, from a clip or the device's voice.
 func speaking() -> bool:
 	if _voice_len > 0.0 and float(Time.get_ticks_usec() - _voice_start) / 1000000.0 < _voice_len:
@@ -246,8 +232,12 @@ func _process(delta: float) -> void:
 	var talking := (_voice_len > 0.0 and float(Time.get_ticks_usec() - _voice_start) / 1000000.0 < _voice_len) or _tts_on
 	# Duck quickly when the narrator starts, come back up gently after.
 	_duck = move_toward(_duck, 1.0 if talking else 0.0, delta * (6.0 if talking else 1.2))
-	AudioServer.set_bus_volume_db(_music_bus, DUCK_MUSIC_DB * _duck)
-	AudioServer.set_bus_volume_db(_sfx_bus, DUCK_SFX_DB * _duck)
+	# Plain player volumes (no extra buses: the web build plays sounds outside Godot's bus mixer).
+	if _music:
+		_music.volume_db = _music_db + DUCK_MUSIC_DB * _duck
+	for p in _players:
+		if p.playing:
+			p.volume_db = float(p.get_meta("base_db", -5.0)) + DUCK_SFX_DB * _duck
 
 
 func stop_voice() -> void:
@@ -265,7 +255,9 @@ func play(name: String, pitch: float = 1.0) -> void:
 	_next = (_next + 1) % _players.size()
 	p.stream = _streams[name]
 	p.pitch_scale = pitch
-	p.volume_db = -9.0 if name in ["step", "key"] else (-12.0 if name == "thunder" else -5.0)
+	var base := -9.0 if name in ["step", "key"] else (-12.0 if name == "thunder" else -5.0)
+	p.set_meta("base_db", base)
+	p.volume_db = base + DUCK_SFX_DB * _duck
 	p.play()
 
 
