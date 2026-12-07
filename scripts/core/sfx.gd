@@ -18,7 +18,7 @@ var _music: AudioStreamPlayer
 var _music_name := ""
 var _voice_id := ""
 const MUSIC_DB := -9.0
-const FILES := ["step", "jump", "land", "appear", "block", "key", "click", "ok", "error", "fall", "push", "win", "star", "page", "door", "hint"]
+const FILES := ["step", "jump", "land", "appear", "block", "key", "click", "ok", "error", "fall", "push", "win", "star", "page", "door", "hint", "thunder", "spell"]
 
 
 func _ready() -> void:
@@ -107,7 +107,7 @@ func play(name: String, pitch: float = 1.0) -> void:
 	_next = (_next + 1) % _players.size()
 	p.stream = _streams[name]
 	p.pitch_scale = pitch
-	p.volume_db = -6.0 if name in ["step", "key"] else -2.0
+	p.volume_db = -6.0 if name in ["step", "key"] else (-9.0 if name == "thunder" else -2.0)
 	p.play()
 
 

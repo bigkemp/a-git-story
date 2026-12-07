@@ -62,7 +62,14 @@ func _ready() -> void:
 		var fx1: float = minf(def.goal_x + 62.0, g.end.x - 26.0)
 		def["friends"] = [["MIRA", fx1 - 4.0], ["SAM", fx1 + 20.0]]
 	_setup_repo()
-	Sfx.music("dungeon" if def.get("dungeon", false) or def.get("dark", false) else "level")
+	var track := "level"
+	if def.get("riddle", false):
+		track = "riddle"
+	elif def.get("dungeon", false):
+		track = "dungeon"
+	elif def.id >= 17 and def.id <= Levels.STORY:
+		track = "finale"
+	Sfx.music(track)
 	if def.get("dungeon", false) or def.get("dark", false):
 		var dark := CanvasModulate.new()
 		dark.color = Color(0.78, 0.7, 0.84)
@@ -615,6 +622,8 @@ func _on_command(line: String) -> void:
 	if _is_spell(words):
 		_spells += 1
 		hud.spells = _spells
+		if def.has("max_cmds"):
+			Sfx.play("spell", 1.0 if _spells <= int(def.max_cmds) else 0.7)
 	if words == ["hint"]:
 		_give_hint()
 		return

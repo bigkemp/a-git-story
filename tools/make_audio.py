@@ -208,6 +208,47 @@ def dungeon_theme():
     return song(chords, mel, 126, arp=(0, 1, 2, 1, 0, 1), dark=True, flute_gain=0.22)
 
 
+def riddle_theme():
+    """Slow and curious: a harp circling in D dorian, bells asking questions."""
+    chords = [("D3", "F3", "A3"), ("E3", "G3", "B3"), ("C3", "E3", "G3"), ("D3", "F3", "A3")] * 4
+    mel = []
+    for i in range(4):
+        mel += [(None, 3), ("A4", 3), ("B4", 2), ("C5", 1), ("A4", 6), ("G4", 3), ("E4", 3), ("F4", 2), ("G4", 1), ("D4", 6)] \
+            if i % 2 == 0 else [(None, 6), ("D5", 3), ("C5", 3), ("B4", 2), ("A4", 1), ("G4", 3), ("A4", 6)]
+    x = song(chords, mel, 84, arp=(0, 1, 2, 1, 2, 1), drums=False, dark=True, flute_gain=0.18)
+    bells = np.zeros(len(x))
+    beat = 60.0 / 84
+    for bar in range(len(chords)):
+        if bar % 2 == 1:
+            mix_into(bells, bell(hz(["A5", "E5", "G5", "D5"][bar % 4]), 1.6), bar * 6 * beat + 4.5 * beat, 0.18)
+    return master(reverb(x + bells[: len(x)], 0.35))
+
+
+def finale_theme():
+    """The ember sky: driving drums, horns, the title melody in a darker key."""
+    chords = [("A2", "C3", "E3"), ("F2", "A2", "C3"), ("G2", "B2", "D3"), ("E2", "G#2", "B2")] * 4
+    mel = []
+    for i in range(4):
+        mel += [("E5", 3), ("A5", 2), ("G5", 1), ("E5", 4), ("D5", 2), ("C5", 3), ("D5", 1), ("E5", 2), ("G#4", 6)] \
+            if i % 2 == 0 else [("A4", 2), ("C5", 2), ("E5", 2), ("F5", 3), ("E5", 3), ("D5", 2), ("C5", 2), ("B4", 2), ("A4", 6)]
+    x = song(chords, mel, 132, arp=(0, 2, 1, 2, 0, 1), flute_gain=0.2)
+    beat = 60.0 / 132
+    horns = np.zeros(len(x))
+    for bar, ch in enumerate(chords):
+        if bar % 2 == 0:
+            for n in ch:
+                mix_into(horns, horn(hz(n[:-1] + str(int(n[-1]) + 1)), 6 * beat * 0.9), bar * 6 * beat, 0.09)
+    return master(x + horns[: len(x)])
+
+
+def thunder():
+    t = t_axis(2.4)
+    n = lowpass(rng.uniform(-1, 1, len(t)), 0.05)
+    env = np.exp(-t * 1.6) * (0.6 + 0.4 * np.sin(t * 9) ** 2)
+    crack = lowpass(rng.uniform(-1, 1, len(t)), 0.6) * np.exp(-t * 18)
+    return n * env * 2.5 + crack * 0.6
+
+
 # --- Effects -----------------------------------------------------------------------------------
 
 def sfx_all():
@@ -260,6 +301,11 @@ def sfx_all():
     for i, n in enumerate(["E5", "C5"]):
         mix_into(snd, bell(hz(n), 0.4), i * 0.09, 0.45)
     out["hint"] = snd
+    out["thunder"] = thunder()
+    snd = np.zeros(int(0.5 * RATE))
+    for i, n in enumerate(["D6", "A5"]):
+        mix_into(snd, bell(hz(n), 0.35), i * 0.05, 0.35)
+    out["spell"] = snd
     return out
 
 
@@ -268,6 +314,8 @@ if __name__ == "__main__":
     save("music_title", title_theme())
     save("music_level", level_theme())
     save("music_dungeon", dungeon_theme())
+    save("music_riddle", riddle_theme())
+    save("music_finale", finale_theme())
     print("effects...")
     for name, x in sfx_all().items():
         x = x / (np.max(np.abs(x)) + 1e-9) * 0.8

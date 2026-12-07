@@ -19,6 +19,7 @@ var _towers: Array = []
 var dungeon := false
 ## The sky's mood, which changes as the story goes on: "" (dusk), "aurora", "storm", "dawn", "ember".
 var mood := ""
+var _last_strike := -1
 var _drips: Array = []
 
 
@@ -342,6 +343,10 @@ func _storm(vp: Vector2) -> void:
 		var ry := fposmod(i * 31.0 + _time * 260.0, vp.y)
 		draw_line(Vector2(rx, ry), Vector2(rx - 3, ry + 7), Color(0.6, 0.7, 0.9, 0.35))
 	var t := fmod(_time, 7.0)
+	var strike := int(_time / 7.0)
+	if camera and t < 0.12 and strike != _last_strike:
+		_last_strike = strike
+		Sfx.play("thunder", randf_range(0.85, 1.1))
 	if t < 0.12 or (t > 0.2 and t < 0.27):
 		draw_rect(Rect2(Vector2.ZERO, vp), Color(0.85, 0.85, 1.0, 0.18))
 		var bx := vp.x * 0.3 + fmod(floor(_time / 7.0) * 97.0, vp.x * 0.5)
