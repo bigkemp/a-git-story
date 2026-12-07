@@ -60,7 +60,7 @@ func _layout() -> void:
 	var w := 170.0 if Layout.portrait else 120.0
 	var h := 26.0 if Layout.portrait else 18.0
 	var step := h + 6.0
-	var top := vp.y * 0.5 - step * _buttons.size() * 0.5 + 14.0
+	var top := vp.y * 0.5 - step * _buttons.size() * 0.5 + 18.0
 	for i in _buttons.size():
 		_buttons[i].size = Vector2(w, h)
 		_buttons[i].position = Vector2(round(vp.x * 0.5 - w * 0.5), round(top + i * step))
@@ -75,4 +75,17 @@ func _unhandled_input(event: InputEvent) -> void:
 func _draw() -> void:
 	var vp := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, 0.7))
-	PixelFont.draw_title(self, vp.x * 0.5, _buttons[0].position.y - 24, "PAUSED", Pal.WHITE, Pal.GOLD, 2)
+	# A grimoire page behind the buttons: leather border, parchment-dark inside, gold corners.
+	var first := _buttons[0].position
+	var last := _buttons[-1].position + _buttons[-1].size
+	var panel := Rect2(first.x - 14, first.y - 36, (last.x - first.x) + 28, (last.y - first.y) + 48)
+	draw_rect(Rect2(panel.position + Vector2(0, 4), panel.size), Color(Pal.INK, 0.6))
+	draw_rect(panel.grow(2), Pal.INK)
+	draw_rect(panel.grow(1), Color("3a1a2e"))
+	draw_rect(panel, Color("1a1214"))
+	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 1)), Color("5a2a4a"))
+	for c in [panel.position, Vector2(panel.end.x - 6, panel.position.y), Vector2(panel.position.x, panel.end.y - 6), panel.end - Vector2(6, 6)]:
+		draw_rect(Rect2(c, Vector2(6, 6)), Pal.shade(Pal.GOLD, 0.15))
+		draw_rect(Rect2(c + Vector2(2, 2), Vector2(2, 2)), Pal.light(Pal.GOLD, 0.3))
+	draw_rect(Rect2(panel.position.x + 8, first.y - 8, panel.size.x - 16, 1), Color(Pal.GOLD, 0.35))
+	PixelFont.draw_title(self, vp.x * 0.5, first.y - 28, "PAUSED", Pal.WHITE, Pal.GOLD, 2)
