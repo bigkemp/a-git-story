@@ -114,6 +114,7 @@ func _draw() -> void:
 		_aurora(vp, cam)
 	_dragon(vp)
 	_forgetting(vp, cam)
+	_fireflies(vp, cam)
 	# Drifting clouds, very slow.
 	for c in _clouds:
 		var cx: float = fposmod(c[0] + _time * c[3] - cam.x * 0.04, vp.x + 120) - 60
@@ -404,3 +405,17 @@ func _forgetting(vp: Vector2, cam: Vector2) -> void:
 			var h := 6.0 + 4.0 * sin(x * 0.07 + _time * 0.6 + layer)
 			draw_rect(Rect2(x, y - h, 48, h * 2.0), Color(Pal.MIST.darkened(0.35), a))
 			x += 24.0
+
+
+## Fireflies drifting in the gaps between the islands, blinking slowly.
+func _fireflies(vp: Vector2, cam: Vector2) -> void:
+	if mood in ["storm", "ember"]:
+		return
+	for i in 14:
+		var bx := fposmod(i * 97.0 - cam.x * 0.3 + sin(_time * 0.4 + i) * 20.0, vp.x + 40.0) - 20.0
+		var by := vp.y * (0.55 + 0.35 * fposmod(i * 0.37, 1.0)) + sin(_time * 0.9 + i * 1.7) * 8.0
+		var blink := 0.5 + 0.5 * sin(_time * (1.2 + (i % 4) * 0.3) + i * 2.1)
+		if blink < 0.25:
+			continue
+		draw_rect(Rect2(Vector2(bx, by).round() - Vector2(1, 1), Vector2(3, 3)), Color(Pal.YELLOW, 0.12 * blink))
+		draw_rect(Rect2(Vector2(bx, by).round(), Vector2.ONE), Color(Color("f6f0a0"), 0.85 * blink))
