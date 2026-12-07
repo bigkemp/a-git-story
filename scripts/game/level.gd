@@ -686,6 +686,7 @@ func _on_command(line: String) -> void:
 		player.cast()
 		var kind: String = result.builds[0].get("kind", "")
 		fx.cast(player.position, Pal.COMMAND.get(kind, Pal.LILAC))
+		player.crystal = Pal.COMMAND.get(kind, Pal.LILAC)
 		Sfx.buzz(25)
 		decor.react("ok")
 	for b in result.builds:

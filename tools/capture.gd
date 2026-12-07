@@ -91,6 +91,21 @@ func _run() -> void:
 		await shot("Z_credits")
 		get_tree().quit()
 		return
+	if only == -13:
+		main.start_level(1)
+		await wait(2.5)
+		Input.action_press("move_right")
+		await wait(0.5)
+		await shot("Z_run")
+		Input.action_press("jump")
+		await wait(0.15)
+		await shot("Z_jump")
+		Input.action_release("jump")
+		Input.action_release("move_right")
+		await wait(1.0)
+		await shot("Z_stand")
+		get_tree().quit()
+		return
 	if only == -12:
 		main.start_level(1)
 		await wait(2.5)

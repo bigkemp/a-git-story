@@ -50,6 +50,10 @@ func _ready() -> void:
 	shape.shape = rect
 	shape.position = Vector2(0, -6.5)
 	add_child(shape)
+	# A cloak that streams behind the wizard, drawn under the sprite.
+	_cloak = Node2D.new()
+	_cloak.draw.connect(_draw_cloak)
+	add_child(_cloak)
 	sprite = Sprite2D.new()
 	sprite.centered = false
 	sprite.offset = Vector2(-6, -16)
@@ -66,6 +70,10 @@ func _ready() -> void:
 			_book.draw_rect(Rect2(bx + 0, -8, 3, 3), Pal.PAPER_SHADE if flip else Pal.PAPER)
 			_book.draw_rect(Rect2(bx - 3, -6, 6, 1), Pal.RUST))
 	add_child(_book)
+	# A staff with a glowing crystal, held on the front side.
+	_staff = Node2D.new()
+	_staff.draw.connect(_draw_staff)
+	add_child(_staff)
 
 
 func _physics_process(delta: float) -> void:
@@ -140,12 +148,22 @@ func _physics_process(delta: float) -> void:
 
 var _idle_t := 0.0
 var _book: Node2D
+var _cloak: Node2D
+var _staff: Node2D
+var _wave := 0.0
+## The crystal glows in the colour of the last spell cast.
+var crystal := Pal.SKY_BLUE
 
 
 func _animate(delta: float, on_floor: bool) -> void:
 	_anim_time += delta
 	_idle_t = _idle_t + delta if on_floor and absf(velocity.x) < 1.0 else 0.0
 	_book.queue_redraw()
+	_wave += delta * (4.0 + absf(velocity.x) * 0.06)
+	_cloak.position = sprite.position
+	_staff.position = sprite.position
+	_cloak.queue_redraw()
+	_staff.queue_redraw()
 	_blink -= delta
 	if _blink < -3.0:
 		_blink = 0.12
@@ -219,3 +237,37 @@ func cast() -> void:
 
 func stop() -> void:
 	velocity = Vector2.ZERO
+
+
+func _draw_cloak() -> void:
+	if not sprite.visible:
+		return
+	var back := -float(facing)
+	var speed := clampf(absf(velocity.x) / 90.0, 0.0, 1.0)
+	var lift := clampf(-velocity.y / 200.0, -1.0, 1.0)
+	var flap := sin(_wave) * (1.0 + speed)
+	var shoulder := Vector2(back * 2.0, -11.0)
+	var tail := shoulder + Vector2(back * (3.0 + speed * 5.0), 8.0 - speed * 3.0 + lift * 2.0 + flap)
+	var mid := shoulder + Vector2(back * (2.0 + speed * 3.0), 4.0 + flap * 0.5)
+	var c := Color("5a2a4a")
+	var pts := PackedVector2Array([shoulder + Vector2(-back * 1.0, 0), mid + Vector2(back, 0), tail, tail + Vector2(-back * 3.0, 1.0), shoulder + Vector2(-back * 1.0, 8.0)])
+	_cloak.draw_primitive(PackedVector2Array([pts[0], pts[1], pts[4]]), PackedColorArray([c, c, c]), PackedVector2Array())
+	_cloak.draw_primitive(PackedVector2Array([pts[1], pts[2], pts[3], pts[4]]), PackedColorArray([c, c.darkened(0.25), c.darkened(0.25), c]), PackedVector2Array())
+	_cloak.draw_line(tail, tail + Vector2(-back * 3.0, 1.0), Pal.GOLD, 1.0)
+
+
+func _draw_staff() -> void:
+	if not sprite.visible or (_idle_t > 4.0 and _cheer <= 0.0):
+		return
+	var f := float(facing)
+	var x := f * 6.0
+	var bob := round(sin(_wave * 0.5) * 0.5)
+	var top := Vector2(x, -17 + bob)
+	_staff.draw_rect(Rect2(x - 0.5, top.y + 2, 1, 15), Pal.INK)
+	_staff.draw_rect(Rect2(x - 0.5 + f * 0.0, top.y + 3, 1, 13), Pal.WOOD)
+	var g := 0.5 + 0.5 * sin(_wave * 0.8)
+	_staff.draw_circle(top + Vector2(0, 1), 3.5, Color(crystal, 0.18 + 0.12 * g))
+	_staff.draw_rect(Rect2(top + Vector2(-1.5, -0.5), Vector2(3, 3)), Pal.INK)
+	_staff.draw_rect(Rect2(top + Vector2(-0.5, -0.5), Vector2(1, 3)), crystal)
+	_staff.draw_rect(Rect2(top + Vector2(-1.5, 0.5), Vector2(3, 1)), crystal)
+	_staff.draw_rect(Rect2(top + Vector2(-0.5, 0.5), Vector2(1, 1)), Color(Pal.WHITE, 0.6 + 0.4 * g))
