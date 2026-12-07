@@ -28,6 +28,9 @@ var _say_bottom := 0.0
 
 ## The chapter on screen, to count friends in it.
 var level_id := 0
+## The narrator's clue for the next step, shown whenever nothing new is being said.
+var quest_line := ""
+var _idle_t := 0.0
 ## Riddles: the spell budget, and spells cast so far.
 var budget := 0
 var spells := 0
@@ -90,7 +93,11 @@ func _draw() -> void:
 		PixelFont.draw_centered(self, w * 0.5, size.y * 0.5 + 60, "TURN YOUR PHONE SIDEWAYS FOR MORE ROOM", Pal.YELLOW, 1, Pal.INK)
 	_say_bottom = 0.0
 	if not _say.is_empty():
+		_idle_t = 0.0
 		_draw_narrator(w)
+	elif quest_line != "":
+		# Between lines, the narrator's current clue stays up, so you always know what's next.
+		_draw_narrator(w, true)
 	if _toast_t > 0.0:
 		_draw_toast(w)
 	if Net.online():
@@ -119,10 +126,14 @@ func _say_len(line: String) -> float:
 
 
 ## The narrator: an old terminal with a face, and a parchment box where its words type out.
-func _draw_narrator(w: float) -> void:
-	var line: String = _say[0]
-	var shown := mini(line.length(), int(_say_t * SAY_CPS))
-	var fade := clampf((_say_len(line) - _say_t) * 3.0, 0.0, 1.0)
+func _draw_narrator(w: float, idle: bool = false) -> void:
+	var line: String = quest_line if idle else _say[0]
+	var shown := line.length() if idle else mini(line.length(), int(_say_t * SAY_CPS))
+	var fade := 0.88 if idle else clampf((_say_len(line) - _say_t) * 3.0, 0.0, 1.0)
+	if idle:
+		# Fade back in gently after a line ends.
+		_idle_t += get_process_delta_time()
+		fade *= clampf(_idle_t * 2.0, 0.0, 1.0)
 	var top := 40.0
 	if github_url != "":
 		top = 58.0

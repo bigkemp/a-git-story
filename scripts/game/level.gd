@@ -302,6 +302,7 @@ func _physics_process(delta: float) -> void:
 			say.append(Story.nudge(_sid(), ns))
 		if not def.get("dungeon", false):
 			hud.narrate(say)
+			hud.quest_line = Story.nudge(_sid(), ns) if ns != "" else ""
 		_last_next = ns
 		_hints_asked = 0
 	_update_post_terminal()
