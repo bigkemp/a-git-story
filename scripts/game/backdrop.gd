@@ -15,6 +15,9 @@ var _graph: Array = []
 var _clouds: Array = []
 var _flies: Array = []
 var _towers: Array = []
+## Underground: a torchlit brick hall instead of the night sky (trials and riddles).
+var dungeon := false
+var _drips: Array = []
 
 
 func _ready() -> void:
@@ -50,6 +53,9 @@ func _draw() -> void:
 	if camera and Layout.portrait:
 		vp.y -= bottom_inset
 	var cam := camera.get_screen_center_position() if camera else vp * 0.5 + Vector2(_time * drift, 0)
+	if dungeon:
+		_dungeon(vp, cam)
+		return
 	# Banded sky.
 	var bands := [Pal.NIGHT_0, Color("221a3a"), Color("2a2044"), Color("33284c"), Pal.NIGHT_1, Color("4a3a62")]
 	var band_h := vp.y / bands.size()
@@ -198,3 +204,86 @@ func _dragon(vp: Vector2) -> void:
 		var f := fmod(_time, 3.0) / 0.5
 		draw_rect(Rect2(x - 9 - f * 6, y, 3, 2), Color(Pal.ORANGE, 1.0 - f))
 		draw_rect(Rect2(x - 12 - f * 8, y - 1, 2, 2), Color(Pal.YELLOW, 0.8 - f * 0.8))
+
+
+static func _hash(a: int, b: int) -> float:
+	return fposmod(sin(a * 12.9898 + b * 78.233) * 43758.5453, 1.0)
+
+
+## The dungeon hall: a far brick wall, nearer arches on pillars with torches, swaying chains,
+## dripping water and a faint ember glow rising from the depths.
+func _dungeon(vp: Vector2, cam: Vector2) -> void:
+	draw_rect(Rect2(Vector2.ZERO, vp + Vector2(0, 2000)), Color("120e1a"))
+	# Far wall: bricks, slow parallax, each a slightly different stone.
+	var sx := cam.x * 0.12
+	var bw := 16.0
+	var bh := 8.0
+	var x0 := int(floor(sx / bw)) - 1
+	for row in int(vp.y / bh) + 2:
+		var off := (bw * 0.5) if row % 2 else 0.0
+		for i in int(vp.x / bw) + 3:
+			var bx := (x0 + i) * bw + off - sx
+			var h := _hash(x0 + i, row)
+			var c := Color("2a2236").lerp(Color("372d45"), h)
+			if h > 0.93:
+				c = Color("2a3a2e")  # moss
+			draw_rect(Rect2(round(bx) + 1, row * bh + 1, bw - 1, bh - 1), c)
+	# Darker vault near the top.
+	for i in 6:
+		draw_rect(Rect2(0, i * 6, vp.x, 6), Color(0.04, 0.03, 0.07, 0.6 - i * 0.1))
+	# Arches on pillars, nearer.
+	var ax := cam.x * 0.3
+	var span := 150.0
+	var a0 := int(floor(ax / span)) - 1
+	for i in 5:
+		var px := (a0 + i) * span - ax
+		var top := vp.y * 0.28
+		# The dark opening between pillars.
+		var open := Rect2(px + 18, top + 22, span - 36, vp.y - top)
+		draw_rect(open, Color("0b0812"))
+		draw_circle(Vector2(open.get_center().x, open.position.y), open.size.x * 0.5, Color("0b0812"))
+		# Pillar.
+		draw_rect(Rect2(px - 2, top - 30, 22, vp.y), Pal.INK)
+		draw_rect(Rect2(px, top - 30, 18, vp.y), Color("3e3450"))
+		draw_rect(Rect2(px, top - 30, 3, vp.y), Color("51456a"))
+		for k in 12:
+			draw_rect(Rect2(px, top - 30 + k * 14, 18, 1), Color("2a2236"))
+		# Torch on the pillar: bracket, flame, and a breathing pool of light.
+		var tid := a0 + i
+		var flick := 0.8 + 0.2 * sin(_time * 9.0 + tid * 1.7) + 0.1 * sin(_time * 23.0 + tid)
+		var tc := Vector2(px + 9, top + 14)
+		for r in [42.0, 30.0, 18.0]:
+			draw_circle(tc, r * flick, Color(1.0, 0.55, 0.2, 0.05))
+		draw_rect(Rect2(tc.x - 3, tc.y + 3, 6, 3), Pal.WOOD_DARK)
+		draw_rect(Rect2(tc.x - 1, tc.y + 6, 2, 6), Pal.WOOD_DARK)
+		var fh := round(5.0 * flick)
+		draw_rect(Rect2(tc.x - 2, tc.y + 3 - fh, 4, fh), Pal.ORANGE)
+		draw_rect(Rect2(tc.x - 1, tc.y + 4 - fh, 2, fh - 1), Pal.YELLOW)
+		# A chain hanging in the arch, swaying.
+		var cx := px + span * 0.5
+		var sway := sin(_time * 1.2 + tid) * 3.0
+		for k in 8:
+			var t := k / 8.0
+			var lx := cx + sway * t * t
+			draw_rect(Rect2(round(lx) - (1 if k % 2 else 0), top + 22 + k * 5, 2 if k % 2 else 1, 4), Color("4a4058"))
+	# Drips falling from the vault.
+	if _drips.is_empty():
+		for i in 8:
+			_drips.append([randf_range(0, 900), randf_range(0, 3.0), randf_range(2.5, 4.0)])
+	for d in _drips:
+		var t: float = fmod(_time + d[1], d[2])
+		var dx: float = fposmod(d[0] - cam.x * 0.3, vp.x + 40) - 20
+		if t < 0.4:
+			draw_rect(Rect2(round(dx), 2, 1, 2), Color(Pal.SKY_BLUE, t / 0.4 * 0.7))
+		else:
+			var y := 4.0 + (t - 0.4) * (t - 0.4) * 220.0
+			if y < vp.y:
+				draw_rect(Rect2(round(dx), round(y), 1, 2), Color(Pal.SKY_BLUE, 0.6))
+	# Embers rising from the depths, and their glow.
+	for i in 5:
+		draw_rect(Rect2(0, vp.y - 50 + i * 10, vp.x, 10), Color(0.5, 0.15, 0.1, 0.05 + i * 0.04))
+	for f in _flies:
+		var ex: float = fposmod(f[0] - cam.x * 0.4 + sin(_time + f[2]) * 6.0, vp.x + 20) - 10
+		var ey: float = vp.y - fmod(_time * 14.0 + f[1] * 200.0, 160.0)
+		draw_rect(Rect2(round(ex), round(ey), 1, 1), Color(Pal.ORANGE, 0.4 + 0.4 * sin(_time * 3.0 + f[2])))
+	draw_rect(Rect2(0, vp.y, vp.x, 2000), Pal.VOID)

@@ -65,13 +65,14 @@ func _ready() -> void:
 	Sfx.music("dungeon" if def.get("dungeon", false) or def.get("dark", false) else "level")
 	if def.get("dungeon", false) or def.get("dark", false):
 		var dark := CanvasModulate.new()
-		dark.color = Color(0.62, 0.55, 0.72)
+		dark.color = Color(0.78, 0.7, 0.84)
 		add_child(dark)
 
 	var bg_layer := CanvasLayer.new()
 	bg_layer.layer = -10
 	add_child(bg_layer)
 	backdrop = Backdrop.new()
+	backdrop.dungeon = def.get("dungeon", false) or def.get("dark", false)
 	bg_layer.add_child(backdrop)
 
 	var decor := Decor.new()
