@@ -14,6 +14,8 @@ var _text := ""
 var _backdrop: Backdrop
 
 const CPS := 42.0
+## Seconds the big title card holds before it rises and the words begin.
+const TITLE_HOLD := 1.8
 const EPILOGUE := [
 	"Twenty chapters. One journal, safe in the Sky Library, shipped through the Portal, keeping a whole realm alive.",
 	"Mira and Sam are already planning the next adventure. But that's another story...",
@@ -36,6 +38,8 @@ func _ready() -> void:
 	Sfx.stop_voice()
 	var title := "Epilogue" if chapter == 0 else Story.chapter(chapter).replace(" - ", ". ").capitalize()
 	Sfx.say(title + ". " + " ".join(lines))
+	# The title card holds the screen first; the narration types in after it.
+	_typed = -TITLE_HOLD * CPS
 
 
 func _process(delta: float) -> void:
@@ -72,72 +76,124 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
+	# A film, not a page: letterbox bars, the scene filling the screen with a slow push-in,
+	# a big title card that rises into the top bar, then subtitles typing over a dark band.
 	var vp := size
 	var portrait := vp.y > vp.x
-	var in_k := clampf(_time * 3.0, 0.0, 1.0)
-	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, 0.45 * in_k))
-	# The book page.
-	var pw := minf(vp.x - 12.0, 420.0)
-	var ph := minf(vp.y - 12.0, 420.0 if portrait else 252.0)
-	var page := Rect2(round(vp.x * 0.5 - pw * 0.5), round(vp.y * 0.5 - ph * 0.5 + (1.0 - in_k) * 16.0), pw, ph)
-	draw_rect(Rect2(page.position + Vector2(3, 4), page.size), Color(Pal.INK, 0.6))
-	draw_rect(page.grow(2), Pal.INK)
-	draw_rect(page.grow(1), Pal.WOOD_DARK)
-	draw_rect(page, Pal.PAPER)
-	draw_rect(Rect2(page.position, Vector2(page.size.x, 2)), Pal.WHITE)
-	draw_rect(Rect2(page.position.x, page.end.y - 3, page.size.x, 3), Pal.PAPER_SHADE)
-	for c in [page.position, Vector2(page.end.x - 6, page.position.y), Vector2(page.position.x, page.end.y - 6), page.end - Vector2(6, 6)]:
-		draw_rect(Rect2(c, Vector2(6, 6)), Pal.GOLD)
-		draw_rect(Rect2(c + Vector2(2, 2), Vector2(2, 2)), Pal.WOOD_DARK)
-	var cx := page.position.x + page.size.x * 0.5
-	var y := page.position.y + 10
+	draw_rect(Rect2(Vector2.ZERO, vp), Pal.INK)
+	var bars := clampf(_time * 2.0, 0.0, 1.0)
+	var bar_h := round((34.0 if portrait else 24.0) * bars)
+	# The scene, scaled to the screen width, drifting slowly closer.
+	var area := Rect2(0, bar_h, vp.x, (vp.y * 0.56 if portrait else vp.y) - bar_h * (1.0 if portrait else 2.0))
+	var push := 1.0 + minf(_time, 14.0) * 0.006
+	var k := vp.x / 260.0 * push
+	var scene_h := area.size.y / k
+	var off := Vector2(area.position.x - (vp.x * push - vp.x) * 0.5, area.position.y)
+	draw_set_transform(off, 0.0, Vector2(k, k))
+	_scene(Rect2(Vector2.ZERO, Vector2(260.0, scene_h)))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Vignette: darker toward the edges of the scene.
+	for i in 6:
+		var a := 0.10 * (6 - i) / 6.0
+		draw_rect(Rect2(area.position.x, area.position.y + i * 3, area.size.x, 3), Color(Pal.INK, a * 2.0))
+		draw_rect(Rect2(area.position.x, area.end.y - (i + 1) * 3, area.size.x, 3), Color(Pal.INK, a * 2.0))
+		draw_rect(Rect2(area.position.x + i * 3, area.position.y, 3, area.size.y), Color(Pal.INK, a))
+		draw_rect(Rect2(area.end.x - (i + 1) * 3, area.position.y, 3, area.size.y), Color(Pal.INK, a))
+	# Bars.
+	draw_rect(Rect2(0, 0, vp.x, bar_h), Pal.INK)
+	if not portrait:
+		draw_rect(Rect2(0, vp.y - bar_h, vp.x, bar_h), Pal.INK)
+	draw_rect(Rect2(0, bar_h, vp.x, 1), Color(Pal.GOLD, 0.35 * bars))
+	if not portrait:
+		draw_rect(Rect2(0, vp.y - bar_h - 1, vp.x, 1), Color(Pal.GOLD, 0.35 * bars))
+	else:
+		draw_rect(Rect2(0, area.end.y, vp.x, 1), Color(Pal.GOLD, 0.35 * bars))
+	# Title card.
 	var title := "EPILOGUE" if chapter == 0 else Story.chapter(chapter)
 	var head := title.get_slice(" - ", 0)
 	var name := title.get_slice(" - ", 1) if title.contains(" - ") else ""
-	PixelFont.draw_centered(self, cx, y, head, Pal.RUST)
-	y += 11
-	var ts := 2 if PixelFont.width(name, 2) < page.size.x - 16 else 1
-	if name != "":
-		PixelFont.draw_centered(self, cx, y, name, Pal.SOIL, ts)
-		y += 7 * ts + 8
-	# The scene.
-	var sw := minf(page.size.x - 20.0, 260.0)
-	var scene := Rect2(round(cx - sw * 0.5), y, sw, 150.0 if Layout.portrait else 92.0)
-	draw_rect(scene.grow(1), Pal.INK)
-	if sw < 260.0:
-		# Narrow phone pages: draw the scene at its full width, shrunk to fit.
-		var k := sw / 260.0
-		draw_set_transform(scene.position, 0.0, Vector2(k, k))
-		_scene(Rect2(Vector2.ZERO, Vector2(260.0, scene.size.y / k)))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	else:
-		_scene(scene)
-	y = scene.end.y + 10
-	# The words.
-	var chars := int((page.size.x - 20.0) / PixelFont.ADVANCE)
-	var left := int(_typed)
+	var cx := vp.x * 0.5
+	var rise := clampf((_time - TITLE_HOLD) / 0.6, 0.0, 1.0)
+	rise = rise * rise * (3.0 - 2.0 * rise)
+	var card_alpha := clampf((_time - 0.3) * 2.5, 0.0, 1.0)
+	var big := 3 if PixelFont.width(name, 3) < vp.x - 20 else 2
+	if PixelFont.width(name, big) > vp.x - 12:
+		big = 1
+	var mid_y := area.position.y + area.size.y * 0.38
+	if rise < 1.0:
+		# Centre stage: a dark band, the chapter in gold, the name large, ornaments either side.
+		var band := Rect2(0, mid_y - 18, vp.x, 26 + 7 * big)
+		draw_rect(band, Color(Pal.INK, 0.65 * card_alpha * (1.0 - rise)))
+		var ca := card_alpha * (1.0 - rise)
+		var spread := minf(1.0, (_time - 0.3) * 1.6)
+		var hw := PixelFont.width(head) * 0.5 + 8
+		draw_rect(Rect2(cx - hw - 40 * spread, mid_y - 10, 40 * spread, 1), Color(Pal.GOLD, ca))
+		draw_rect(Rect2(cx + hw, mid_y - 10, 40 * spread, 1), Color(Pal.GOLD, ca))
+		_diamond(Vector2(cx - hw - 40 * spread - 3, mid_y - 10), Color(Pal.GOLD, ca))
+		_diamond(Vector2(cx + hw + 40 * spread + 3, mid_y - 10), Color(Pal.GOLD, ca))
+		PixelFont.draw_centered(self, cx, mid_y - 13, head, Color(Pal.GOLD, ca), 1, Color(Pal.INK, ca))
+		if name != "":
+			var shine := clampf((_time - 0.6) * 1.2, 0.0, 1.0)
+			PixelFont.draw_title(self, cx, mid_y, name, Color(Pal.WHITE, ca), Color(Pal.GOLD.lerp(Pal.ORANGE, 1.0 - shine), ca), big)
+	if rise > 0.0:
+		# Up in the top bar, small.
+		var ty := lerpf(mid_y, 4.0 if portrait else 3.0, rise)
+		var label := head + ("  -  " + name if name != "" else "")
+		if PixelFont.width(label) > vp.x - 8:
+			label = name if name != "" else head
+		PixelFont.draw_centered(self, cx, ty + (8 if portrait else 6), label, Color(Pal.GOLD, rise), 1, Pal.INK)
+	# Subtitles.
+	var chars := int(((vp.x if portrait else round(vp.x * 0.6)) - 24.0) / PixelFont.ADVANCE)
+	var rows: Array = []
 	for para in _text.split("\n"):
-		for row in _wrap(para, chars):
-			if left <= 0:
-				break
-			var part: String = row.substr(0, mini(left, row.length()))
-			PixelFont.draw(self, Vector2(page.position.x + 10, y), part, Pal.SOIL)
-			left -= row.length() + 1
-			y += 10
-		y += 4
-	# How far along the journey this page is: a pip per story chapter.
-	if chapter >= 1 and chapter <= Levels.STORY and Layout.portrait:
-		var py := page.end.y - 32
-		var pip := 8.0
+		rows.append_array(_wrap(para, chars))
+		rows.append("")
+	if not rows.is_empty():
+		rows.pop_back()
+	var line_h := 11.0
+	var box_h := rows.size() * line_h + 14.0
+	var box := Rect2(8, area.end.y + 10, vp.x - 16, box_h) if portrait else Rect2(8, bar_h + 8, round(vp.x * 0.6), box_h)
+	var show_box := clampf((_typed + 4.0) / 4.0, 0.0, 1.0)
+	if show_box > 0.0:
+		draw_rect(box.grow(1), Color(Pal.INK, 0.85 * show_box))
+		draw_rect(box, Color(Pal.NIGHT_1 if not portrait else Pal.VOID, 0.82 * show_box))
+		draw_rect(Rect2(box.position.x, box.position.y, box.size.x, 1), Color(Pal.GOLD, 0.4 * show_box))
+		# The narrator's seal in the corner.
+		_diamond(Vector2(box.position.x + 1, box.position.y), Color(Pal.GOLD, show_box))
+		_diamond(Vector2(box.end.x - 1, box.position.y), Color(Pal.GOLD, show_box))
+	var left := int(_typed)
+	var y := box.position.y + 8
+	for row in rows:
+		if left <= 0:
+			break
+		var part: String = row.substr(0, mini(left, row.length()))
+		PixelFont.draw(self, Vector2(box.position.x + 8, y), part, Pal.PAPER, 1, Pal.INK)
+		left -= row.length() + (1 if row != "" else 0)
+		y += line_h
+	# Journey pips and the prompt.
+	var foot: float = vp.y - 14 if portrait else vp.y - bar_h + 7
+	if chapter >= 1 and chapter <= Levels.STORY and portrait:
+		var py := foot - 22
+		var pip := 9.0
 		var x0 := cx - Levels.STORY * pip * 0.5
 		for i in Levels.STORY:
-			var c: Color = Pal.RUST if i + 1 < chapter else (Pal.GOLD if i + 1 == chapter else Pal.PAPER_SHADE)
-			draw_rect(Rect2(x0 + i * pip + 1, py, pip - 3, 5), Pal.WOOD_DARK)
+			var c: Color = Pal.RUST if i + 1 < chapter else (Pal.GOLD if i + 1 == chapter else Pal.STONE)
+			draw_rect(Rect2(x0 + i * pip + 1, py, pip - 3, 5), Pal.INK)
 			draw_rect(Rect2(x0 + i * pip + 2, py + 1, pip - 5, 3), c)
-		PixelFont.draw_centered(self, cx, py - 11, "CHAPTER %d OF %d" % [chapter, Levels.STORY], Pal.RUST)
+		PixelFont.draw_centered(self, cx, py - 11, "CHAPTER %d OF %d" % [chapter, Levels.STORY], Pal.DUSK)
 	if _typed >= _text.length() and int(_time * 2.5) % 2 == 0:
 		var prompt := "TAP TO BEGIN" if chapter != 0 else "TAP TO CONTINUE"
-		PixelFont.draw_centered(self, cx, page.end.y - 14, prompt, Pal.RUST)
+		PixelFont.draw_centered(self, cx, foot, prompt, Pal.YELLOW, 1, Pal.INK)
+	elif _typed < _text.length() and _time > 1.0:
+		PixelFont.draw_right(self, vp.x - 6, foot, "TAP: SKIP", Color(Pal.DUSK, 0.7))
+	# Fade in from black.
+	if _time < 0.6:
+		draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, 1.0 - _time / 0.6))
+
+
+func _diamond(c: Vector2, col: Color) -> void:
+	draw_rect(Rect2(c.x - 1, c.y - 2, 3, 5), col)
+	draw_rect(Rect2(c.x - 2, c.y - 1, 5, 3), col)
 
 
 static func _wrap(text: String, n: int) -> Array:
@@ -158,16 +214,74 @@ static func _wrap(text: String, n: int) -> Array:
 
 func _scene(r: Rect2) -> void:
 	var night := chapter in [8, 11, 17, 20, 21, 33]
-	draw_rect(r, Pal.NIGHT_0 if night else Color("33284c"))
-	draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.45, r.size.x, r.size.y * 0.55), Pal.NIGHT_1 if not night else Color("221a3a"))
-	for i in 14:
-		var sx := r.position.x + fposmod(i * 37.0 + _time * 2.0, r.size.x)
-		var sy := r.position.y + 4 + (i * 13) % 30
-		draw_rect(Rect2(sx, sy, 1, 1), Color(Pal.LILAC, 0.4 + 0.4 * sin(_time * 2.0 + i)))
+	# Sky: banded gradient, dusk-warm near the horizon.
+	var top := Pal.NIGHT_0 if night else Color("2a2140")
+	var low := Color("221a3a") if night else Color("5a3f5e")
+	var bands := 10
+	for i in bands:
+		var t := i / float(bands - 1)
+		draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.7 * i / bands, r.size.x, r.size.y * 0.7 / bands + 1), top.lerp(low, t * t))
+	var horizon := r.position.y + r.size.y * 0.7
+	# Stars that twinkle, a moon, and now and then a shooting star.
+	for i in 40:
+		var sx := r.position.x + fposmod(i * 61.7 + _time * 1.5, r.size.x)
+		var sy := r.position.y + 3 + fposmod(i * 23.3, r.size.y * 0.55)
+		var tw := 0.3 + 0.5 * (0.5 + 0.5 * sin(_time * (1.5 + i % 5) + i))
+		draw_rect(Rect2(sx, sy, 1, 1), Color(Pal.LILAC if i % 3 else Pal.WHITE, tw))
+	var moon := Vector2(r.position.x + r.size.x * 0.8, r.position.y + 18)
+	draw_circle(moon, 9, Color(Pal.PAPER, 0.15))
+	draw_circle(moon, 7, Pal.PAPER)
+	draw_circle(moon + Vector2(2, -1), 2, Pal.PAPER_SHADE)
+	draw_circle(moon + Vector2(-3, 2), 1.5, Pal.PAPER_SHADE)
+	var shoot := fmod(_time, 4.5)
+	if shoot < 0.7:
+		var f := shoot / 0.7
+		var head := Vector2(r.position.x + r.size.x * (0.15 + 0.5 * f), r.position.y + 8 + 22 * f)
+		for j in 10:
+			draw_rect(Rect2(head - Vector2(j * 2.2, j * 0.9), Vector2(1, 1)), Color(Pal.WHITE, (1.0 - j / 10.0) * (1.0 - f)))
+	# Far mountains and a castle on the ridge, in two layers of haze.
+	for layer in 2:
+		var col := Color("3a2d55") if layer == 0 else Color("2c2244")
+		if night:
+			col = col.darkened(0.3)
+		var base := horizon + layer * 6
+		var drift := _time * (1.0 + layer * 2.0)
+		var x := r.position.x - 40
+		var w := 0
+		while x < r.end.x + 40:
+			var h := 10.0 + fposmod((w * 37 + layer * 11) * 1.7, 18.0) + layer * 4.0
+			var bx := x - fposmod(drift, 40.0)
+			draw_colored_polygon(PackedVector2Array([Vector2(bx, base), Vector2(bx + 22, base - h), Vector2(bx + 44, base)]), col)
+			x += 30
+			w += 1
+		draw_rect(Rect2(r.position.x, base, r.size.x, r.end.y - base), col)
+	var cx := r.position.x + r.size.x * 0.22
+	var cy := horizon - 4
+	var keep := Color("1f1830")
+	draw_rect(Rect2(cx, cy - 14, 18, 14), keep)
+	draw_rect(Rect2(cx - 4, cy - 20, 6, 20), keep)
+	draw_rect(Rect2(cx + 16, cy - 22, 6, 22), keep)
+	for t in [cx - 4, cx + 16]:
+		draw_colored_polygon(PackedVector2Array([Vector2(t - 1, cy - 20 - (2 if t == cx + 16 else 0)), Vector2(t + 3, cy - 27 - (2 if t == cx + 16 else 0)), Vector2(t + 7, cy - 20 - (2 if t == cx + 16 else 0))]), keep)
+	if int(_time * 2.0) % 5 != 0:
+		draw_rect(Rect2(cx + 18, cy - 17, 1, 2), Pal.YELLOW)
+	draw_rect(Rect2(cx + 7, cy - 9, 2, 2), Pal.ORANGE)
+	# Ground: stone with a mossy lip and a few tufts.
 	var ground := r.end.y - 14
 	draw_rect(Rect2(r.position.x, ground, r.size.x, 14), Pal.STONE)
+	for i in int(r.size.x / 12):
+		draw_rect(Rect2(r.position.x + i * 12 + (i % 2) * 6, ground + 6 + (i % 3) * 2, 7, 1), Pal.STONE_HI)
 	draw_rect(Rect2(r.position.x, ground, r.size.x, 3), Pal.MOSS)
 	draw_rect(Rect2(r.position.x, ground, r.size.x, 1), Pal.LEAF)
+	for i in int(r.size.x / 17):
+		var gx := r.position.x + i * 17 + 5
+		draw_rect(Rect2(gx, ground - 2, 1, 2), Pal.LEAF)
+		draw_rect(Rect2(gx + 2, ground - 3, 1, 3), Pal.LEAF)
+	# Fireflies drifting over the grass.
+	for i in 6:
+		var fx := r.position.x + fposmod(i * 47.0 + sin(_time * 0.7 + i) * 12.0, r.size.x)
+		var fy := ground - 10 - 8 * sin(_time * 1.3 + i * 2.0)
+		draw_rect(Rect2(fx, fy, 1, 1), Color(Pal.YELLOW, 0.4 + 0.4 * sin(_time * 4.0 + i)))
 	var mid := r.position.x + r.size.x * 0.5
 	var bob := round(sin(_time * 3.0) * 1.5)
 	match chapter:
