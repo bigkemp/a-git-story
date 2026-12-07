@@ -28,6 +28,9 @@ var _say_bottom := 0.0
 
 ## The chapter on screen, to count friends in it.
 var level_id := 0
+## Riddles: the spell budget, and spells cast so far.
+var budget := 0
+var spells := 0
 
 
 func _ready() -> void:
@@ -238,6 +241,9 @@ func _draw_goal() -> void:
 		draw_rect(Rect2(x, y, 7, 7), Pal.INK)
 		draw_rect(Rect2(x + 1, y + 1, 5, 5), c)
 		x += 9
+	if budget > 0:
+		var sp := "SPELLS %d/%d" % [spells, budget]
+		PixelFont.draw_right(self, r.end.x - 5 - (34 if errors > 0 else 0), y, sp, Pal.GOLD if spells <= budget else Pal.RED)
 	if errors > 0:
 		PixelFont.draw_right(self, r.end.x - 5, y, "ERR %d" % errors, Pal.RED)
 	if github_url != "":

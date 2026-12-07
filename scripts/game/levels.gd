@@ -7,7 +7,9 @@ extends Object
 ##
 ## Piece "on" keys: init, clone, remote, add:<file>. Mover "on" keys: commit, push.
 
-const COUNT := 32
+const COUNT := 36
+## The deep riddles: logic puzzles where only the result counts, with a spell budget.
+const RIDDLES_FROM := 33
 ## Story chapters 1-20; the dungeon trials 21-32 replay chapters 1-12 against the clock.
 const STORY := 20
 const TRIALS_FROM := 21
@@ -69,6 +71,15 @@ static func get_level(id: int) -> Dictionary:
 			return _borrowed_magic()
 		20:
 			return _hotfix()
+	match id:
+		33:
+			return _wrong_room()
+		34:
+			return _two_wrongs()
+		35:
+			return _right_moment()
+		36:
+			return _council_of_three()
 	if id >= TRIALS_FROM and id < TRIALS_FROM + 12:
 		return _trial(id)
 	return _first_commit()
@@ -223,6 +234,85 @@ static func _hotfix() -> Dictionary:
 		{"spell.js": Vector2(120, 224)}, [Pal.TEAL, Pal.BLUE, Pal.GOLD, Pal.GREEN], "THE REALM")
 	d["solution"] = [["git switch -c hotfix", "echo \"power = 9\" > spell.js", "git add .", "git commit -m \"fix\""], ["git switch main", "git merge hotfix", "git push"], ["git tag v2.0.1", "git push origin v2.0.1"], ["gh release create v2.0.1", "gh workflow run deploy"]]
 	return d
+
+
+## Riddles live in the dungeon's dark, keep the narrator (who speaks only in riddles), and count
+## spells: solving within the budget with no errors earns three stars.
+static func _riddle(d: Dictionary, budget: int, labels: Array, hints: Dictionary) -> Dictionary:
+	d["dark"] = true
+	d["riddle"] = true
+	d["max_cmds"] = budget
+	d["hint_cmds"] = hints
+	d["win_title"] = "RIDDLE SOLVED!"
+	for i in labels.size():
+		if i < d.pieces.size():
+			d.pieces[i]["label"] = labels[i]
+	return d
+
+
+## Riddle 1: the ink spilled in the wrong book. The change belongs on quest; main stays as it was.
+static func _wrong_room() -> Dictionary:
+	var d := _chain(33, "THE WRONG ROOM", "THE NOTE BELONGS TO THE QUEST", "where do changes go?",
+		[["on:quest"], ["grew:quest", "same:main", "clean"]],
+		{"initialized": true, "history": [SHIPPED.merged({"files": {"README.md": "# hello-world\n", "app.js": "console.log(\"Hello, world!\");\n", "notes.md": "- find the key\n"}}, true),
+			{"branch": "quest", "from": "main", "msg": "begin the quest", "files": {"map.js": "x = 1\n"}}],
+			"after": {"notes.md": "- find the key\n- the key is under the bridge\n"}},
+		{"on": 0, "switch": 0, "checkout": 0, "stash": 0, "grew": 1, "same": 1, "clean": 1, "add": 1, "commit": 1},
+		["git", "status", "switch", "quest", "add", "notes.md", "commit", "-m", "\"msg\"", "stash", "pop"],
+		{"notes.md": Vector2(90, 224)}, [Pal.TEAL, Pal.ORANGE], "QUEST CAMP")
+	d["solution"] = [["git switch quest"], ["git add notes.md", "git commit -m \"the key\""]]
+	return _riddle(d, 3, ["THE QUEST ROOM", "NOTE SEALED"],
+		{"on:quest": "git switch quest  (your unsealed note comes with you)", "grew:quest": "git add notes.md  then  git commit -m \"the key\"",
+			"same:main": "main must keep its old pages: do your commit on quest", "clean": "seal everything: git add . then git commit"})
+
+
+## Riddle 2: a curse hides between two good commits, and the Sky Library already has them all.
+static func _two_wrongs() -> Dictionary:
+	var d := _chain(34, "TWO WRONGS", "LIFT THE CURSE, KEEP THE TOWER", "undo the middle",
+		[["uncursed:main", "file:main:tower.js", "kept:main"], ["synced:main"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED,
+			{"msg": "a dark spell", "files": {"spell.js": "power = CURSE\n"}},
+			{"msg": "raise a tower", "files": {"tower.js": "floors = 5\n"}}]},
+		{"uncursed": 0, "file": 0, "kept": 0, "revert": 0, "log": 0, "reset": 0, "synced": 1, "push": 1},
+		["git", "log", "--oneline", "revert", "HEAD~1", "push"],
+		{"spell.js": Vector2(80, 224), "tower.js": Vector2(130, 224)}, [Pal.RED, Pal.PURPLE], "CLEANSED HALL")
+	d["solution"] = [["git log --oneline", "git revert HEAD~1"], ["git push"]]
+	return _riddle(d, 2, ["CURSE LIFTED", "THE LIBRARY AGREES"],
+		{"uncursed:main": "undo only the dark spell, with a new commit: git revert HEAD~1", "file:main:tower.js": "the tower must stay: undo just the middle commit with git revert HEAD~1",
+			"kept:main": "the Library already has these pages. Don't tear them out (no reset): git revert HEAD~1", "synced:main": "send it up: git push"})
+
+
+## Riddle 3: name the right moment. The stable spell is one step back, not where you stand.
+static func _right_moment() -> Dictionary:
+	var d := _chain(35, "THE RIGHT MOMENT", "MARK v1.0 ON THE STABLE SPELL", "tag an older commit",
+		[["tagat:v1.0:the stable spell"], ["rtag:v1.0"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED,
+			{"msg": "the stable spell", "files": {"spell.js": "power = 9\n"}},
+			{"msg": "experimental chaos", "files": {"wild.js": "chaos();\n"}}]},
+		{"tagat": 0, "tag": 0, "log": 0, "rtag": 1, "push": 1},
+		["git", "log", "--oneline", "tag", "v1.0", "HEAD~1", "-d", "push", "origin"],
+		{"spell.js": Vector2(80, 224), "wild.js": Vector2(130, 224)}, [Pal.GOLD, Pal.PURPLE], "VERSION HALL")
+	d["solution"] = [["git log --oneline", "git tag v1.0 HEAD~1"], ["git push origin v1.0"]]
+	return _riddle(d, 2, ["v1.0 IN THE RIGHT PLACE", "THE BANNER FLIES"],
+		{"tagat:v1.0:the stable spell": "tag the commit before HEAD: git tag v1.0 HEAD~1  (wrong one? git tag -d v1.0)", "rtag:v1.0": "send the tag up: git push origin v1.0"})
+
+
+## Riddle 4: three gifts on the wild branch, two of them chaos. Take only what main needs.
+static func _council_of_three() -> Dictionary:
+	var d := _chain(36, "THE COUNCIL OF THREE", "TAKE THE FIX AND THE LANTERN ONLY", "pick commits by hand",
+		[["cherry", "file:main:lantern.js"], ["on:main", "nofile:main:wild.js"]],
+		{"initialized": true, "history": [SHIPPED, {"msg": "a low bridge", "files": {"bridge.js": "height = 1\n"}},
+			{"branch": "wild", "from": "main", "msg": "wild magic", "files": {"wild.js": "chaos();\n"}},
+			{"branch": "wild", "msg": "fix the bridge height", "files": {"bridge.js": "height = 4\n"}},
+			{"branch": "wild", "msg": "hang a lantern", "files": {"lantern.js": "light = true\n"}},
+			{"branch": "wild", "msg": "more wild magic", "files": {"wild.js": "chaos(); chaos();\n"}}]},
+		{"cherry": 0, "cherry-pick": 0, "file": 0, "log": 0, "on": 1, "nofile": 1, "switch": 1},
+		["git", "log", "--oneline", "--all", "cherry-pick", "wild~1", "wild~2", "show"],
+		{"bridge.js": Vector2(120, 224)}, [Pal.RED, Pal.TEAL], "COUNCIL HALL")
+	d["solution"] = [["git log --oneline --all", "git cherry-pick wild~2", "git cherry-pick wild~1"], ["git status"]]
+	return _riddle(d, 2, ["TWO GIFTS TAKEN", "NO CHAOS"],
+		{"cherry": "copy the bridge fix: git cherry-pick wild~2", "file:main:lantern.js": "now the lantern: git cherry-pick wild~1",
+			"on:main": "stay on main: git switch main", "nofile:main:wild.js": "main must not hold wild.js. Undo what brought it (git reset --hard HEAD~1 if it was the last pick)"})
 
 
 static func _island(x: float, y: float, w: float) -> Rect2:

@@ -73,6 +73,16 @@ func _swap(node: Node) -> void:
 		_screen.queue_free()
 	_screen = node
 	add_child(node)
+	if _wipe_layer == null:
+		_wipe_layer = CanvasLayer.new()
+		_wipe_layer.layer = 60
+		add_child(_wipe_layer)
+	for w in _wipe_layer.get_children():
+		w.queue_free()
+	_wipe_layer.add_child(Wipe.new())
+
+
+var _wipe_layer: CanvasLayer
 
 
 func show_title() -> void:

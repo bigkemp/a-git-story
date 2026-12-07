@@ -465,6 +465,73 @@ const LINES := {
 		},
 		"win": "From an empty journal to saving a realm. You are a true keeper of the code.",
 	},
+	33: {
+		"chapter": "RIDDLE 1 - THE WRONG ROOM",
+		"intro": [
+			"Deep below, the riddles begin. Here only the ending counts, and every spell is counted.",
+		],
+		"steps": {
+			"on:quest": [
+				"You scribbled a secret in the main book, but it belongs to the quest. Your unsealed ink travels with you, if you go now.",
+				"In the quest room, and the ink came along.",
+				"Unsealed changes follow you when you change branch, if nothing clashes.",
+			],
+			"grew:quest": ["Seal the note here, in the quest's pages.", "Sealed in the quest.", "Stage the note and commit it on this branch."],
+			"same:main": ["The main book must stay exactly as it was.", "Main untouched.", "Don't commit on main."],
+			"clean": ["Leave no loose ink behind.", "Not a drop left.", "Nothing staged or modified should remain."],
+		},
+		"win": "The note found its room, and the main tale never knew.",
+	},
+	34: {
+		"chapter": "RIDDLE 2 - TWO WRONGS",
+		"intro": [
+			"A curse hides between two good pages, and the Sky Library already holds all three.",
+		],
+		"steps": {
+			"uncursed:main": [
+				"Unwrite the curse, but only the curse. And the Library forbids tearing out pages it holds.",
+				"The curse is gone.",
+				"Undo one commit from the middle with a new commit. Count back from HEAD.",
+			],
+			"file:main:tower.js": ["The tower must still stand.", "The tower stands.", "Undo only the curse commit, not the tower."],
+			"kept:main": ["No page torn out.", "History kept whole.", "Don't reset: revert."],
+			"synced:main": ["Now let the Library hear of it.", "The Library agrees.", "Push."],
+		},
+		"win": "Two wrongs undone by one honest page.",
+	},
+	35: {
+		"chapter": "RIDDLE 3 - THE RIGHT MOMENT",
+		"intro": [
+			"The bards want a banner for v1.0. But the newest page is chaos.",
+		],
+		"steps": {
+			"tagat:v1.0:the stable spell": [
+				"Raise the banner where the stable spell was written, one page before where you stand.",
+				"The banner flies over the stable spell.",
+				"A tag can point at any commit: name it after the tag. One before HEAD.",
+			],
+			"rtag:v1.0": ["Send the banner up to the Library.", "Everyone can see it.", "Push that tag to origin."],
+		},
+		"win": "A version is a promise. You made it about the right moment.",
+	},
+	36: {
+		"chapter": "RIDDLE 4 - THE COUNCIL OF THREE",
+		"intro": [
+			"On the wild path lie four pages: two of chaos, one bridge fix, one lantern.",
+			"The council wants the fix and the lantern. Nothing else.",
+		],
+		"steps": {
+			"cherry": [
+				"Copy the bridge fix into main. Read the wild path's pages first, and count back carefully.",
+				"The bridge rises, and no chaos came with it.",
+				"cherry-pick a single commit. wild~2 is two before wild's tip.",
+			],
+			"file:main:lantern.js": ["Now the lantern, alone.", "The lantern glows.", "cherry-pick the commit one before wild's tip."],
+			"on:main": ["Stay with the main story.", "Main holds them both.", "Be on main."],
+			"nofile:main:wild.js": ["Not a trace of chaos.", "Clean.", "wild.js must not be on main."],
+		},
+		"win": "The council is pleased. You have solved every riddle of the deep.",
+	},
 }
 
 

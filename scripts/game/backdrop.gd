@@ -79,6 +79,7 @@ func _draw() -> void:
 	_disc(moon, 14, Color("e8dcc0"))
 	_disc(moon + Vector2(5, -3), 11, Color("f2ead2"))
 	_disc(moon + Vector2(-5, 4), 3, Color("d9c9a8"))
+	_dragon(vp)
 	# Drifting clouds, very slow.
 	for c in _clouds:
 		var cx: float = fposmod(c[0] + _time * c[3] - cam.x * 0.04, vp.x + 120) - 60
@@ -164,3 +165,36 @@ func _disc(center: Vector2, r: int, c: Color) -> void:
 	for dy in range(-r, r + 1):
 		var half := int(sqrt(float(r * r - dy * dy)))
 		draw_rect(Rect2(center.x - half, center.y + dy, half * 2 + 1, 1), c)
+
+
+## Now and then a dragon glides across the far sky, wings beating, a spark of fire at its snout.
+const DRAGON_EVERY := 34.0
+func _dragon(vp: Vector2) -> void:
+	var t := fmod(_time + 11.0, DRAGON_EVERY)
+	var span := 14.0
+	if t > span:
+		return
+	var k := t / span
+	var x := lerpf(vp.x + 30, -40, k)
+	var y := 40.0 + sin(k * PI * 2.0) * 8.0 + vp.y * 0.05
+	var col := Pal.INK
+	var flap := sin(_time * 7.0)
+	# Body: a long tapering shape with a curling tail, facing left.
+	draw_rect(Rect2(x, y, 14, 3), col)
+	draw_rect(Rect2(x - 4, y - 1, 5, 3), col)
+	draw_rect(Rect2(x - 6, y, 3, 2), col)
+	draw_rect(Rect2(x + 14, y + 1, 8, 2), col)
+	draw_rect(Rect2(x + 22, y + 2, 5, 1), col)
+	draw_rect(Rect2(x + 26, y + 1, 2, 1), col)
+	draw_rect(Rect2(x - 2, y - 3, 1, 2), col)
+	draw_rect(Rect2(x - 4, y - 2, 18, 1), Color(Pal.LILAC, 0.35))
+	draw_rect(Rect2(x - 5, y, 1, 1), Pal.ORANGE)
+	# Wings: up or down with the beat.
+	var wy := -7.0 * flap
+	draw_colored_polygon(PackedVector2Array([Vector2(x + 3, y), Vector2(x + 11, y), Vector2(x + 13, y + wy - 3), Vector2(x + 6, y + wy)]), col)
+	draw_colored_polygon(PackedVector2Array([Vector2(x + 6, y + wy), Vector2(x + 13, y + wy - 3), Vector2(x + 17, y + wy * 0.6 - 1)]), col)
+	# A puff of fire now and then.
+	if fmod(_time, 3.0) < 0.5:
+		var f := fmod(_time, 3.0) / 0.5
+		draw_rect(Rect2(x - 9 - f * 6, y, 3, 2), Color(Pal.ORANGE, 1.0 - f))
+		draw_rect(Rect2(x - 12 - f * 8, y - 1, 2, 2), Color(Pal.YELLOW, 0.8 - f * 0.8))

@@ -86,7 +86,7 @@ func _friend(name: String, x: float) -> void:
 	var facing_left := level.player.position.x < x
 	var spot := Rect2(Vector2(x + 6, ground - 16 + hop), Vector2(-12, 16)) if facing_left else Rect2(Vector2(x - 6, ground - 16 + hop), Vector2(12, 16))
 	draw_texture_rect(tex, spot, false)
-	PixelFont.draw_centered(self, x, ground - 28 + hop, name, Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
+	PixelFont.draw_centered(self, x, ground - 28 + hop - (8.0 if name == "SAM" else 0.0), name, Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
 	def = def
 
 

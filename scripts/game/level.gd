@@ -60,10 +60,10 @@ func _ready() -> void:
 		def = def.duplicate()
 		var g: Rect2 = _islands[def.goal_island]
 		var fx1: float = minf(def.goal_x + 62.0, g.end.x - 26.0)
-		def["friends"] = [["MIRA", fx1], ["SAM", fx1 + 18.0]]
+		def["friends"] = [["MIRA", fx1 - 4.0], ["SAM", fx1 + 20.0]]
 	_setup_repo()
-	Sfx.music("dungeon" if def.get("dungeon", false) else "level")
-	if def.get("dungeon", false):
+	Sfx.music("dungeon" if def.get("dungeon", false) or def.get("dark", false) else "level")
+	if def.get("dungeon", false) or def.get("dark", false):
 		var dark := CanvasModulate.new()
 		dark.color = Color(0.62, 0.55, 0.72)
 		add_child(dark)
@@ -152,6 +152,7 @@ func _ready() -> void:
 	hud.repo = repo
 	hud.touch_mode = touch_mode
 	hud.level_id = def.id
+	hud.budget = int(def.get("max_cmds", 0))
 	hud.goal = def.goal
 	hud.level_name = Story.chapter(def.id) if Story.chapter(def.id) != "" else "LEVEL %d - %s" % [def.id, def.name]
 	hud.github_url = GitRepo.REMOTE_URL if def.github else ""
@@ -221,9 +222,25 @@ func _setup_repo() -> void:
 	_base_remote_tags = repo.remote_tags.size()
 	_base_releases = repo.releases.size()
 	_base_deploys = repo.deploys.size()
+	_base_tips = repo.branches.duplicate()
 
 
 var _base_tags := 0
+var _base_tips := {}
+## Commands that change something (looking around is free), for the riddles' spell budget.
+var _spells := 0
+
+
+static func _is_spell(words: Array) -> bool:
+	if words.is_empty() or words[0] in ["hint", "clear", "help", "ls", "cat", "pwd"]:
+		return false
+	if words.size() >= 2 and words[0] == "git" and words[1] in ["status", "log", "show", "diff", "help", "remote"]:
+		return words[1] == "remote" and words.size() > 2
+	if words.size() == 2 and words[0] == "git" and words[1] in ["branch", "tag", "stash"]:
+		return words[1] == "stash"
+	if words.size() >= 3 and words[0] == "gh" and words[2] == "list":
+		return false
+	return true
 var _base_remote_tags := 0
 var _base_releases := 0
 var _base_deploys := 0
@@ -300,14 +317,14 @@ func _physics_process(delta: float) -> void:
 	# Phones held upright: with the terminal away, zoom in so the level fills the tall screen.
 	var want_zoom := 1.0
 	if Layout.portrait and not terminal.is_open:
-		want_zoom = 1.4
+		want_zoom = 1.7
 	camera.zoom = Vector2.ONE * move_toward(camera.zoom.x, want_zoom, delta * 1.6)
 	camera.offset.y = move_toward(camera.offset.y, panel * 0.5, delta * 400.0)
 	if Layout.portrait:
 		backdrop.bottom_inset = camera.offset.y * 2.0 * camera.zoom.y
 		if touch:
 			touch.bottom_inset = camera.offset.y * 2.0
-	camera.limit_bottom = int(WORLD_BOTTOM + camera.offset.y)
+	camera.limit_bottom = int(WORLD_BOTTOM + camera.offset.y + (70.0 if Layout.portrait else 0.0))
 	if _shake > 0.0:
 		_shake -= delta
 		camera.offset.x = randf_range(-2.0, 2.0) * (_shake / 0.3)
@@ -359,6 +376,32 @@ func _step_check(step: String) -> bool:
 		return _visited.has(step.substr(6)) or repo.stash_pops > 0
 	if step.begins_with("back:"):
 		return (_visited.size() > 0 and repo.head == step.substr(5)) or repo.stash_pops > 0
+	var parts := step.split(":")
+	if parts.size() >= 2:
+		var br: String = parts[1]
+		match parts[0]:
+			"on":
+				return repo.head == br and not repo.merging()
+			"grew":
+				return repo.tip(br) != int(_base_tips.get(br, 0))
+			"same":
+				return repo.tip(br) == int(_base_tips.get(br, 0))
+			"file":
+				return repo.branch_tree(br).has(parts[2])
+			"nofile":
+				return not repo.branch_tree(br).has(parts[2])
+			"uncursed":
+				return not repo.cursed(repo.tip(br))
+			"kept":
+				return repo.is_ancestor(int(_base_tips.get(br, 0)), repo.tip(br))
+			"synced":
+				return repo.remote_branches.get(br, 0) == repo.tip(br) and repo.remote_branches != _base_remote
+			"tagat":
+				return repo.tags.has(br) and repo.commit_msg(repo.tags[br]) == parts[2]
+			"rtag":
+				return repo.remote_tags.has(br) and repo.remote_tags[br] == repo.tags.get(br, -1)
+	if step == "clean":
+		return repo._local_changes().is_empty() and repo.untracked_files().is_empty()
 	if step.begins_with("merge:"):
 		var br := step.substr(6)
 		return not repo.branches.has(br) or (repo.is_ancestor(repo.tip(br), repo.tip(repo.head)) and not repo.merging())
@@ -553,6 +596,9 @@ func _on_command(line: String) -> void:
 		return
 	_commands += 1
 	var words := GitRepo.tokenize(line)
+	if _is_spell(words):
+		_spells += 1
+		hud.spells = _spells
 	if words == ["hint"]:
 		_give_hint()
 		return
@@ -934,6 +980,10 @@ func _win() -> void:
 	if def.has("par"):
 		# Trials: beat the par time with no errors for three stars.
 		stars = 3 if hud.elapsed <= def.par and hud.errors == 0 else (2 if hud.elapsed <= def.par * 1.5 else 1)
+	if def.has("max_cmds"):
+		# Riddles: solve it within the spell budget, with no errors, for three stars.
+		var budget: int = def.max_cmds
+		stars = 3 if _spells <= budget and hud.errors == 0 else (2 if _spells <= budget + 2 else 1)
 	Save.record(def.id, stars, "done")
 	var result := {
 		"level": def.id, "name": def.name, "goal_kind": def.goal_kind, "title": def.get("win_title", "PUSHED TO GITHUB!" if def.goal_kind == "cloud" else "COMMIT SAVED!"), "stars": stars, "errors": hud.errors,
@@ -999,6 +1049,8 @@ func level_hint() -> String:
 	var step := next_step()
 	var station: int = def.stations.get(step.get_slice(":", 0), -1)
 	var walk := " (walk to the >_ post first)" if station > _station_here() else ""
+	if def.get("hint_cmds", {}).has(step):
+		return "hint: " + def.hint_cmds[step] + walk
 	if step.begins_with("visit:"):
 		return "hint: your unfinished edit blocks the switch. Put it aside first: git stash, then git switch %s" % step.substr(6) if repo.stash_stack.is_empty() else "hint: your work is stashed. Now: git switch %s" % step.substr(6)
 	if step.begins_with("back:"):
