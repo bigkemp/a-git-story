@@ -102,10 +102,15 @@ const FRIEND_COLORS := {
 
 
 static func friend(name: String, pose: String) -> Texture2D:
-	return hero(pose, false, name)
+	return char_tex(name, pose)
 
 
 static func hero(pose: String, blink: bool = false, who: String = "") -> Texture2D:
+	return char_tex(who, pose, blink)
+
+
+## The first, 12x16 hand-drawn hero (kept for reference; the game now uses the Pocket cast).
+static func hero_classic(pose: String, blink: bool = false, who: String = "") -> Texture2D:
 	var key := "hero_%s_%s_%s" % [pose, blink, who]
 	if _cache.has(key):
 		return _cache[key]
@@ -169,3 +174,95 @@ static func bake(rows: Array, colors: Dictionary) -> ImageTexture:
 			if ch != "." and not hex.is_empty():
 				image.set_pixel(x, y, Color(hex))
 	return ImageTexture.create_from_image(image)
+
+
+# --- The cast, "Pocket" style (P's pick, 2026-12-07) ---------------------------------------------
+# Baked by tools/chars/bake.js into assets/chars/<who>.png, one row of frames per character, all
+# cropped to one box so the feet stay put. Frames: idle0-3 (idle2 blinks), run0-5, jump0 (crouch),
+# jump1-3 (rise, apex, fall), jump4 (landing squash), cheer. The Chronicler and familiar: f0-f3.
+
+static var _sheets := {}
+
+
+static func char_who(who: String) -> String:
+	match who.to_upper():
+		"MIRA":
+			return "mira"
+		"SAM":
+			return "sam"
+		"CHRON", "CHRONICLER":
+			return "chron"
+		"FAM", "FAMILIAR":
+			return "fam"
+	return "hero"
+
+
+## A pose name from older code (idle, idle_b, run_1-4, jump, fall, cheer) or a frame name.
+static func char_frame(who: String, pose: String, blink: bool = false) -> String:
+	var w := char_who(who)
+	var frames: Array = CharLayout.LAYOUT.who[w].frames
+	if w == "chron" or w == "fam":
+		return pose if pose in frames else "f0"
+	if blink and pose.begins_with("idle"):
+		return "idle2"
+	if pose in frames:
+		return pose
+	match pose:
+		"idle":
+			return "idle0"
+		"idle_b":
+			return "idle3"
+		"run_1":
+			return "run0"
+		"run_2":
+			return "run2"
+		"run_3":
+			return "run3"
+		"run_4":
+			return "run5"
+		"jump":
+			return "jump1"
+		"fall":
+			return "jump3"
+		"cast":
+			return "cheer"
+	return "idle0"
+
+
+static func char_tex(who: String, pose: String, blink: bool = false) -> Texture2D:
+	var w := char_who(who)
+	var f := char_frame(who, pose, blink)
+	var key := "char_%s_%s" % [w, f]
+	if _cache.has(key):
+		return _cache[key]
+	if not _sheets.has(w):
+		_sheets[w] = load("res://assets/chars/%s.png" % w)
+	var info: Dictionary = CharLayout.LAYOUT.who[w]
+	var at := AtlasTexture.new()
+	at.atlas = _sheets[w]
+	var i: int = (info.frames as Array).find(f)
+	at.region = Rect2(i * info.size[0], 0, info.size[0], info.size[1])
+	_cache[key] = at
+	return at
+
+
+## Where the feet are inside a frame of this character.
+static func char_feet(who: String) -> Vector2:
+	var info: Dictionary = CharLayout.LAYOUT.who[char_who(who)]
+	return Vector2(info.feet[0], info.feet[1])
+
+
+static func char_size(who: String) -> Vector2:
+	var info: Dictionary = CharLayout.LAYOUT.who[char_who(who)]
+	return Vector2(info.size[0], info.size[1])
+
+
+## Draws a character standing on `feet`, facing right (or left with flip), scaled by k.
+static func draw_char(ci: CanvasItem, who: String, pose: String, feet: Vector2, flip: bool = false, k: float = 1.0, mod: Color = Color.WHITE, blink: bool = false) -> void:
+	var tex := char_tex(who, pose, blink)
+	var f := char_feet(who) * k
+	var s := char_size(who) * k
+	var r := Rect2((feet - f).round(), s)
+	if flip:
+		r = Rect2(Vector2(round(feet.x + f.x), round(feet.y - f.y)), Vector2(-s.x, s.y))
+	ci.draw_texture_rect(tex, r, false, mod)

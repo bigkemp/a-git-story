@@ -242,7 +242,7 @@ func _draw() -> void:
 	var w := n * 16
 	for i in n:
 		var bob := round(sin(_time * 4.0 + i) * 1.5) if Net.online() else 0.0
-		draw_texture(Sprites.hero("idle" if i > 0 else "cheer" if Net.online() else "idle", false, looks[i % 3]), Vector2(cx - w * 0.5 + i * 16 + 2, t + bob))
+		Sprites.draw_char(self, looks[i % 3], "idle0" if i > 0 else "cheer" if Net.online() else "idle0", Vector2(cx - w * 0.5 + i * 16 + 8, t + 18 + bob))
 	t += 22
 	if Net.mode != "":
 		var mode_text := "QUEST TOGETHER: ONE WORLD, ANY SPELL BUILDS FOR ALL" if Net.party_mode == "coop" else "RACE: SAME CHAPTER, RIVALS RUN AS COLOURED SHADOWS"

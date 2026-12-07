@@ -436,10 +436,11 @@ func _sim(delta: float) -> void:
 			continue
 		pos.x = minf(pos.x + p.speed * delta, nx - 12.0 if nxt != "" else lv.goal_point().x)
 		pos.y = _sim_ground(lv, pos.x, p.built, pos.y)
-		p.pose = "run_%d" % (int(pos.x / 5.0) % 4 + 1)
+		p.pose = "run%d" % (int(pos.x / 4.0) % 6)
 		p.pos = pos
 		if absf(pos.x - lv.goal_point().x) < 2.0:
 			p.done = true
+			p.pos = lv.goal_point() + Vector2(0, 12)
 			p.pose = "cheer"
 
 

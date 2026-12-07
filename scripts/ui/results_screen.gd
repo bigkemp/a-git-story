@@ -250,8 +250,11 @@ func _chronicler_verdict(vp: Vector2, panel: Rect2) -> void:
 	var a := clampf((_time - 0.6) * 2.0, 0.0, 1.0)
 	if a <= 0.0:
 		return
-	var rows := _wrap(words, int((panel.size.x - 40) / PixelFont.ADVANCE))
+	var rows := _wrap(words, int((panel.size.x - 64) / PixelFont.ADVANCE))
 	var h := rows.size() * 10 + 10.0
+	# The Chronicler himself, floating beside his words.
+	var top_y: float = panel.position.y - h - 10
+	Sprites.draw_char(self, "CHRON", "f%d" % (int(_time * 5.0) % 4), Vector2(panel.position.x + 16, top_y + maxf(h, 40.0) - 4), false, 1.0, Color(1, 1, 1, a))
 	# Floating words above the tome, no panel: pale text with a dark outline.
 	var shown := int((_time - 0.6) * 40.0)
 	var y: float = panel.position.y - h - 10
@@ -259,7 +262,7 @@ func _chronicler_verdict(vp: Vector2, panel: Rect2) -> void:
 		if shown <= 0:
 			break
 		var part := String(r).substr(0, shown)
-		var x: float = round(vp.x * 0.5 - PixelFont.width(r) * 0.5)
+		var x: float = round(vp.x * 0.5 + 14 - PixelFont.width(r) * 0.5)
 		for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)]:
 			PixelFont.draw(self, Vector2(x, y) + o, part, Color(Pal.INK, 0.9 * a))
 		PixelFont.draw(self, Vector2(x, y), part, Color(Pal.PAPER, a))

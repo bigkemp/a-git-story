@@ -105,9 +105,10 @@ func _draw() -> void:
 	var ground := vp.y - 8
 	draw_rect(Rect2(0, ground, vp.x, 8), Pal.MOSS)
 	var x := fmod(_t * 30.0, vp.x + 80) - 40
-	var frame := "run_%d" % (int(_t * 10.0) % 4 + 1)
-	draw_texture(Sprites.hero(frame), Vector2(x, ground - 16))
-	draw_texture(Sprites.friend("MIRA", frame), Vector2(x - 20, ground - 16))
-	draw_texture(Sprites.friend("SAM", frame), Vector2(x - 38, ground - 16))
+	var frame := "run%d" % (int(_t * 11.0) % 6)
+	Sprites.draw_char(self, "", frame, Vector2(x + 6, ground))
+	Sprites.draw_char(self, "MIRA", frame, Vector2(x - 16, ground))
+	Sprites.draw_char(self, "SAM", frame, Vector2(x - 36, ground))
+	Sprites.draw_char(self, "FAM", "f%d" % (int(_t * 6.0) % 4), Vector2(x - 6, ground - 20 + round(sin(_t * 3.0) * 2.0)))
 	if _t > 2.0 and int(_t * 2.0) % 2 == 0:
 		PixelFont.draw_right(self, vp.x - 4, 4, "TAP TO CONTINUE", Pal.YELLOW, 1, Pal.INK)

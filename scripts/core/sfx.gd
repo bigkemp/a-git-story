@@ -115,6 +115,7 @@ func say(text: String) -> void:
 		stop_voice()
 		_narrator.stream = load(clip)
 		_narrator.play()
+		_voice_start = Time.get_ticks_usec()
 		return
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		return
@@ -184,15 +185,23 @@ func _load_timings(text: String, key: String) -> Array:
 
 
 ## Where the playing clip is, in seconds, or -1 when no clip is playing.
+var _voice_start := 0
+
+
 func voice_pos() -> float:
 	if _narrator == null or not _narrator.playing:
 		return -1.0
+	if OS.has_feature("web"):
+		# Browsers play clips as Web Audio samples, where the player's own position isn't
+		# reported (it stays near 0), so the words stalled. Count from when the clip started.
+		return float(Time.get_ticks_usec() - _voice_start) / 1000000.0 - 0.05
 	return _narrator.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
 
 
 func voice_seek(t: float) -> void:
 	if _narrator and _narrator.playing:
 		_narrator.seek(maxf(t, 0.0))
+		_voice_start = Time.get_ticks_usec() - int(maxf(t, 0.0) * 1000000.0)
 
 
 func stop_voice() -> void:

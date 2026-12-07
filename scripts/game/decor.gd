@@ -109,11 +109,12 @@ func _friend(name: String, x: float) -> void:
 	var hop: float = -round(absf(sin(_time * 6.0 + x)) * 3.0) if happy else 0.0
 	if reacting and _react == "ok" and _react_t > 0.9:
 		hop = -round(sin((1.4 - _react_t) / 0.5 * PI) * 5.0)
-	var tex := Sprites.friend(name, pose)
 	var facing_left := level.player.position.x < x
-	var spot := Rect2(Vector2(x + 6, ground - 16 + hop), Vector2(-12, 16)) if facing_left else Rect2(Vector2(x - 6, ground - 16 + hop), Vector2(12, 16))
-	draw_texture_rect(tex, spot, false)
-	Gear.draw(self, name, Vector2(x, ground + hop), 1.0, -1 if facing_left else 1, _time)
+	if pose.begins_with("idle"):
+		# Idle with a blink now and then; Sam blinks out of step with Mira.
+		var cyc := fmod(_time + (1.7 if name == "SAM" else 0.0), 3.6)
+		pose = "idle2" if cyc < 0.15 else ("idle0" if pose == "idle" else "idle3")
+	Sprites.draw_char(self, name, pose, Vector2(x, ground + hop), facing_left)
 	var tag_y := ground - 28 + hop - (8.0 if name == "SAM" else 0.0)
 	# A small dark plate so the name reads against a roof or a sign behind it.
 	var tw := PixelFont.width(name)
@@ -473,10 +474,4 @@ func _familiar_spark() -> void:
 	var want := level.player.position + Vector2(-14.0 * level.player.facing, -30.0 + sin(_time * 2.5) * 3.0)
 	_fam = want if _fam == Vector2.ZERO else _fam.lerp(want, 0.08)
 	var at := _fam.round()
-	var c := Color("ff9a5c")
-	draw_circle(at, 7, Color(c, 0.10))
-	for i in 8:
-		var ang := _time * 0.8 + TAU * float(i) / 8.0
-		var tip := at + Vector2(cos(ang), sin(ang)) * (4.0 + sin(_time * 5.0 + i))
-		draw_line(at, tip.round(), c, 1.0)
-	draw_rect(Rect2(at.x - 1, at.y - 1, 3, 3), Pal.PAPER)
+	Sprites.draw_char(self, "FAM", "f%d" % (int(_time * 6.0) % 4), at + Vector2(0, 8), level.player.facing < 0)

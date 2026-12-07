@@ -56,8 +56,8 @@ func _ready() -> void:
 	add_child(_cloak)
 	sprite = Sprite2D.new()
 	sprite.centered = false
-	sprite.offset = Vector2(-6, -16)
-	sprite.texture = Sprites.hero("idle")
+	sprite.offset = -Sprites.char_feet("hero")
+	sprite.texture = Sprites.hero("idle0")
 	add_child(sprite)
 	# Standing still for a while, the wizard opens their journal and reads (drawn over the sprite).
 	_book = Node2D.new()
@@ -100,6 +100,7 @@ func _physics_process(delta: float) -> void:
 
 	if _buffer > 0.0 and _coyote > 0.0:
 		velocity.y = JUMP_VELOCITY
+		_takeoff_t = 0.07
 		_buffer = 0.0
 		_coyote = 0.0
 		_squash = -1.0
@@ -124,6 +125,7 @@ func _physics_process(delta: float) -> void:
 	if on_floor and not _was_on_floor:
 		var hard := clampf(_fall_speed / MAX_FALL, 0.3, 1.0)
 		_squash = hard
+		_land_t = 0.12
 		landed.emit()
 		Sfx.play("land")
 		if fx:
@@ -147,6 +149,8 @@ func _physics_process(delta: float) -> void:
 
 
 var _idle_t := 0.0
+var _land_t := 0.0
+var _takeoff_t := 0.0
 var _book: Node2D
 var _cloak: Node2D
 var _staff: Node2D
@@ -167,11 +171,20 @@ func _animate(delta: float, on_floor: bool) -> void:
 	_blink -= delta
 	if _blink < -3.0:
 		_blink = 0.12
-	var pose := "idle" if int(_anim_time * 1.6) % 2 == 0 else "idle_b"
+	# Pocket cast frames: idle0-3 (idle2 blinks), a 6-frame run, crouch before a jump, rise /
+	# apex / fall in the air, a squash frame on landing, arms up to cheer or cast.
+	_land_t -= delta
+	_takeoff_t -= delta
+	var cyc := fmod(_anim_time, 1.2)
+	var pose := "idle0" if cyc < 0.42 else "idle1" if cyc < 0.6 else "idle3" if cyc < 1.02 else "idle1"
+	if _blink > 0.0:
+		pose = "idle2"
 	if not on_floor:
-		pose = "jump" if velocity.y < 40.0 else "fall"
+		pose = "jump0" if _takeoff_t > 0.0 else "jump1" if velocity.y < -80.0 else "jump2" if velocity.y < 80.0 else "jump3"
 	elif absf(velocity.x) > 10.0:
-		pose = "run_%d" % (int(_anim_time * 12.0) % 4 + 1)
+		pose = "run%d" % (int(_anim_time * 11.0) % 6)
+	elif _land_t > 0.0:
+		pose = "jump4"
 	if _cheer > 0.0:
 		_cheer -= delta
 		pose = "cheer"
@@ -179,9 +192,10 @@ func _animate(delta: float, on_floor: bool) -> void:
 	else:
 		sprite.position.y = 0.0
 	pose_name = pose
-	sprite.texture = Sprites.hero(pose, _blink > 0.0)
+	sprite.texture = Sprites.hero(pose)
 	sprite.flip_h = facing < 0
-	sprite.offset.x = -6
+	var feet := Sprites.char_feet("hero")
+	sprite.offset = Vector2(-(Sprites.char_size("hero").x - feet.x) if facing < 0 else -feet.x, -feet.y)
 	_squash = move_toward(_squash, 0.0, delta * 6.0)
 	# Stretch a little while rising or dropping fast.
 	var stretch := 0.0 if on_floor else clampf(absf(velocity.y) / MAX_FALL, 0.0, 1.0) * 0.08
@@ -240,6 +254,8 @@ func stop() -> void:
 
 
 func _draw_cloak() -> void:
+	# The Pocket hero has the cape in the sprite itself.
+	return
 	if not sprite.visible:
 		return
 	var back := -float(facing)
@@ -257,6 +273,8 @@ func _draw_cloak() -> void:
 
 
 func _draw_staff() -> void:
+	# ...and the staff too.
+	return
 	if not sprite.visible or (_idle_t > 4.0 and _cheer <= 0.0):
 		return
 	var f := float(facing)

@@ -168,10 +168,8 @@ func _draw() -> void:
 			var p: Dictionary = Net.players[id]
 			var back := show.size() - 1 - j
 			var at: Vector2 = head + Vector2(-back * 2, -back)
-			var tex := Sprites.hero(str(p.get("pose", "idle")), false)
 			var flip := int(p.get("facing", 1)) < 0
-			var r := Rect2(at + Vector2(6, -16), Vector2(-12, 16)) if flip else Rect2(at + Vector2(-6, -16), Vector2(12, 16))
-			draw_texture_rect(tex, r, false, Color(Net.color_of(id), _alpha(at)))
+			Sprites.draw_char(self, "", str(p.get("pose", "idle0")), at, flip, 1.0, Color(Net.color_of(id), _alpha(at)))
 
 
 # --- Ghost bridges (race only) -----------------------------------------------------------------

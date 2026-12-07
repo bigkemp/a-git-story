@@ -48,10 +48,8 @@ func _draw() -> void:
 	var k := clampf((_t - float(a[0])) / span, 0.0, 1.0)
 	var at: Vector2 = (a[1] as Vector2).lerp(b[1], k)
 	var done := _t > float(_best[-1][0])
-	var tex := Sprites.hero(str(a[3]), false, "")
 	var flip := int(a[2]) < 0
-	var r := Rect2(at + Vector2(6, -16), Vector2(-12, 16)) if flip else Rect2(at + Vector2(-6, -16), Vector2(12, 16))
 	var alpha := 0.18 if done else 0.38
-	draw_texture_rect(tex, r, false, Color(0.75, 0.9, 1.0, alpha))
+	Sprites.draw_char(self, "", str(a[3]), at, flip, 1.0, Color(0.75, 0.9, 1.0, alpha))
 	if not done:
 		PixelFont.draw_centered(self, at.x, at.y - 25, "BEST", Color(Pal.ICE, 0.7), 1, Pal.INK)

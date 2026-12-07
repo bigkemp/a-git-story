@@ -573,16 +573,12 @@ func _key(at: Vector2) -> void:
 
 
 func _hero(feet: Vector2, who: String, pose: String) -> void:
-	var tex := Sprites.hero(pose, int(_time * 0.4) % 7 == 0, who)
-	draw_texture_rect(tex, Rect2(feet + Vector2(-12, -32), Vector2(24, 32)), false)
+	Sprites.draw_char(self, who, pose, feet, false, 2.0, Color.WHITE, int(_time * 0.4) % 7 == 0)
 
 
 func _friend_at(feet: Vector2, who: String, flip: bool = false) -> void:
 	var pose := "idle" if int(_time * 1.5 + feet.x) % 2 == 0 else "idle_b"
-	var tex := Sprites.friend(who, pose)
-	var rect := Rect2(feet + Vector2(12, -32), Vector2(-24, 32)) if flip else Rect2(feet + Vector2(-12, -32), Vector2(24, 32))
-	draw_texture_rect(tex, rect, false)
-	Gear.draw(self, who, feet, 2.0, -1 if flip else 1, _time)
+	Sprites.draw_char(self, who, pose, feet, flip, 2.0)
 	PixelFont.draw_centered(self, feet.x, feet.y + 4, who, Pal.LILAC if who == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
 
 
@@ -666,48 +662,11 @@ func _clock(c: Vector2, t: float) -> void:
 ## The Chronicler, who tells the tale: an old hooded sage lit from below by a crystal ball.
 ## 34x34, eyes glowing, the crystal brightening while the words are still coming.
 func _chronicler(at: Vector2, a: float, talking: bool) -> void:
-	var f := Rect2(at, Vector2(34, 34))
-	draw_rect(f.grow(1), Color(Pal.GOLD, 0.6 * a))
-	draw_rect(f, Color(Pal.INK, a))
-	var glow := 0.5 + 0.5 * sin(_time * (8.0 if talking else 2.0))
-	draw_rect(f.grow(-1), Color(Color("1a1030"), a))
-	var c := f.position + Vector2(17, 0)
-	var hood := Color("3a2a5a")
-	var hood_d := Color("261a40")
-	# Hood: a tall rounded cowl with a point.
-	draw_rect(Rect2(c.x - 2, f.position.y + 3, 4, 3), Color(hood, a))
-	draw_rect(Rect2(c.x - 6, f.position.y + 6, 12, 4), Color(hood, a))
-	draw_rect(Rect2(c.x - 9, f.position.y + 10, 18, 18), Color(hood, a))
-	draw_rect(Rect2(c.x - 11, f.position.y + 18, 22, 15), Color(hood_d, a))
-	# Shadowed face, two glowing eyes.
-	draw_rect(Rect2(c.x - 6, f.position.y + 12, 12, 10), Color(Pal.INK, a))
-	var eye := Color(Pal.SKY_BLUE.lerp(Pal.WHITE, glow * 0.5), a)
-	draw_rect(Rect2(c.x - 4, f.position.y + 15, 2, 1), eye)
-	draw_rect(Rect2(c.x + 2, f.position.y + 15, 2, 1), eye)
-	# Long white beard, moving a little while speaking.
-	var jaw := 1.0 if talking and int(_time * 8.0) % 2 == 0 else 0.0
-	draw_rect(Rect2(c.x - 4, f.position.y + 19 + jaw, 8, 6), Color(Pal.PAPER, a))
-	draw_rect(Rect2(c.x - 3, f.position.y + 25 + jaw, 6, 3), Color(Pal.PAPER_SHADE, a))
-	draw_rect(Rect2(c.x - 1, f.position.y + 28 + jaw, 2, 2), Color(Pal.PAPER_SHADE, a))
-	draw_rect(Rect2(c.x - 3, f.position.y + 18, 6, 1), Color(Pal.PAPER, a))
-	# The crystal ball in the hands, lighting everything from below.
-	var orb := Vector2(c.x, f.end.y - 4)
-	draw_circle(orb, 6, Color(Pal.SKY_BLUE, (0.15 + 0.15 * glow) * a))
-	draw_circle(orb, 3.5, Color(Pal.SKY_BLUE.lerp(Pal.WHITE, glow * 0.6), a))
-	draw_rect(Rect2(orb - Vector2(2, 2), Vector2(1, 1)), Color(Pal.WHITE, a))
-	draw_rect(Rect2(c.x - 9, f.end.y - 3, 4, 2), Color(Pal.PAPER_SHADE, a))
-	draw_rect(Rect2(c.x + 5, f.end.y - 3, 4, 2), Color(Pal.PAPER_SHADE, a))
+	# The Pocket Chronicler, floating, bobbing faster while he speaks.
+	var f := int(_time * (8.0 if talking else 4.0)) % 4
+	Sprites.draw_char(self, "CHRON", "f%d" % f, at + Vector2(17, 34), false, 1.0, Color(1, 1, 1, a))
 
 
-## The familiar: a small spirit of orange light with eight soft rays, bobbing and turning.
+## The familiar: a little orange starburst spirit, bobbing.
 func _familiar(at: Vector2, a: float = 1.0) -> void:
-	var c := Color("ff9a5c")
-	for r in [12, 8]:
-		draw_circle(at, r, Color(c, 0.08 * a))
-	for i in 8:
-		var ang := _time * 0.6 + TAU * float(i) / 8.0
-		var tip := at + Vector2(cos(ang), sin(ang)) * (7.0 + 1.5 * sin(_time * 4.0 + i))
-		draw_line(at, tip.round(), Color(c, a), 2.0)
-	draw_circle(at, 3, Color(Pal.PAPER, a))
-	draw_rect(Rect2(at.x - 2, at.y - 1, 1, 1), Color(Pal.INK, a))
-	draw_rect(Rect2(at.x + 1, at.y - 1, 1, 1), Color(Pal.INK, a))
+	Sprites.draw_char(self, "FAM", "f%d" % (int(_time * 6.0) % 4), at + Vector2(0, 10), false, 2.0, Color(1, 1, 1, a))

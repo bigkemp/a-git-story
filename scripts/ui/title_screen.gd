@@ -342,7 +342,7 @@ func _draw() -> void:
 			by += 10
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.65 - SHADOW RACE", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.66 - POCKET HEROES", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.
@@ -362,8 +362,8 @@ func _draw_parade(vp: Vector2) -> void:
 		PixelFont.draw(self, Vector2(x + 4, ground + 11), label, Color(c, 0.8))
 		x += 96
 		i += 1
-	var pose := "run_%d" % (int(_time * 12.0) % 4 + 1)
-	draw_texture(Sprites.hero(pose), Vector2(round(vp.x * 0.3), ground - 16))
+	var pose := "run%d" % (int(_time * 11.0) % 6)
+	Sprites.draw_char(self, "", pose, Vector2(round(vp.x * 0.3) + 6, ground))
 
 
 static func _card_lines(name: String, width: int) -> Array:
@@ -442,24 +442,11 @@ func _title_party(vp: Vector2) -> void:
 	draw_rect(Rect2(cx - 36, ground - 5, 72, 2), Pal.STONE_TOP)
 	draw_rect(Rect2(cx - 38, ground - 6, 76, 1), Pal.MOSS)
 	var t := _time
-	var frame := "cheer" if fmod(t, 6.0) < 0.8 else ("idle" if int(t * 1.5) % 2 == 0 else "idle_b")
-	var hero := Sprites.hero(frame)
-	draw_texture_rect(hero, Rect2(cx - 6 * k, ground - 5 - 16 * k, 12 * k, 16 * k), false)
-	# Staff and crystal.
-	var sx := cx + 7 * k
-	var top: float = ground - 5 - 18 * k + round(sin(t * 2.0) * 1.0)
-	draw_rect(Rect2(sx - 1, top + 6, 3, 18 * k - 6), Pal.INK)
-	draw_rect(Rect2(sx, top + 7, 1, 18 * k - 8), Pal.WOOD)
-	var g := 0.5 + 0.5 * sin(t * 3.0)
-	draw_circle(Vector2(sx + 0.5, top + 4), 9, Color(Pal.SKY_BLUE, 0.12 + 0.1 * g))
-	draw_circle(Vector2(sx + 0.5, top + 4), 4.5, Pal.INK)
-	draw_circle(Vector2(sx + 0.5, top + 4), 3.5, Pal.SKY_BLUE.lerp(Pal.WHITE, g * 0.4))
-	draw_rect(Rect2(sx - 1, top + 2, 1, 1), Pal.WHITE)
+	var cyc := fmod(t, 6.0)
+	var frame := "cheer" if cyc < 0.8 else "idle2" if cyc > 3.0 and cyc < 3.15 else ("idle0" if int(t * 1.5) % 2 == 0 else "idle3")
+	Sprites.draw_char(self, "", frame, Vector2(cx, ground - 5), false, k)
+	Sprites.draw_char(self, "FAM", "f%d" % (int(t * 6.0) % 4), Vector2(cx - 30, ground - 50 + round(sin(t * 2.5) * 3.0)), false, 2.0)
 	for who in [["MIRA", -1], ["SAM", 1]]:
 		var fx: float = cx + who[1] * 52.0
-		var ft := Sprites.friend(who[0], "idle" if int(t * 1.3 + who[1]) % 2 == 0 else "idle_b")
-		var r := Rect2(fx - 12, ground - 3 - 32, 24, 32)
-		if who[1] > 0:
-			r = Rect2(fx + 12, ground - 3 - 32, -24, 32)
-		draw_texture_rect(ft, r, false)
+		Sprites.draw_char(self, who[0], "idle0" if int(t * 1.3 + who[1]) % 2 == 0 else "idle3", Vector2(fx, ground - 3), who[1] > 0, 2.0)
 		PixelFont.draw_centered(self, fx, ground + 2, who[0], Pal.LILAC if who[0] == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
