@@ -192,7 +192,8 @@ func _draw() -> void:
 		12: "Stash parks unfinished work without a commit.",
 	}
 	var tip: String = tips.get(result.get("level", 1), "")
-	if tip == "":
+	if tip == "" and not Layout.portrait:
+		# On phones the Chronicler says this above the tome instead.
 		tip = Story.win(lv)
 	if stars < 3:
 		tip = "Can you earn all three stars?"
@@ -209,6 +210,7 @@ func _draw() -> void:
 		for l in _wrap(rule, max_chars):
 			PixelFont.draw_centered(self, cx, y, l, Color(Pal.DUSK, 0.9))
 			y += 10
+	_chronicler_verdict(vp, panel)
 	if _shared_t > 0.0:
 		var b: PixelButton = _buttons[-1]
 		var msg := "SHARED!" if OS.has_feature("web") else "COPIED!"
@@ -233,3 +235,35 @@ func _draw_shared(b: PixelButton, msg: String) -> void:
 	var a := minf(1.0, _shared_t * 2.0)
 	var at := b.position + Vector2(b.size.x * 0.5, -10 - (2.0 - _shared_t) * 4.0)
 	PixelFont.draw_centered(self, at.x, at.y, msg, Color(Pal.YELLOW, a), 1, Pal.INK)
+
+
+## On phones there's room above the tome for the Chronicler's closing words on the chapter.
+func _chronicler_verdict(vp: Vector2, panel: Rect2) -> void:
+	if not Layout.portrait:
+		return
+	var lv: int = result.get("level", 1)
+	var words := Story.win(lv)
+	if words == "":
+		return
+	var a := clampf((_time - 0.6) * 2.0, 0.0, 1.0)
+	if a <= 0.0:
+		return
+	var rows := _wrap(words, int((panel.size.x - 40) / PixelFont.ADVANCE))
+	var h := rows.size() * 10 + 10.0
+	var box := Rect2(panel.position.x, panel.position.y - h - 14, panel.size.x, h)
+	draw_rect(box.grow(1), Color(Pal.INK, a))
+	draw_rect(box, Color(Pal.PAPER, a))
+	draw_rect(Rect2(box.position.x, box.end.y - 2, box.size.x, 2), Color(Pal.PAPER_SHADE, a))
+	var orb := box.position + Vector2(14, h * 0.5)
+	var g := 0.5 + 0.5 * sin(_time * 2.5)
+	draw_circle(orb, 7.5, Color(Pal.INK, a))
+	draw_circle(orb, 6.0, Color(Pal.PURPLE.lerp(Pal.SKY_BLUE, g), a))
+	draw_rect(Rect2(orb + Vector2(-3, -3), Vector2(2, 1)), Color(Pal.WHITE, a))
+	var shown := int((_time - 0.6) * 40.0)
+	var y := box.position.y + 5
+	for r in rows:
+		if shown <= 0:
+			break
+		PixelFont.draw(self, Vector2(box.position.x + 28, y), String(r).substr(0, shown), Color(Pal.SOIL, a))
+		shown -= String(r).length() + 1
+		y += 10
