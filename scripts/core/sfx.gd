@@ -19,15 +19,26 @@ var haptics := true
 var _music: AudioStreamPlayer
 var _music_name := ""
 var _voice_id := ""
-const MUSIC_DB := -9.0
+const MUSIC_DB := -14.0
+## While the narrator speaks, music and effects step back so every word is clear.
+const DUCK_MUSIC_DB := -12.0
+const DUCK_SFX_DB := -7.0
+const VOICE_DB := 4.0
+var _music_bus := 0
+var _sfx_bus := 0
+var _duck := 0.0
+var _voice_len := 0.0
 const FILES := ["step", "jump", "land", "appear", "block", "key", "click", "ok", "error", "fall", "push", "win", "star", "page", "door", "hint", "thunder", "spell"]
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_music_bus = _make_bus("Music")
+	_sfx_bus = _make_bus("Sfx")
 	for i in 8:
 		var p := AudioStreamPlayer.new()
 		p.volume_db = -10.0
+		p.bus = "Sfx"
 		add_child(p)
 		_players.append(p)
 	_streams["jump"] = _tone([[330, 0.03], [520, 0.05]], 0.5, "square")
@@ -46,6 +57,7 @@ func _ready() -> void:
 			_streams[f] = load(path)
 	_music = AudioStreamPlayer.new()
 	_music.volume_db = MUSIC_DB
+	_music.bus = "Music"
 	add_child(_music)
 	_pick_voice()
 
@@ -110,12 +122,13 @@ func say(text: String) -> void:
 	if ResourceLoader.exists(clip):
 		if _narrator == null:
 			_narrator = AudioStreamPlayer.new()
-			_narrator.volume_db = 0.0
+			_narrator.volume_db = VOICE_DB
 			add_child(_narrator)
 		stop_voice()
 		_narrator.stream = load(clip)
 		_narrator.play()
 		_voice_start = Time.get_ticks_usec()
+		_voice_len = _narrator.stream.get_length()
 		return
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		return
@@ -204,7 +217,41 @@ func voice_seek(t: float) -> void:
 		_voice_start = Time.get_ticks_usec() - int(maxf(t, 0.0) * 1000000.0)
 
 
+func _make_bus(name: String) -> int:
+	var i := AudioServer.get_bus_index(name)
+	if i < 0:
+		AudioServer.add_bus()
+		i = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, name)
+		AudioServer.set_bus_send(i, "Master")
+	return i
+
+
+## True while a line is being spoken, from a clip or the device's voice.
+func speaking() -> bool:
+	if _voice_len > 0.0 and float(Time.get_ticks_usec() - _voice_start) / 1000000.0 < _voice_len:
+		return true
+	return _tts_on
+
+
+var _tts_on := false
+var _tts_check := 0.0
+
+
+func _process(delta: float) -> void:
+	_tts_check -= delta
+	if _tts_check <= 0.0:
+		_tts_check = 0.25
+		_tts_on = DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH) and DisplayServer.tts_is_speaking()
+	var talking := (_voice_len > 0.0 and float(Time.get_ticks_usec() - _voice_start) / 1000000.0 < _voice_len) or _tts_on
+	# Duck quickly when the narrator starts, come back up gently after.
+	_duck = move_toward(_duck, 1.0 if talking else 0.0, delta * (6.0 if talking else 1.2))
+	AudioServer.set_bus_volume_db(_music_bus, DUCK_MUSIC_DB * _duck)
+	AudioServer.set_bus_volume_db(_sfx_bus, DUCK_SFX_DB * _duck)
+
+
 func stop_voice() -> void:
+	_voice_len = 0.0
 	if _narrator:
 		_narrator.stop()
 	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
@@ -218,7 +265,7 @@ func play(name: String, pitch: float = 1.0) -> void:
 	_next = (_next + 1) % _players.size()
 	p.stream = _streams[name]
 	p.pitch_scale = pitch
-	p.volume_db = -6.0 if name in ["step", "key"] else (-9.0 if name == "thunder" else -2.0)
+	p.volume_db = -9.0 if name in ["step", "key"] else (-12.0 if name == "thunder" else -5.0)
 	p.play()
 
 
