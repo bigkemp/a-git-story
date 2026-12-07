@@ -354,13 +354,26 @@ func _draw() -> void:
 		sl += 3
 	# Title bar.
 	var bar := Rect2(panel.position, Vector2(panel.size.x, 11))
-	draw_rect(bar, Pal.NAVY)
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x, 1)), Pal.light(Pal.NAVY, 0.3))
+	# Leather spine of the spell scroll, with three gem studs and a gold rule.
+	draw_rect(bar, Color("3a1a2e"))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x, 1)), Color("5a2a4a"))
 	draw_rect(Rect2(bar.position + Vector2(0, bar.size.y), Vector2(bar.size.x, 1)), Pal.GOLD)
 	for i in 3:
 		var c: Color = [Pal.RED, Pal.YELLOW, Pal.GREEN][i]
-		draw_rect(Rect2(bar.position + Vector2(5 + i * 7, 3), Vector2(5, 5)), c)
-	PixelFont.draw_centered(self, w * 0.5, bar.position.y + 2, "bash - ~/hello-world", Pal.PAPER_SHADE)
+		var gp := bar.position + Vector2(6 + i * 8, 5)
+		draw_rect(Rect2(gp - Vector2(2, 2), Vector2(5, 5)), Pal.INK)
+		draw_rect(Rect2(gp - Vector2(1, 1), Vector2(3, 3)), c)
+		draw_rect(Rect2(gp - Vector2(1, 1), Vector2(1, 1)), Pal.light(c, 0.5))
+	var heading := "SPELL SCROLL  ~/hello-world"
+	if PixelFont.width(heading) > w - 150:
+		heading = "SPELL SCROLL"
+	PixelFont.draw_centered(self, w * 0.5, bar.position.y + 2, heading, Pal.GOLD)
+	# Gold corner brackets on the frame.
+	var outer := panel.grow(2)
+	for c2 in [outer.position, Vector2(outer.end.x - 6, outer.position.y), Vector2(outer.position.x, outer.end.y - 6), outer.end - Vector2(6, 6)]:
+		draw_rect(Rect2(c2, Vector2(6, 6)), Pal.INK)
+		draw_rect(Rect2(c2 + Vector2(1, 1), Vector2(4, 4)), Pal.shade(Pal.GOLD, 0.15))
+		draw_rect(Rect2(c2 + Vector2(2, 2), Vector2(2, 2)), Pal.light(Pal.GOLD, 0.3))
 	# A CLEAR button, so hints and old output can be wiped without typing.
 	if touch_mode:
 		var cw := 44.0 if docked else 70.0
@@ -498,10 +511,18 @@ func _draw_chips(panel: Rect2, bottom: float) -> float:
 				accent = Pal.NIGHT_2
 			elif Pal.COMMAND.has(t):
 				accent = Pal.shade(Pal.COMMAND[t], 0.45)
-			draw_rect(r.grow(1), Pal.INK)
-			draw_rect(r, accent.lightened(0.2) if idx == _pressed_chip else accent)
-			draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), accent.lightened(0.25))
-			PixelFont.draw_centered(self, r.get_center().x, r.position.y + (7 if cs == 1 else 4), t, Pal.WHITE, cs)
+			# Rune tiles: a shadowed, chamfered stone with a lit top half and a dark lip.
+			var down := idx == _pressed_chip
+			var face := accent.lightened(0.2) if down else accent
+			var rr := Rect2(r.position + Vector2(0, 1 if down else 0), r.size)
+			draw_rect(Rect2(r.position + Vector2(1, 2), r.size), Color(Pal.INK, 0.8))
+			draw_rect(Rect2(rr.position.x, rr.position.y - 1, rr.size.x, rr.size.y + 2).grow_individual(-1, 0, -1, 0), Pal.INK)
+			draw_rect(Rect2(rr.position.x - 1, rr.position.y, rr.size.x + 2, rr.size.y), Pal.INK)
+			draw_rect(rr, Pal.shade(face, 0.25))
+			draw_rect(Rect2(rr.position, Vector2(rr.size.x, rr.size.y - 2)), face)
+			draw_rect(Rect2(rr.position, Vector2(rr.size.x, round(rr.size.y * 0.4))), face.lightened(0.08))
+			draw_rect(Rect2(rr.position.x + 1, rr.position.y, rr.size.x - 2, 1), face.lightened(0.3))
+			PixelFont.draw_centered(self, rr.get_center().x, rr.position.y + (7 if cs == 1 else 4), t, Pal.WHITE, cs, Pal.INK)
 			_chip_rects.append([r, t])
 			cx += cw + 5
 		y += row_h
