@@ -73,6 +73,9 @@ func _ready() -> void:
 	add_child(bg_layer)
 	backdrop = Backdrop.new()
 	backdrop.dungeon = def.get("dungeon", false) or def.get("dark", false)
+	# The sky changes as the tale goes on: dusk, aurora nights, a storm, dawn, then the ember sky.
+	var ch := int(def.id)
+	backdrop.mood = "" if ch <= 4 else ("aurora" if ch <= 8 else ("storm" if ch <= 12 else ("dawn" if ch <= 16 else "ember")))
 	bg_layer.add_child(backdrop)
 
 	var decor := Decor.new()

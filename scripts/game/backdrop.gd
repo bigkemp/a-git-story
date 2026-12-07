@@ -17,6 +17,8 @@ var _flies: Array = []
 var _towers: Array = []
 ## Underground: a torchlit brick hall instead of the night sky (trials and riddles).
 var dungeon := false
+## The sky's mood, which changes as the story goes on: "" (dusk), "aurora", "storm", "dawn", "ember".
+var mood := ""
 var _drips: Array = []
 
 
@@ -58,6 +60,15 @@ func _draw() -> void:
 		return
 	# Banded sky.
 	var bands := [Pal.NIGHT_0, Color("221a3a"), Color("2a2044"), Color("33284c"), Pal.NIGHT_1, Color("4a3a62")]
+	match mood:
+		"aurora":
+			bands = [Color("0c0f1e"), Color("111830"), Color("16203a"), Color("1c2944"), Color("22334e"), Color("2b3e58")]
+		"storm":
+			bands = [Color("14141c"), Color("1a1b24"), Color("20222c"), Color("262a34"), Color("2c313c"), Color("343a46")]
+		"dawn":
+			bands = [Color("2a2048"), Color("4a3060"), Color("7a4468"), Color("b0606a"), Color("d8886a"), Color("f0b878")]
+		"ember":
+			bands = [Color("1a0c14"), Color("2a1018"), Color("3e141c"), Color("5a1c1e"), Color("7a2a20"), Color("9a3c22")]
 	var band_h := vp.y / bands.size()
 	for i in bands.size():
 		draw_rect(Rect2(0, floor(i * band_h), vp.x, ceil(band_h) + 1), bands[i])
@@ -80,11 +91,24 @@ func _draw() -> void:
 			var q: Vector2 = (p + off).round()
 			draw_rect(Rect2(q - Vector2(2, 2), Vector2(5, 5)), Color(Pal.NIGHT_2, 0.9))
 			draw_rect(Rect2(q - Vector2(1, 1), Vector2(3, 3)), Color(Pal.LILAC, 0.7))
-	# Moon.
+	# Moon (or a rising sun at dawn, a blood moon in the ember sky).
 	var moon := Vector2(vp.x * 0.6 - cam.x * 0.02, 26).round()
-	_disc(moon, 14, Color("e8dcc0"))
-	_disc(moon + Vector2(5, -3), 11, Color("f2ead2"))
-	_disc(moon + Vector2(-5, 4), 3, Color("d9c9a8"))
+	if mood == "dawn":
+		var sun := Vector2(vp.x * 0.7 - cam.x * 0.02, vp.y - 120).round()
+		for r in [40, 30, 22]:
+			_disc(sun, r, Color(1.0, 0.85, 0.5, 0.12))
+		_disc(sun, 16, Color("ffd890"))
+		_disc(sun, 13, Color("fff0c0"))
+	elif mood == "ember":
+		_disc(moon, 15, Color(0.9, 0.3, 0.2, 0.25))
+		_disc(moon, 13, Color("c84a32"))
+		_disc(moon + Vector2(4, -3), 9, Color("e0683e"))
+	elif mood != "storm":
+		_disc(moon, 14, Color("e8dcc0"))
+		_disc(moon + Vector2(5, -3), 11, Color("f2ead2"))
+		_disc(moon + Vector2(-5, 4), 3, Color("d9c9a8"))
+	if mood == "aurora":
+		_aurora(vp, cam)
 	_dragon(vp)
 	# Drifting clouds, very slow.
 	for c in _clouds:
@@ -105,6 +129,13 @@ func _draw() -> void:
 		var on := 0.5 + 0.5 * sin(_time * 2.5 + f[2] * 3.0)
 		if on > 0.3:
 			draw_rect(Rect2(round(fx2), round(fy), 1, 1), Color(Pal.YELLOW, on))
+	if mood == "storm":
+		_storm(vp)
+	elif mood == "ember":
+		for f in _flies:
+			var ax: float = fposmod(f[0] + sin(_time * 0.8 + f[2]) * 14.0 - cam.x * 0.2, vp.x + 20) - 10
+			var ay: float = fmod(_time * 10.0 + f[1] * 300.0, vp.y)
+			draw_rect(Rect2(round(ax), round(ay), 1, 1), Color(Pal.ORANGE, 0.5))
 	# Mist at the bottom.
 	draw_rect(Rect2(0, vp.y - 40, vp.x, 40), Color(Pal.NIGHT_3, 0.9))
 	draw_rect(Rect2(0, vp.y - 20, vp.x, 20), Color(Pal.VOID, 0.9))
@@ -287,3 +318,37 @@ func _dungeon(vp: Vector2, cam: Vector2) -> void:
 		var ey: float = vp.y - fmod(_time * 14.0 + f[1] * 200.0, 160.0)
 		draw_rect(Rect2(round(ex), round(ey), 1, 1), Color(Pal.ORANGE, 0.4 + 0.4 * sin(_time * 3.0 + f[2])))
 	draw_rect(Rect2(0, vp.y, vp.x, 2000), Pal.VOID)
+
+
+## Green and violet curtains of light, slowly rippling.
+func _aurora(vp: Vector2, cam: Vector2) -> void:
+	for band in 2:
+		var col := Color(0.3, 0.95, 0.6, 0.10) if band == 0 else Color(0.6, 0.4, 1.0, 0.08)
+		var base := 30.0 + band * 22.0
+		var x := 0.0
+		while x < vp.x:
+			var wx := x + cam.x * 0.03
+			var y := base + sin(wx * 0.03 + _time * 0.5 + band) * 10.0 + sin(wx * 0.011 - _time * 0.3) * 8.0
+			var h := 26.0 + sin(wx * 0.05 + _time) * 10.0
+			draw_rect(Rect2(x, y, 3, h), col)
+			draw_rect(Rect2(x, y, 3, 3), Color(col, col.a * 2.2))
+			x += 3.0
+
+
+## Slanting rain, and now and then a flash of lightning.
+func _storm(vp: Vector2) -> void:
+	for i in 70:
+		var rx := fposmod(i * 53.0 - _time * 80.0, vp.x + 40)
+		var ry := fposmod(i * 31.0 + _time * 260.0, vp.y)
+		draw_line(Vector2(rx, ry), Vector2(rx - 3, ry + 7), Color(0.6, 0.7, 0.9, 0.35))
+	var t := fmod(_time, 7.0)
+	if t < 0.12 or (t > 0.2 and t < 0.27):
+		draw_rect(Rect2(Vector2.ZERO, vp), Color(0.85, 0.85, 1.0, 0.18))
+		var bx := vp.x * 0.3 + fmod(floor(_time / 7.0) * 97.0, vp.x * 0.5)
+		var y := 0.0
+		var x := bx
+		while y < vp.y * 0.5:
+			var nx := x + randf_range(-6, 6)
+			draw_line(Vector2(x, y), Vector2(nx, y + 8), Color(1, 1, 0.9, 0.8), 1.0)
+			x = nx
+			y += 8.0
