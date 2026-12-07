@@ -18,6 +18,7 @@ var player: Player
 var camera: Camera2D
 var terminal: Terminal
 var hud: Hud
+var _best_ghost: BestGhost
 var touch: TouchControls
 var fx: Fx
 var pieces := {}
@@ -131,6 +132,10 @@ func _ready() -> void:
 		add_child(mover)
 		movers[m.id] = mover
 
+	if def.get("dungeon", false):
+		_best_ghost = BestGhost.new()
+		_best_ghost.level_id = def.id
+		add_child(_best_ghost)
 	var ghosts := Ghosts.new()
 	ghosts.level_id = def.id
 	add_child(ghosts)
@@ -301,6 +306,8 @@ func _input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not _done:
 		hud.elapsed += delta
+		if _best_ghost:
+			_best_ghost.sample(hud.elapsed, player)
 	player.controls_enabled = (not terminal.is_open or terminal.docked) and not _done
 	var ns := next_step()
 	if ns != _last_next:
@@ -1042,6 +1049,8 @@ func _win() -> void:
 		stars = 3 if _spells <= budget and hud.errors == 0 else (2 if _spells <= budget + 2 else 1)
 	var old_best := Save.best_time(def.id)
 	var record := Save.record_time(def.id, hud.elapsed)
+	if _best_ghost and (record or old_best <= 0.0):
+		_best_ghost.keep()
 	Save.record(def.id, stars, "done")
 	var result := {
 		"level": def.id, "name": def.name, "goal_kind": def.goal_kind, "title": def.get("win_title", "PUSHED TO GITHUB!" if def.goal_kind == "cloud" else "COMMIT SAVED!"), "stars": stars, "errors": hud.errors,
