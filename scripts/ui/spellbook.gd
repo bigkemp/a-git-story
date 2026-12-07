@@ -39,6 +39,11 @@ const SPELLS := [
 ## Opened over a paused level: no backdrop of its own, a darker veil instead.
 var overlay := false
 var _page := 0
+## 0 closed .. 1 open. The cover swings open on arrival and shut again on BACK.
+var _open := -0.35
+var _closing := false
+var _flip := 0.0
+var _flip_dir := 1
 var _t := 0.0
 var _buttons: Array[PixelButton] = []
 
@@ -59,7 +64,7 @@ func _ready() -> void:
 		var dir: int = spec[2]
 		b.pressed.connect(func():
 			if dir == 0:
-				back.emit()
+				_close()
 			else:
 				_turn(dir))
 		add_child(b)
@@ -87,7 +92,17 @@ func pages() -> int:
 	return int(ceil(SPELLS.size() / float(per_page())))
 
 
+func _close() -> void:
+	if not _closing:
+		_closing = true
+		Sfx.play("page", 0.8)
+
+
 func _turn(dir: int) -> void:
+	if _open < 1.0 or _closing:
+		return
+	_flip = 1.0
+	_flip_dir = dir
 	_page = (_page + dir + pages()) % pages()
 	Sfx.play("page")
 	_t = 0.0
@@ -129,12 +144,24 @@ func _layout() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_flip = maxf(0.0, _flip - delta * 3.2)
+	if _closing:
+		_open -= delta * 2.8
+		if _open <= 0.0:
+			_open = 0.0
+			_closing = false
+			back.emit()
+	else:
+		var was := _open
+		_open = minf(1.0, _open + delta * 1.8)
+		if was < 0.3 and _open >= 0.3:
+			Sfx.play("page", 1.1)
 	queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
-		back.emit()
+		_close()
 	elif event.is_action_pressed("ui_left"):
 		_turn(-1)
 	elif event.is_action_pressed("ui_right"):
@@ -187,6 +214,55 @@ func _draw() -> void:
 			PixelFont.draw(self, Vector2(x, y + 9), where, Color(Pal.STONE_LIGHT, a * 0.8))
 		if k % rows < rows - 1:
 			draw_rect(Rect2(left + 6, y + row_h - 4, col_w - 12, 1), Color(Pal.PAPER_SHADE.darkened(0.1), 0.8))
+	_draw_cover_and_flip(book)
+
+
+## The leather cover, swinging on its left hinge, and a page turning over the spine.
+func _draw_cover_and_flip(book: Rect2) -> void:
+	if _flip > 0.0:
+		var f := 1.0 - _flip
+		var spine := book.get_center().x
+		var half := book.size.x * 0.5
+		var w := absf(cos(f * PI)) * half
+		var right_side := (f < 0.5) == (_flip_dir > 0)
+		var x := spine if right_side else spine - w
+		var sheet := Rect2(x, book.position.y + 1, w, book.size.y - 2)
+		draw_rect(sheet, Pal.PAPER.lerp(Pal.PAPER_SHADE, 0.5 + 0.5 * sin(f * PI)))
+		draw_rect(Rect2(sheet.end.x - 1 if right_side else sheet.position.x, sheet.position.y, 1, sheet.size.y), Color(Pal.WOOD_DARK, 0.6))
+		for k in 6:
+			draw_rect(Rect2(sheet.position.x + 4, sheet.position.y + 14 + k * 18, maxf(0.0, w - 10), 1), Color(Pal.STONE_LIGHT, 0.35))
+	if _open >= 1.0:
+		return
+	var o := _open
+	# The closed book rests a moment, then the cover swings open on its hinge.
+	var swing := clampf((o - 0.3) / 0.7, 0.0, 1.0)
+	swing = swing * swing * (3.0 - 2.0 * swing)
+	var arrive := 1.0
+	var cw := book.size.x * (1.0 - swing)
+	if cw < 1.0:
+		return
+	var cover := Rect2(book.position.x - 2, book.position.y - 2, cw + 4, book.size.y + 4)
+	draw_rect(cover.grow(1), Color(Pal.INK, arrive))
+	draw_rect(cover, Color("5a2a2a").lerp(Color("3a1a1e"), swing))
+	# Tooling: a gold border, corner studs and the emblem.
+	var g := Color(Pal.GOLD, arrive * (1.0 - swing * 0.6))
+	var inner := cover.grow(-5)
+	if inner.size.x > 4:
+		draw_rect(Rect2(inner.position, Vector2(inner.size.x, 1)), g)
+		draw_rect(Rect2(inner.position.x, inner.end.y - 1, inner.size.x, 1), g)
+		draw_rect(Rect2(inner.position, Vector2(1, inner.size.y)), g)
+		draw_rect(Rect2(inner.end.x - 1, inner.position.y, 1, inner.size.y), g)
+	if cw > book.size.x * 0.5:
+		var c := cover.get_center()
+		for d in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			draw_rect(Rect2(c + d * Vector2(cover.size.x * 0.5 - 9, cover.size.y * 0.5 - 9) - Vector2(2, 2), Vector2(4, 4)), g)
+		draw_circle(c, 16, Color(Pal.INK, arrive))
+		draw_circle(c, 14, g)
+		draw_circle(c, 11, Color("5a2a2a"))
+		PixelFont.draw_centered(self, c.x, c.y - 4, ">_", g)
+		PixelFont.draw_centered(self, c.x, c.y + 22, "SPELLBOOK", g, 1, Pal.INK)
+	# The hinge.
+	draw_rect(Rect2(cover.position.x, cover.position.y, 3, cover.size.y), Color(Pal.INK, 0.5 * arrive))
 
 
 ## One line of plain meaning, wrapped to two lines if needed.
