@@ -46,13 +46,20 @@ func _ready() -> void:
 
 ## Queue narrator lines.
 func narrate(lines: Array) -> void:
+	var fresh: Array = []
 	for l in lines:
 		if str(l) != "":
-			_say.append(str(l))
-	# Don't fall far behind a quick player: skip to the newest few lines.
-	while _say.size() > 3:
-		_say.pop_front()
-		_say_t = 0.0
+			fresh.append(str(l))
+	if fresh.is_empty():
+		return
+	if not _say.is_empty():
+		# Still talking about a step the player has already passed: cut it off and jump straight
+		# to the newest line, so the narrator never lags behind a quick player.
+		_say.clear()
+		Sfx.stop_voice()
+		fresh = [fresh[-1]]
+	_say.append_array(fresh)
+	_say_t = 0.0
 
 
 func toast(text: String, color: Color = Pal.WHITE, duration: float = 1.6) -> void:
