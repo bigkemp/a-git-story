@@ -260,6 +260,14 @@ func _run() -> void:
 		ps._build()
 		await wait(0.4)
 		await shot("P6_join_lobby")
+		Net.players.clear()
+		Net.sim_count = 0
+		ps._kind = "rtc"
+		Net.error = "That doesn't look like an invite. Ask the host to copy it again."
+		ps._step = "join_code"
+		ps._build()
+		await wait(0.4)
+		await shot("P7_rtc_join")
 		get_tree().quit()
 		return
 	if only == -1 or only == -2:

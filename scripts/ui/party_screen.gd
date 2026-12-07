@@ -82,7 +82,7 @@ func _resolve_kind() -> String:
 	var st := Net.room_state()
 	if st == "ready":
 		_kind = "room"
-	elif st == "off" or _probe_t > 11.0:
+	elif st == "off" or _probe_t > 25.0:
 		_kind = "rtc" if OS.has_feature("web") else "lan"
 	return _kind
 
@@ -106,9 +106,8 @@ func _btn(text: String, color: Color, cb: Callable, w: float = 0.0, h: float = 0
 
 func _panel() -> Rect2:
 	var vp := get_viewport_rect().size
-	if Layout.portrait:
-		return Rect2(8, 8, vp.x - 16, round(vp.y * 0.58))
-	return Rect2(8, 8, 272, vp.y - 16)
+	# The panel spans the width; the campfire (where the party gathers) shows below it.
+	return Rect2(8, 8, vp.x - 16, round(vp.y * (0.58 if Layout.portrait else 0.66)))
 
 
 func _build() -> void:
@@ -173,7 +172,7 @@ func _build() -> void:
 				next_cb = _join
 			else:
 				var p := _btn("PASTE THE INVITE", Pal.SKY_BLUE, func(): _ask_paste("invite"), bw, bh + 8)
-				p.position = Vector2(round(cx - bw * 0.5), y + 10)
+				p.position = Vector2(round(cx - bw * 0.5), y + (64.0 if Layout.portrait else 48.0))
 		"join_connecting":
 			back_text = "CANCEL"
 		"join_answer":
@@ -184,13 +183,14 @@ func _build() -> void:
 			back_text = "LEAVE"
 	# Back and next live at the bottom of the panel (phones: at the bottom of the screen).
 	var vp := get_viewport_rect().size
-	var by := vp.y - bh - 12 if Layout.portrait else pr.end.y - bh - 8
+	var by := vp.y - bh - (12 if Layout.portrait else 8)
 	var nav_w := 96.0 if Layout.portrait else 100.0
 	var bk := _btn(back_text, Pal.RED if back_text in ["LEAVE", "CANCEL"] else Pal.ORANGE, _on_back, nav_w, bh)
 	bk.position = Vector2(round(pr.position.x + 6), by)
 	if next_text != "":
 		var nx := _btn(next_text, Pal.GOLD, next_cb, nav_w, bh)
-		nx.position = Vector2(round(pr.end.x - nav_w - 6), by)
+		# Desktop: both on the left, clear of the party round the fire on the right.
+		nx.position = Vector2(round(pr.end.x - nav_w - 6), by) if Layout.portrait else Vector2(round(pr.position.x + nav_w + 16), by)
 		if _step == "join_code" and _kind != "lan" and _typed.length() < 5:
 			nx.disabled = true
 	queue_redraw()
@@ -471,7 +471,7 @@ func _draw() -> void:
 					body.append("OPENING YOUR PARTY...")
 			elif _kind == "rtc":
 				head = "INVITE YOUR FRIENDS"
-				body = ["MAKE AN INVITE, SEND IT TO ONE FRIEND, THEN PASTE THE ANSWER THEY SEND BACK. ONE INVITE PER FRIEND."]
+				body = ["THE CLAUDE.AI PARTY SERVICE ISN'T OPEN TO YOU HERE, SO THIS FALLS BACK TO DIRECT INVITES, WHICH ONLY WORK OUTSIDE CLAUDE.AI. ONE INVITE PER FRIEND."]
 			else:
 				head = "PARTY OPEN ON YOUR NETWORK"
 				body = [Net.status.to_upper()]
@@ -485,7 +485,7 @@ func _draw() -> void:
 			elif _kind == "lan":
 				body = ["TYPE THE HOST'S IP ADDRESS (SAME NETWORK)."]
 			elif _kind == "rtc":
-				body = ["THIS PAGE CAN'T USE SHORT CODES. ASK THE HOST FOR AN INVITE, COPY IT, THEN TAP PASTE."]
+				body = ["SHORT CODES NEED THE CLAUDE.AI PARTY SERVICE, AND IT ISN'T OPEN TO YOU HERE. SIGN IN, AND ASK THE HOST TO SHARE THE GAME WITH YOU FROM ITS SHARE MENU. OR TRY A DIRECT INVITE (IT ONLY WORKS OUTSIDE CLAUDE.AI)."]
 		"join_connecting":
 			head = "CONNECTING..."
 			body = [Net.status.to_upper(), "", "THIS TAKES A FEW SECONDS."]
@@ -508,6 +508,14 @@ func _draw() -> void:
 		t = _buttons[0].get_rect().end.y + 6
 	elif _step == "join_code" and not _buttons.is_empty() and _kind != "rtc":
 		t = _buttons[0].get_rect().end.y + (36 if OS.has_feature("web") else 6)
+	elif _step == "join_code" and _kind == "rtc":
+		t += 2
+		for b in body:
+			for line in _wrap(str(b), wrap):
+				PixelFont.draw_centered(self, cx, t, line, Pal.PAPER, 1, Pal.INK)
+				t += 9
+		body = []
+		t = _buttons[0].get_rect().end.y + 6
 	t += 2
 	for b in body:
 		for line in _wrap(str(b), wrap):
@@ -519,9 +527,16 @@ func _draw() -> void:
 		for line in _wrap(Net.error.to_upper(), wrap):
 			PixelFont.draw_centered(self, cx, t, line, Pal.RED, 1, Pal.INK)
 			t += 9
+	# Which way this page links up, and why (helps when parties don't connect).
+	if _step in ["choose", "host_setup", "join_code", "host_lobby", "join_connecting"] and OS.has_feature("web"):
+		var why := "PARTY SERVICE: " + Net.room_why().to_upper()
+		var wy := pr.end.y - 6.0 - _wrap(why, wrap).size() * 8
+		for line in _wrap(why, wrap):
+			PixelFont.draw_centered(self, cx, wy, line, Color(Pal.PAPER_SHADE, 0.75), 1, Pal.INK)
+			wy += 8
 	if _note_t > 0.0:
-		var ny := pr.end.y - 14 if Layout.portrait else pr.end.y - 40
-		PixelFont.draw_centered(self, cx, ny, _note, Color(Pal.GREEN, minf(1.0, _note_t)), 1, Pal.INK)
+		var ny := get_viewport_rect().size.y - (26.0 if Layout.portrait else 22.0) - (26.0 if Layout.portrait else 18.0)
+		PixelFont.draw_centered(self, cx if Layout.portrait else pr.position.x + 110, ny, _note, Color(Pal.GREEN, minf(1.0, _note_t)), 1, Pal.INK)
 
 
 func _here_line() -> String:

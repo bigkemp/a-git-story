@@ -563,6 +563,12 @@ func room_probe() -> void:
 	_js("window.gitStoryRoom && window.gitStoryRoom.init()")
 
 
+## Why the room service is or isn't there, in plain words, for the party screen.
+func room_why() -> String:
+	var v = _js("window.gitStoryRoom ? window.gitStoryRoom.why : 'no party bridge in this page'")
+	return str(v) if v != null else "desktop build: no room service"
+
+
 ## "ready", "checking", "off" (no room service here: use the long codes), or "none".
 func room_state() -> String:
 	var v = _js("window.gitStoryRoom ? window.gitStoryRoom.state : 'off'")
@@ -621,11 +627,11 @@ func _room_tick(delta: float) -> void:
 	if jerr != "" and jerr != "<null>":
 		match jerr:
 			"not_granted", "not_permitted":
-				_fail("This page can't open parties for you. Sign in to claude.ai, then open the game again.")
+				_fail("The party service turned you away (%s). Sign in to claude.ai, and ask the host to share the game with you, then open it again." % jerr)
 			"limit_reached":
 				_fail("Too many parties are open right now. Try again in a minute.")
 			_:
-				_fail("Lost touch with the party service. Check your connection and try again.")
+				_fail("Lost touch with the party service (%s). Check your connection and try again." % jerr)
 		return
 	var joined := bool(_js("window.gitStoryRoom.joined")) if OS.has_feature("web") else false
 	if not joined:

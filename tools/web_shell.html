@@ -293,15 +293,25 @@ window.gitStory = {result: null, open: false,
 // Party rooms: the artifact host's own room service carries a short party code (no direct links,
 // which this host blocks in some browsers). Godot polls this object; nothing here is markup.
 window.gitStoryRoom = {state: 'none', joined: false, err: '', _api: null, _named: null, _busy: false,
+  why: '',
   init: function() {
-    if (this.state !== 'none') return;
-    this.state = 'checking';
-    var self = this;
-    try {
-      if (window.claude && window.claude.use) {
-        window.claude.use('room').then(function(r){ self._api = r; self.state = r ? 'ready' : 'off'; }, function(){ self.state = 'off'; });
-      } else { this.state = 'off'; }
-    } catch (e) { this.state = 'off'; }
+    if (this.state !== 'none' && this.state !== 'off') return;
+    this.state = 'checking'; this.why = 'asking the page for its party service';
+    var self = this, t0 = Date.now();
+    var ask = function() {
+      try {
+        if (!(window.claude && window.claude.use)) {
+          if (Date.now() - t0 < 12000) { setTimeout(ask, 300); return; }
+          self.state = 'off'; self.why = 'no claude.use on this page (opened outside claude.ai?)'; return;
+        }
+        var t1 = Date.now();
+        window.claude.use('room').then(function(r){
+          self._api = r; self.state = r ? 'ready' : 'off';
+          self.why = r ? 'room service ready' : 'room service refused for this viewer after ' + Math.round((Date.now() - t1) / 1000) + 's (signed out, or opened by public link)';
+        }, function(e){ self.state = 'off'; self.why = 'room service error: ' + (e && (e.code || e.message) || e); });
+      } catch (e) { self.state = 'off'; self.why = 'room service exception: ' + (e && e.message || e); }
+    };
+    ask();
   },
   join: function(code) {
     var self = this;
