@@ -30,6 +30,13 @@ var sim_count := 0
 var _sim_level := -1
 
 var mode := ""  # "", "host", "client"
+## How the party is linked: "room" (short number code through the page host's room service),
+## "rtc" (long invite and answer codes, direct link), or "lan" (desktop, by IP address).
+var transport := ""
+## The party's 5-digit code, when linked through a room.
+var code := ""
+## A plain sentence about what went wrong, for the wizard to show in red. Cleared on each try.
+var error := ""
 var my_name := ""
 ## peer id -> {name, level, pos, pose, facing, look}
 var players := {}
@@ -70,6 +77,8 @@ func _ready() -> void:
 
 
 func online() -> bool:
+	if transport == "room":
+		return mode != "" and _room_in
 	var p := multiplayer.multiplayer_peer
 	return mode != "" and p != null and not (p is OfflineMultiplayerPeer) and p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
@@ -94,7 +103,9 @@ func coop() -> bool:
 ## Host: choose race or co-op for the whole party.
 func set_party_mode(m: String) -> void:
 	party_mode = m
-	if online() and mode == "host":
+	if transport == "room":
+		_pres.m = m
+	elif online() and mode == "host":
 		_set_mode.rpc(m)
 	changed.emit()
 
@@ -107,8 +118,15 @@ func _set_mode(m: String) -> void:
 
 ## Co-op: tell everyone a spell worked here, so it is cast in their worlds too.
 func cast(level: int, line: String) -> void:
-	if online() and party_mode == "coop":
-		_cast.rpc(level, my_name, line)
+	if not (online() and party_mode == "coop"):
+		return
+	if transport == "room":
+		_seq += 1
+		var log: Array = _pres.get("c", [])
+		log.append([_seq, level, line.substr(0, 120)])
+		_pres.c = log.slice(maxi(0, log.size() - 6))
+		return
+	_cast.rpc(level, my_name, line)
 
 
 @rpc("any_peer", "reliable")
@@ -129,6 +147,7 @@ func host_lan() -> bool:
 		return false
 	multiplayer.multiplayer_peer = peer
 	mode = "host"
+	transport = "lan"
 	var ips: Array = []
 	for a in IP.get_local_addresses():
 		if a.begins_with("192.168.") or a.begins_with("10.") or a.begins_with("172."):
@@ -145,6 +164,7 @@ func join_lan(ip: String) -> bool:
 		return false
 	multiplayer.multiplayer_peer = peer
 	mode = "client"
+	transport = "lan"
 	status = "connecting to %s..." % ip
 	changed.emit()
 	return true
@@ -157,6 +177,7 @@ func host_rtc() -> void:
 	_rtc.create_server()
 	multiplayer.multiplayer_peer = _rtc
 	mode = "host"
+	transport = "rtc"
 	status = "hosting. Make an invite for each friend (up to %d)." % (MAX_PLAYERS - 1)
 	changed.emit()
 
@@ -186,6 +207,7 @@ func accept_invite(text: String, cb: Callable) -> bool:
 	_rtc.create_client(int(d.id))
 	multiplayer.multiplayer_peer = _rtc
 	mode = "client"
+	transport = "rtc"
 	var conn := _new_conn(func(code): cb.call(_pack({"id": d.id, "sdp": code.sdp, "ice": code.ice})))
 	_rtc.add_peer(conn, 1)
 	conn.set_remote_description("offer", d.sdp)
@@ -272,6 +294,18 @@ func _unpack(text: String) -> Dictionary:
 
 
 func leave() -> void:
+	if transport == "room":
+		_js("window.gitStoryRoom && window.gitStoryRoom.leave()")
+	transport = ""
+	code = ""
+	_room_in = false
+	_pres = {}
+	_sent_pres = ""
+	_seen = {}
+	_label_seat = {}
+	_room_t = 0.0
+	_host_seen_t = 0.0
+	_last_go = -1
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -289,12 +323,20 @@ func _process(delta: float) -> void:
 		_rtc.poll()
 	if sim_count > 0:
 		_sim(delta)
+	if transport == "room":
+		_room_tick(delta)
+		return
 	if not online():
 		return
 	_send_t -= delta
 	if _send_t > 0.0:
 		return
 	_send_t = 0.1
+	var st := _my_state()
+	_state.rpc(my_name, st.level, st.pos, st.pose, st.facing, st.built, st.done, st.typing)
+
+
+func _my_state() -> Dictionary:
 	var level := -1
 	var pos := Vector2.ZERO
 	var pose := "idle"
@@ -311,7 +353,7 @@ func _process(delta: float) -> void:
 		built = scr.built_ids()
 		done = scr._done
 		typing = scr.terminal.is_open
-	_state.rpc(my_name, level, pos, pose, facing, built, done, typing)
+	return {"level": level, "pos": pos, "pose": pose, "facing": facing, "built": built, "done": done, "typing": typing}
 
 
 @rpc("any_peer", "unreliable")
@@ -334,7 +376,10 @@ func _state(name: String, level: int, pos: Vector2, pose: String, facing: int, b
 
 ## Tell everyone something happened (reaching the goal).
 func shout(text: String) -> void:
-	if online():
+	if transport == "room" and online():
+		_seq += 1
+		_pres.sh = [_seq, (my_name + " " + text).substr(0, 120)]
+	elif online():
 		_shout.rpc(my_name + " " + text)
 
 
@@ -346,7 +391,10 @@ func _shout(text: String) -> void:
 ## Host: bring the whole party into a chapter, starting the race fresh.
 func summon(level: int) -> void:
 	finishers.erase(level)
-	if online() and mode == "host":
+	if transport == "room" and mode == "host":
+		_go_n += 1
+		_pres.go = [level, _go_n]
+	elif online() and mode == "host":
 		_summon.rpc(level, party_mode)
 
 
@@ -360,7 +408,9 @@ func _summon(level: int, m: String = "") -> void:
 
 ## Everyone: I reached the goal. Returns nothing; read place() afterwards.
 func finish(level: int) -> void:
-	if online():
+	if transport == "room" and online():
+		_pres.fin = [level, _go_n if mode == "host" else _last_go]
+	elif online():
 		_finish.rpc(level, my_name)
 	_finish(level, my_name)
 
@@ -461,3 +511,241 @@ func _sim_ground(lv: Level, x: float, built: Array, y_was: float) -> float:
 			if absf(r.position.y - y_was) < absf(best - y_was):
 				best = r.position.y
 	return best if best < INF else y_was
+
+
+# --- Rooms with a short number code (the page host's room service) ------------------------------
+#
+# Each wizard publishes one small state object ("presence") that everyone in the room sees: where
+# they are, what they built, their spells and shouts (with sequence numbers, so each is used once).
+# The host's object also carries the mode, the seat (colour) of each wizard and the chapter to go to.
+
+var _room_in := false
+var _room_t := 0.0
+var _host_seen_t := 0.0
+var _pres := {}
+var _sent_pres := ""
+var _me_label := ""
+var _seq := 0
+var _go_n := 0
+var _last_go := -1
+## label -> {"c": last spell seq used, "sh": last shout seq, "fin": last finish seen}
+var _seen := {}
+## label -> seat (1 is the host). The host decides; everyone else copies the host's list.
+var _label_seat := {}
+
+
+func _js(expr: String) -> Variant:
+	if not OS.has_feature("web"):
+		return null
+	return JavaScriptBridge.eval(expr, true)
+
+
+## Ask the page whether the room service is there. Call early; room_state() answers later.
+func room_probe() -> void:
+	_js("window.gitStoryRoom && window.gitStoryRoom.init()")
+
+
+## "ready", "checking", "off" (no room service here: use the long codes), or "none".
+func room_state() -> String:
+	var v = _js("window.gitStoryRoom ? window.gitStoryRoom.state : 'off'")
+	return str(v) if v != null else "off"
+
+
+func host_room() -> void:
+	leave()
+	code = str(randi_range(10000, 99999))
+	transport = "room"
+	mode = "host"
+	error = ""
+	party_mode = party_mode if party_mode in ["race", "coop"] else "race"
+	_pres = {"n": my_name, "h": 1, "m": party_mode, "seats": {}}
+	_label_seat = {}
+	_room_t = 0.0
+	status = "opening your party..."
+	_js("window.gitStoryRoom.join('%s')" % code)
+	changed.emit()
+
+
+func join_room(c: String) -> void:
+	leave()
+	code = c
+	transport = "room"
+	mode = "client"
+	error = ""
+	_pres = {"n": my_name}
+	_room_t = 0.0
+	_host_seen_t = 0.0
+	status = "looking for party %s..." % c
+	_js("window.gitStoryRoom.join('%s')" % c)
+	changed.emit()
+
+
+## Only digits, at most 5 of them, from whatever was typed or pasted.
+static func clean_number(text: String) -> String:
+	var out := ""
+	for ch in text:
+		if ch >= "0" and ch <= "9":
+			out += ch
+	return out.substr(0, 5)
+
+
+func _fail(msg: String) -> void:
+	leave()
+	error = msg
+	status = ""
+	Sfx.play("error")
+	changed.emit()
+
+
+func _room_tick(delta: float) -> void:
+	_room_t += delta
+	var jerr := str(_js("window.gitStoryRoom.err") if OS.has_feature("web") else "")
+	if jerr != "" and jerr != "<null>":
+		match jerr:
+			"not_granted", "not_permitted":
+				_fail("This page can't open parties for you. Sign in to claude.ai, then open the game again.")
+			"limit_reached":
+				_fail("Too many parties are open right now. Try again in a minute.")
+			_:
+				_fail("Lost touch with the party service. Check your connection and try again.")
+		return
+	var joined := bool(_js("window.gitStoryRoom.joined")) if OS.has_feature("web") else false
+	if not joined:
+		if _room_t > 12.0:
+			_fail("Couldn't reach the party service. Check your connection and try again.")
+		return
+	_send_t -= delta
+	if _send_t > 0.0:
+		return
+	_send_t = 0.1
+	var info = JSON.parse_string(str(_js("window.gitStoryRoom.peers()")))
+	if not (info is Dictionary):
+		return
+	_me_label = str(info.get("me", ""))
+	var peers: Array = info.get("peers", [])
+	var host_label := ""
+	var host_p := {}
+	for pr in peers:
+		var pp = pr.get("s", {})
+		if pp is Dictionary and int(pp.get("h", 0)) == 1 and mode == "client":
+			host_label = str(pr.id)
+			host_p = pp
+	if mode == "host":
+		_room_in = true
+		# Seats in the order wizards arrive; the 11th and later get none (the party is full).
+		var here := {}
+		for pr in peers:
+			here[str(pr.id)] = true
+			if not _label_seat.has(str(pr.id)):
+				var used: Array = _label_seat.values()
+				for seat in range(2, MAX_PLAYERS + 1):
+					if not seat in used:
+						_label_seat[str(pr.id)] = seat
+						Sfx.play("door")
+						status = "a wizard joined"
+						break
+		for l in _label_seat.keys():
+			if not here.has(l):
+				_label_seat.erase(l)
+				status = "a wizard left"
+		_pres.seats = _label_seat.duplicate()
+		if status == "opening your party...":
+			status = "party open"
+	else:
+		if host_label == "":
+			_host_seen_t += 0.1
+			if not _room_in and _host_seen_t > 8.0:
+				_fail("No party with code %s. Check the numbers with your host, and that their party screen is still open." % code)
+				return
+			if _room_in and _host_seen_t > 6.0:
+				_fail("The host left the party.")
+				return
+		else:
+			_host_seen_t = 0.0
+			var seats = host_p.get("seats", {})
+			_label_seat = seats if seats is Dictionary else {}
+			_label_seat[host_label] = 1
+			if not _label_seat.has(_me_label):
+				if _room_t > 8.0:
+					_fail("That party is full (%d wizards)." % MAX_PLAYERS)
+					return
+			elif not _room_in:
+				_room_in = true
+				status = "you're in %s's party" % str(host_p.get("n", "the host")).substr(0, 12)
+				Sfx.play("ok")
+			var m := str(host_p.get("m", "race"))
+			if m in ["race", "coop"] and m != party_mode:
+				party_mode = m
+			var go = host_p.get("go", null)
+			if go is Array and go.size() == 2 and int(go[1]) != _last_go:
+				var first := _last_go == -1
+				_last_go = int(go[1])
+				# Arriving while the host is mid-chapter: go there too. Otherwise only a new start.
+				if not first or int(host_p.get("lv", -1)) == int(go[0]):
+					finishers.erase(int(go[0]))
+					summoned.emit(int(go[0]))
+	# Everyone else's state.
+	var before := players.size()
+	var keep := {}
+	for pr in peers:
+		var label := str(pr.id)
+		var pp = pr.get("s", {})
+		if not (pp is Dictionary) or not _label_seat.has(label) or not pp.has("n"):
+			continue
+		var id := int(_label_seat[label])
+		keep[id] = true
+		var p: Dictionary = players.get(id, {"look": ""})
+		p.name = str(pp.get("n", "?")).substr(0, 12)
+		p.level = int(pp.get("lv", -1))
+		p.pos = Vector2(float(pp.get("x", 0)), float(pp.get("y", 0)))
+		p.pose = str(pp.get("p", "idle")).substr(0, 12)
+		p.facing = -1 if int(pp.get("f", 1)) < 0 else 1
+		var b = pp.get("b", [])
+		p.built = b if b is Array else []
+		p.done = bool(pp.get("d", false))
+		p.typing = bool(pp.get("t", false))
+		players[id] = p
+		_hear(label, p.name, pp)
+	for id in players.keys():
+		if not keep.has(id):
+			players.erase(id)
+	if players.size() != before:
+		changed.emit()
+	# And ours.
+	var st := _my_state()
+	_pres.n = my_name
+	_pres.lv = st.level
+	_pres.x = int(st.pos.x)
+	_pres.y = int(st.pos.y)
+	_pres.p = st.pose
+	_pres.f = st.facing
+	_pres.b = st.built
+	_pres.d = st.done
+	_pres.t = st.typing
+	var js := JSON.stringify(_pres)
+	if js != _sent_pres and js.length() < 3800:
+		_sent_pres = js
+		_js("window.gitStoryRoom.set(%s)" % JSON.stringify(js))
+
+
+## Spells, shouts and finishes in a wizard's state, each used once (none from before we arrived).
+func _hear(label: String, name: String, pp: Dictionary) -> void:
+	var first := not _seen.has(label)
+	var seen: Dictionary = _seen.get(label, {"c": -1, "sh": -1, "fin": ""})
+	var log = pp.get("c", [])
+	if log is Array:
+		for e in log:
+			if e is Array and e.size() == 3 and int(e[0]) > int(seen.c):
+				seen.c = int(e[0])
+				if not first and party_mode == "coop":
+					coop_cast.emit(int(e[1]), name, str(e[2]))
+	var sh = pp.get("sh", null)
+	if sh is Array and sh.size() == 2 and int(sh[0]) > int(seen.sh):
+		seen.sh = int(sh[0])
+		if not first:
+			said.emit(str(sh[1]))
+	var fin = pp.get("fin", null)
+	if fin is Array and fin.size() == 2 and str(fin) != str(seen.fin):
+		seen.fin = str(fin)
+		_finish(int(fin[0]), name)
+	_seen[label] = seen

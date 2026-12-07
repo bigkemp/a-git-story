@@ -357,7 +357,7 @@ func _draw() -> void:
 			by += 10
 	if _mode == "levels" and Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.67 - CAMPFIRE", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.68 - PARTY WIZARD", Pal.YELLOW, 1, Pal.INK)
 
 
 ## Every few seconds a sheen sweeps across the gold title.

@@ -218,17 +218,42 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	if only == -3:
-		main.show_title()
-		await wait(0.5)
-		await shot("P0_title")
 		main.show_party()
 		await wait(0.6)
-		await shot("P1_party")
-		Net.host_lan()
-		(main._screen as PartyScreen)._build()
+		var ps := main._screen as PartyScreen
+		await shot("P1_choose")
+		ps._go("host_setup")
+		await wait(0.4)
+		await shot("P2_host_setup")
+		ps._kind = "room"
+		Net.code = "48213"
+		Net.mode = "host"
+		Net.transport = "room"
+		Net._room_in = true
+		Net.start_sim(4)
+		ps._go("host_lobby")
 		await wait(0.6)
-		await shot("P2_hosting")
-		Net.leave()
+		await shot("P3_host_lobby")
+		Net.sim_count = 0
+		Net.players.clear()
+		Net.mode = ""
+		Net.transport = ""
+		ps._typed = "482"
+		ps._go("join_code")
+		await wait(0.4)
+		await shot("P4_join_code")
+		Net.error = "No party with code 48211. Check the numbers with your host, and that their party screen is still open."
+		ps._typed = "48211"
+		ps._build()
+		await wait(0.3)
+		await shot("P5_join_error")
+		Net.error = ""
+		Net.status = "you're in Rowan42's party"
+		Net.start_sim(2)
+		ps._step = "join_lobby"
+		ps._build()
+		await wait(0.4)
+		await shot("P6_join_lobby")
 		get_tree().quit()
 		return
 	if only == -1 or only == -2:

@@ -118,6 +118,7 @@ func show_credits() -> void:
 
 func show_party() -> void:
 	var p := PartyScreen.new()
+	p.start.connect(start_level)
 	p.back.connect(func():
 		show_title()
 		if Net.online():

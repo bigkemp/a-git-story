@@ -106,7 +106,7 @@ window.gitStory = {result: null, open: false,
     document.getElementById('gs-title').textContent = title;
     document.getElementById('gs-hint').textContent = hint;
     document.getElementById('gs-alt').textContent = copyMode ? 'Copy' : 'Paste';
-    ta.value = text || ''; ta.readOnly = !!copyMode;
+    ta.value = text || ''; ta.readOnly = !!copyMode; ta.inputMode = 'text'; ta.rows = 6; ta.style.fontSize = '14px'; ta.style.textAlign = 'left';
     box.style.display = 'flex'; this.open = true; this.result = null;
     setTimeout(function(){ ta.focus(); if (copyMode) { ta.select(); } }, 50);
     var self = this;
@@ -124,8 +124,55 @@ window.gitStory = {result: null, open: false,
     };
   },
   _close: function(v) { document.getElementById('gs-box').style.display = 'none'; this.open = false; this.result = v; var c = document.getElementById('canvas'); if (c) c.focus(); },
-  askPaste: function() { this._show('Paste the code', 'Long-press the box and choose Paste, then OK.', '', false); },
+  askPaste: function(title, hint) { this._show(title || 'Paste the code', hint || 'Long-press the box and choose Paste, then OK.', '', false); },
+  askCode: function() {
+    this._show('Party code', 'Type the 5 numbers your host shows, then OK.', '', false);
+    var ta = document.getElementById('gs-text');
+    ta.inputMode = 'numeric'; ta.rows = 1; ta.style.fontSize = '28px'; ta.style.textAlign = 'center';
+    document.getElementById('gs-alt').textContent = 'Paste';
+  },
   showCopy: function(code) { this._show('Your code: send it to your friend', 'Tap Copy, then paste it in a message.', code, true); }
+};
+
+// Party rooms: the artifact host's own room service carries a short party code (no direct links,
+// which this host blocks in some browsers). Godot polls this object; nothing here is markup.
+window.gitStoryRoom = {state: 'none', joined: false, err: '', _api: null, _named: null, _busy: false,
+  init: function() {
+    if (this.state !== 'none') return;
+    this.state = 'checking';
+    var self = this;
+    try {
+      if (window.claude && window.claude.use) {
+        window.claude.use('room').then(function(r){ self._api = r; self.state = r ? 'ready' : 'off'; }, function(){ self.state = 'off'; });
+      } else { this.state = 'off'; }
+    } catch (e) { this.state = 'off'; }
+  },
+  join: function(code) {
+    var self = this;
+    this.leave(); this.err = ''; this._busy = true;
+    if (!this._api) { this.err = 'unavailable'; this._busy = false; return; }
+    this._api.join('gs-' + code).then(function(n){
+      self._named = n; self.joined = true; self._busy = false;
+      n.onPeers(function(){}, function(e){ self.err = (e && e.code) || 'upstream_error'; self.joined = false; });
+    }, function(e){ self.err = (e && e.code) || 'upstream_error'; self._busy = false; });
+  },
+  leave: function() { if (this._named) { try { this._named.leave(); } catch (e) {} } this._named = null; this.joined = false; },
+  set: function(json) { var self = this; if (this._named) this._named.presence(JSON.parse(json)).catch(function(e){ self.err = (e && e.code) || 'upstream_error'; }); },
+  connected: function() { return !!(this._named && this._named.connected()); },
+  peers: function() {
+    if (!this._named) return '{"me":"","peers":[]}';
+    var me = '', out = [];
+    this._named.peers().forEach(function(p){
+      if (p.sameTab) { me = p.peer; return; }
+      if (p.kind !== 'viewer') return;
+      out.push({id: p.peer, s: p.presence});
+    });
+    return JSON.stringify({me: me, peers: out});
+  },
+  share: function(text) {
+    if (navigator.share) { navigator.share({text: text}).catch(function(){}); return true; }
+    return false;
+  }
 };
 </script>
 <script src="$GODOT_URL"></script>
