@@ -9,7 +9,6 @@ rm -rf build/web && mkdir -p build/web "$OUT"
 "$GODOT" --headless --export-release "Web" build/web/index.html
 gzip -9 -c build/web/index.wasm | base64 -w0 > "$OUT/index.wasm.txt"
 base64 -w0 build/web/index.pck > "$OUT/index.pck.txt"
-cp tools/vendor/peerjs.min.js "$OUT/"
 cp build/web/index.js build/web/index.audio.worklet.js build/web/index.audio.position.worklet.js build/web/index*.png "$OUT/"
 sed -e "s/\$BUILD_ID/$(date +%s)/" -e "s/\$WASM_TXT_SIZE/$(stat -c%s "$OUT/index.wasm.txt")/" -e "s/\$PCK_TXT_SIZE/$(stat -c%s "$OUT/index.pck.txt")/" build/web/index.html > "$OUT/index.html"
 echo "packed into $OUT"
