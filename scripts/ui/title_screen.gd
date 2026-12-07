@@ -215,7 +215,7 @@ func _layout() -> void:
 			else:
 				b.size = Vector2(230, 16)
 				b.flat_left = true
-				b.position = Vector2(24, round(86.0 * sy + i * 18))
+				b.position = Vector2(24, round(106.0 * sy + i * 18))
 		var sb := _buttons[menu]
 		var vb := _buttons[menu + 1]
 		sb.size = Vector2(PixelFont.width(sb.text) + 22, 16)
@@ -317,17 +317,21 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var vp := get_viewport_rect().size
 	if _mode == "title":
-		# The gold title, with a gleam sweeping across it now and then.
+		# The big block logo in warm red over the night scene, two words stacked.
 		var sy := vp.y / (520.0 if Layout.portrait else 272.0)
+		var c := 7 if Layout.portrait else 6
+		var top := round((14.0 if Layout.portrait else 9.0) * sy)
+		var gap := 5 * c + (10 if Layout.portrait else 8)
+		for i in 2:
+			var word: String = ["A GIT", "STORY"][i]
+			var x := round(vp.x * 0.5 - BlockLogo.width(word, c) * 0.5) if Layout.portrait else 22.0 + i * 4.0
+			BlockLogo.draw(self, word, Vector2(x, top + i * gap), c, _time - i * 0.25, i * 3)
+		var tag := "a tale told in git commands"
+		var ty: float = top + gap + 5 * c + 9
 		if Layout.portrait:
-			PixelFont.draw_title(self, vp.x * 0.5, round(22 * sy), "A GIT", Color("fff0b8"), Color("e89a3e"), 4)
-			PixelFont.draw_title(self, vp.x * 0.5, round(22 * sy) + 38, "STORY", Color("fff0b8"), Color("e89a3e"), 4)
-			PixelFont.draw_outlined(self, Vector2(round(vp.x * 0.5 - PixelFont.width("a tale told in git commands") * 0.5), round(22 * sy) + 78), "a tale told in git commands", Color("cfc6ee"))
+			PixelFont.draw_outlined(self, Vector2(round(vp.x * 0.5 - PixelFont.width(tag) * 0.5), ty), tag, Color("ffd9a8"))
 		else:
-			var lw := PixelFont.width("A GIT STORY", 3)
-			PixelFont.draw_title(self, 24 + lw * 0.5, round(20 * sy), "A GIT STORY", Color("fff0b8"), Color("e89a3e"), 3)
-			PixelFont.draw_outlined(self, Vector2(28, round(20 * sy) + 30), "a tale told in git commands", Color("cfc6ee"))
-		_gleam(vp, sy)
+			PixelFont.draw_outlined(self, Vector2(26, ty), tag, Color("ffd9a8"))
 	else:
 		var hw := PixelFont.width(PAGES[_page][0], 2) * 0.5 + 18
 		var ban := Rect2(vp.x * 0.5 - hw, 17, hw * 2, 24)
@@ -357,7 +361,9 @@ func _draw() -> void:
 			by += 10
 	if _mode == "levels" and Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.69 - CASTLE AND PEAKS", Pal.YELLOW, 1, Pal.INK)
+	# On an upright phone the logo fills the top, so the version moves to the bottom corner.
+	var vy := vp.y - 26.0 if Layout.portrait and _mode == "title" else 4.0
+	PixelFont.draw_right(self, vp.x - 4, vy, "VERSION 0.70 - BLOCK LOGO", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
 
 
 ## Every few seconds a sheen sweeps across the gold title.

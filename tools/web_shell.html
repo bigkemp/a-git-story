@@ -5,73 +5,229 @@
 <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 <title>$GODOT_PROJECT_NAME</title>
 <style>
-/* VOICE: a night-time pixel game booting in a terminal
-   IDEA: the loader is the game's own shell window
-   PICTURE: the game canvas, full window
-   COLOUR and TYPE: Pixelbound's warm dark (#140f0d), git green, monospace
-   LAYOUT: canvas fills the frame; a centred boot window until the game reports in */
-html, body { margin: 0; padding: 0; height: 100%; background: #140f0d; color: #e7d7b1; overflow: hidden; touch-action: none; }
+/* The loader is the title scene itself, drawn in pixels before the engine arrives: night sky,
+   snowy peaks, the campfire, the gold logo, and one smooth ember bar for all the downloads. */
+html, body { margin: 0; padding: 0; height: 100%; background: #120e28; color: #e4dcfa; overflow: hidden; touch-action: none; }
 #canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 #canvas:focus { outline: none; }
-#boot { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #140f0d; z-index: 5; }
+#boot { position: absolute; inset: 0; background: #120e28; z-index: 5; transition: opacity .45s; }
+#boot.fade { opacity: 0; pointer-events: none; }
 #boot.gone { display: none; }
-.win { width: min(520px, 92vw); border: 2px solid #0c0a09; background: #1c1613; box-shadow: 0 4px 0 #0c0a09; font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; }
-.bar { background: #3a312c; padding: 4px 8px; display: flex; gap: 6px; align-items: center; color: #d9c9a8; font-size: 12px; }
-.dot { width: 9px; height: 9px; display: inline-block; }
-.body { padding: 12px 14px 14px; }
-h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: 1px; color: #f0c14a; }
-.meter { height: 10px; background: #0c0a09; margin: 10px 0 8px; }
-.meter i { display: block; height: 100%; width: 0; background: #3ecf8e; transition: width .2s; }
-#log { margin: 0; white-space: pre-wrap; max-height: 40vh; overflow: auto; font-size: 12px; }
-.ok { color: #3ecf8e; } .err { color: #e24a4a; } .hint { color: #f0c14a; }
+#bootc { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+#bootlog { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: min(520px, 92vw); display: none;
+  background: rgba(13,10,32,.92); border: 2px solid #0d0a20; box-shadow: 0 0 0 1px #ffd76a55; padding: 8px 10px; }
+#bootlog.show { display: block; }
+#log { margin: 0; white-space: pre-wrap; max-height: 30vh; overflow: auto; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+.ok { color: #7fe3c0; } .err { color: #ff6b6b; } .hint { color: #ffd76a; }
 </style>
 $GODOT_HEAD_INCLUDE
 </head>
 <body>
 <canvas id="canvas">Your browser does not support the canvas tag.</canvas>
-<div id="boot"><div class="win">
-	<div class="bar"><span class="dot" style="background:#e24a4a"></span><span class="dot" style="background:#f0c14a"></span><span class="dot" style="background:#3ecf8e"></span>&nbsp;bash - loading</div>
-	<div class="body">
-		<h1>A GIT STORY</h1>
-		<div id="step">$ git clone a-git-story</div>
-		<div class="meter"><i id="meter"></i></div>
-		<pre id="log"></pre>
-	</div>
-</div></div>
+<div id="boot"><canvas id="bootc"></canvas><div id="bootlog"><pre id="log"></pre></div></div>
 <script>
 {
-	const log = document.getElementById('log'), step = document.getElementById('step'), meter = document.getElementById('meter');
-	const line = (text, cls) => { const s = document.createElement('span'); if (cls) s.className = cls; s.textContent = text + '\n'; log.appendChild(s); log.scrollTop = log.scrollHeight; };
+	const log = document.getElementById('log'), panel = document.getElementById('bootlog');
+	const line = (text, cls) => {
+		const sp = document.createElement('span'); if (cls) sp.className = cls; sp.textContent = text + '\n';
+		log.appendChild(sp); log.scrollTop = log.scrollHeight;
+		if (cls === 'err' || cls === 'hint') { panel.classList.add('show'); if (cls === 'err') prog.bad = true; }
+	};
+	// --- Progress: one bar for everything, never backwards, eased toward its target. ---------
+	const prog = window.bootProgress = { target: 0, shown: 0, cap: 0, text: 'GATHERING THE PAGES', bad: false, done: false };
+	const setTarget = (v) => { if (v > prog.target) prog.target = Math.min(1, v); };
 	window.bootLog = line;
-	window.bootStep = (text, frac) => { step.textContent = '$ ' + text; if (frac != null) meter.style.width = Math.round(frac * 100) + '%'; };
+	window.bootStep = (text, frac) => { prog.text = String(text).toUpperCase(); if (frac != null) { setTarget(frac); prog.cap = Math.max(prog.cap, frac); } };
 	window.addEventListener('error', (e) => line('error: ' + (e.message || e), 'err'));
 	window.addEventListener('unhandledrejection', (e) => line('error: ' + (e.reason && e.reason.message || e.reason), 'err'));
 	const realError = console.error.bind(console);
 	console.error = (...a) => { realError(...a); line(a.map(String).join(' ').slice(0, 300), 'err'); };
-	window.gitStoryReady = () => { document.getElementById('boot').classList.add('gone'); };
+	window.gitStoryReady = () => { prog.done = true; setTarget(1); prog.text = 'THE TALE BEGINS'; };
+
+	// --- The scene -------------------------------------------------------------------------
+	const GL = {"A":[".###.","#...#","#...#","#####","#...#","#...#","#...#"],"B":["####.","#...#","#...#","####.","#...#","#...#","####."],"C":[".###.","#...#","#....","#....","#....","#...#",".###."],"D":["####.","#...#","#...#","#...#","#...#","#...#","####."],"E":["#####","#....","#....","####.","#....","#....","#####"],"F":["#####","#....","#....","####.","#....","#....","#...."],"G":[".###.","#...#","#....","#.###","#...#","#...#",".####"],"H":["#...#","#...#","#...#","#####","#...#","#...#","#...#"],"I":[".###.","..#..","..#..","..#..","..#..","..#..",".###."],"J":["..###","...#.","...#.","...#.","#..#.","#..#.",".##.."],"K":["#...#","#..#.","#.#..","##...","#.#..","#..#.","#...#"],"L":["#....","#....","#....","#....","#....","#....","#####"],"M":["#...#","##.##","#.#.#","#.#.#","#...#","#...#","#...#"],"N":["#...#","##..#","#.#.#","#..##","#...#","#...#","#...#"],"O":[".###.","#...#","#...#","#...#","#...#","#...#",".###."],"P":["####.","#...#","#...#","####.","#....","#....","#...."],"Q":[".###.","#...#","#...#","#...#","#.#.#","#..#.",".##.#"],"R":["####.","#...#","#...#","####.","#.#..","#..#.","#...#"],"S":[".####","#....","#....",".###.","....#","....#","####."],"T":["#####","..#..","..#..","..#..","..#..","..#..","..#.."],"U":["#...#","#...#","#...#","#...#","#...#","#...#",".###."],"V":["#...#","#...#","#...#","#...#","#...#",".#.#.","..#.."],"W":["#...#","#...#","#...#","#.#.#","#.#.#","#.#.#",".#.#."],"X":["#...#","#...#",".#.#.","..#..",".#.#.","#...#","#...#"],"Y":["#...#","#...#",".#.#.","..#..","..#..","..#..","..#.."],"Z":["#####","....#","...#.","..#..",".#...","#....","#####"],"a":[".....",".....",".###.","....#",".####","#...#",".####"],"b":["#....","#....","####.","#...#","#...#","#...#","####."],"c":[".....",".....",".####","#....","#....","#....",".####"],"d":["....#","....#",".####","#...#","#...#","#...#",".####"],"e":[".....",".....",".###.","#...#","#####","#....",".###."],"f":["..##.",".#...",".#...","####.",".#...",".#...",".#..."],"g":[".....",".....",".####","#...#","#...#",".####","....#",".###."],"h":["#....","#....","####.","#...#","#...#","#...#","#...#"],"i":["..#..",".....",".##..","..#..","..#..","..#..",".###."],"j":["...#.",".....","..##.","...#.","...#.","...#.","#..#.",".##.."],"k":["#....","#....","#..#.","#.#..","##...","#.#..","#..#."],"l":[".##..","..#..","..#..","..#..","..#..","..#..",".###."],"m":[".....",".....","##.#.","#.#.#","#.#.#","#.#.#","#...#"],"n":[".....",".....","####.","#...#","#...#","#...#","#...#"],"o":[".....",".....",".###.","#...#","#...#","#...#",".###."],"p":[".....",".....","####.","#...#","#...#","####.","#....","#...."],"q":[".....",".....",".####","#...#","#...#",".####","....#","....#"],"r":[".....",".....","#.##.","##..#","#....","#....","#...."],"s":[".....",".....",".####","#....",".###.","....#","####."],"t":[".#...",".#...","####.",".#...",".#...",".#..#","..##."],"u":[".....",".....","#...#","#...#","#...#","#..##",".##.#"],"v":[".....",".....","#...#","#...#","#...#",".#.#.","..#.."],"w":[".....",".....","#...#","#...#","#.#.#","#.#.#",".#.#."],"x":[".....",".....","#...#",".#.#.","..#..",".#.#.","#...#"],"y":[".....",".....","#...#","#...#","#...#",".####","....#",".###."],"z":[".....",".....","#####","...#.","..#..",".#...","#####"],"0":[".###.","#...#","#..##","#.#.#","##..#","#...#",".###."],"1":["..#..",".##..","..#..","..#..","..#..","..#..",".###."],"2":[".###.","#...#","....#","...#.","..#..",".#...","#####"],"3":["####.","....#","....#",".###.","....#","....#","####."],"4":["...#.","..##.",".#.#.","#..#.","#####","...#.","...#."],"5":["#####","#....","####.","....#","....#","#...#",".###."],"6":[".###.","#....","#....","####.","#...#","#...#",".###."],"7":["#####","....#","...#.","..#..",".#...",".#...",".#..."],"8":[".###.","#...#","#...#",".###.","#...#","#...#",".###."],"9":[".###.","#...#","#...#",".####","....#","....#",".###."],".":[".....",".....",".....",".....",".....",".##..",".##.."],",":[".....",".....",".....",".....",".##..","..#..",".#..."],":":[".....",".##..",".##..",".....",".##..",".##..","....."],";":[".....",".##..",".##..",".....",".##..","..#..",".#..."],"!":["..#..","..#..","..#..","..#..","..#..",".....","..#.."],"?":[".###.","#...#","....#","...#.","..#..",".....","..#.."],"-":[".....",".....",".....",".###.",".....",".....","....."],"+":[".....","..#..","..#..","#####","..#..","..#..","....."],"=":[".....",".....","#####",".....","#####",".....","....."],"*":[".....","#.#.#",".###.","#####",".###.","#.#.#","....."],"/":["....#","...#.","...#.","..#..",".#...",".#...","#...."],"\\":["#....",".#...",".#...","..#..","...#.","...#.","....#"],"'":["..#..","..#..",".#...",".....",".....",".....","....."],"`":[".#...","..#..",".....",".....",".....",".....","....."],"\"":[".#.#.",".#.#.",".#.#.",".....",".....",".....","....."],"%":["##..#","##..#","...#.","..#..",".#...","#..##","#..##"],"(":["...#.","..#..",".#...",".#...",".#...","..#..","...#."],")":[".#...","..#..","...#.","...#.","...#.","..#..",".#..."],"[":[".###.",".#...",".#...",".#...",".#...",".#...",".###."],"]":[".###.","...#.","...#.","...#.","...#.","...#.",".###."],"{":["...##","..#..","..#..",".#...","..#..","..#..","...##"],"}":["##...","..#..","..#..","...#.","..#..","..#..","##..."],"<":["...#.","..#..",".#...","#....",".#...","..#..","...#."],">":[".#...","..#..","...#.","....#","...#.","..#..",".#..."],"#":[".#.#.","#####",".#.#.",".#.#.",".#.#.","#####",".#.#."],"~":[".....",".....",".#...","#.#.#","...#.",".....","....."],"$":["..#..",".####","#.#..",".###.","..#.#","####.","..#.."],"@":[".###.","#...#","#.###","#.#.#","#.###","#....",".###."],"&":[".##..","#..#.","#.#..",".#...","#.#.#","#..#.",".##.#"],"|":["..#..","..#..","..#..","..#..","..#..","..#..","..#..","..#.."],"_":[".....",".....",".....",".....",".....",".....",".....","#####"],"^":["..#..",".#.#.","#...#",".....",".....",".....","....."]};
+	const bc = document.getElementById('bootc'), bx = bc.getContext('2d');
+	const bg = document.createElement('canvas'), gx = bg.getContext('2d');
+	const hash = (x, y) => { let n = (x * 374761393 + y * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+	let W = 0, H = 0, P = false, stars = [];
+	const L = () => P ? { hor: Math.round(H * 0.52), ground: Math.round(H * 0.6), fire: [Math.round(W / 2), Math.round(H * 0.6)], title: Math.round(H * 0.16), bar: Math.round(H * 0.72), moon: [Math.round(W * 0.84), Math.round(H * 0.07)] }
+		: { hor: Math.round(H * 0.6), ground: Math.round(H * 0.7), fire: [Math.round(W / 2), Math.round(H * 0.7)], title: Math.round(H * 0.12), bar: Math.round(H * 0.8), moon: [Math.round(W * 0.92), Math.round(H * 0.3)] };
+	function px(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); }
+	function mountains(c, base, tall, seed, pal) {
+		const peaks = []; let x = -30; let r = seed;
+		const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+		while (x < W + 30) { peaks.push([x, tall * (0.45 + rnd() * 0.55)]); x += 26 + rnd() * 30; }
+		for (let xi = 0; xi < W; xi++) {
+			let best = 0, pk = peaks[0];
+			for (const p of peaks) { const hh = p[1] - Math.abs(xi - p[0]) * 0.9; if (hh > best) { best = hh; pk = p; } }
+			best += (hash(xi, seed) - 0.5) * 1.6 + Math.sin(xi * 0.4 + seed) * 0.8;
+			const top = Math.round(base - best), lit = xi > pk[0], snow = base - pk[1] + pk[1] * 0.3 + (hash(xi >> 1, seed + 3) - 0.5) * 5;
+			for (let y = Math.max(0, top); y < H; y++) {
+				let col = lit ? pal[1] : pal[2];
+				if (lit && y - top > 3) col = pal[0];
+				const st = hash(Math.floor((xi + (y - top) * (lit ? 0.8 : -0.8)) / 3), seed);
+				if (y < snow || (st > 0.88 && y < snow + pk[1] * 0.2)) col = lit ? pal[3] : pal[4];
+				if (y > base - 10) col = pal[5];
+				px(c, xi, y, 1, 1, col);
+			}
+		}
+	}
+	function bake() {
+		const l = L();
+		bg.width = W; bg.height = H;
+		const sky = ['#120e2a', '#181336', '#201844', '#2b1d52', '#3a2260', '#4e2a68', '#673370', '#7e3d70'];
+		const bh = (l.hor + 6) / sky.length;
+		sky.forEach((c, i) => px(gx, 0, Math.floor(i * bh), W, Math.ceil(bh) + 1, c));
+		for (let i = 1; i < sky.length; i++) for (let rr = 0; rr < 3; rr++) for (let xx = rr % 2; xx < W; xx += 2 + rr) px(gx, xx, Math.floor(i * bh) + rr, 1, 1, sky[i - 1]);
+		mountains(gx, l.hor, P ? 46 : 54, 11, ['#3e2d6c', '#6a5098', '#2f2259', '#d8d0f4', '#9488c8', '#3a2a62']);
+		mountains(gx, l.hor + 10, P ? 32 : 38, 29, ['#2b2052', '#47376f', '#1f1740', '#b4aade', '#6c62a0', '#261c4a']);
+		// Pines along the valley and the dark ground.
+		for (let x = -4, k = 3; x < W + 4; x += 3 + hash(x, 7) * 4, k++) {
+			const h = 5 + Math.floor(hash(k, 9) * 5 + Math.abs(x / W - 0.5) * 12), base = l.ground - 2;
+			for (let j = 0; j < h; j++) { const hw = Math.round((1 - j / h) * h * 0.34); px(gx, Math.round(x) - hw, base - j, hw * 2 + 1, 1, '#150f30'); }
+		}
+		px(gx, 0, l.ground - 2, W, H, '#150f30');
+		px(gx, 0, l.ground, W, H, '#120e28');
+		for (let x = 0; x < W; x++) { px(gx, x, l.ground, 1, 1 + (x * 7 % 3 === 0 ? 1 : 0), '#1f2a3e'); }
+		stars = [];
+		for (let i = 0; i < W * l.hor / 420; i++) stars.push([Math.floor(hash(i, 1) * W), Math.floor(hash(i, 2) * (l.hor - 30)), hash(i, 3), hash(i, 4) * 6.28]);
+	}
+	function size() {
+		P = innerHeight > innerWidth;
+		W = P ? 240 : 360;
+		const sc = innerWidth / W;
+		H = Math.max(120, Math.ceil(innerHeight / sc));
+		bc.width = W; bc.height = H;
+		bake();
+	}
+	size(); addEventListener('resize', size);
+	function glyph(c, ch, x, y, sc, col) {
+		const g = GL[ch]; if (!g) return;
+		c.fillStyle = col;
+		for (let r = 0; r < g.length; r++) for (let q = 0; q < 5; q++) if (g[r][q] === '#') c.fillRect(x + q * sc, y + r * sc, sc, sc);
+	}
+	const tw = (t, sc) => t.length * 6 * sc - sc;
+	function text(c, t, x, y, sc, col, ink) {
+		if (ink) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1]]) for (let i = 0; i < t.length; i++) glyph(c, t[i], x + i * 6 * sc + dx, y + dy, sc, ink);
+		for (let i = 0; i < t.length; i++) glyph(c, t[i], x + i * 6 * sc, y, sc, col);
+	}
+	const BG = { A: ['.###.', '##.##', '#####', '##.##', '##.##'], G: ['#####', '##...', '##.##', '##.##', '#####'], I: ['##', '##', '##', '##', '##'],
+		T: ['####', '.##.', '.##.', '.##.', '.##.'], S: ['#####', '##...', '#####', '...##', '#####'], O: ['#####', '##.##', '##.##', '##.##', '#####'],
+		R: ['####.', '##.##', '####.', '##.##', '##.##'], Y: ['##.##', '##.##', '#####', '.###.', '.###.'], ' ': ['..', '..', '..', '..', '..'] };
+	const LEAN = [1, -1, 0, 1, -1, 1, 0, -1], HOP = [0, -2, 1, -1, 2, 0, -2, 1];
+	function blockWord(c, word, cx, top, cs, seed) {
+		const gap = cs, depth = Math.max(3, cs >> 1);
+		let w = -gap; for (const ch of word) w += BG[ch][0].length * cs + gap;
+		let x = Math.round(cx - w / 2); const L = [];
+		for (let i = 0; i < word.length; i++) { const g = BG[word[i]]; const k = i + seed; L.push([g, x, top + HOP[k % 8], LEAN[k % 8]]); x += g[0].length * cs + gap; }
+		const quad = (x0, y0, ww, hh, k, mid, col) => { c.fillStyle = col; for (let y = y0; y < y0 + hh; y++) c.fillRect(x0 + Math.round((mid - (y + 0.5)) * k), y, ww, 1); };
+		for (let pass = 0; pass < 3; pass++) for (const [g, ox, oy, lean] of L) {
+			const k = lean * 0.14, mid = oy + 2.5 * cs;
+			for (let r = 0; r < 5; r++) for (let q = 0; q < g[r].length; q++) {
+				if (g[r][q] !== '#') continue;
+				const X = ox + q * cs, Y = oy + r * cs;
+				if (pass === 0) { for (let d = depth; d > 0; d--) quad(X + d, Y + d, cs, cs, k, mid + d, d === depth ? '#12060e' : d === 1 ? '#6b1830' : '#4a0f22'); }
+				else if (pass === 1) quad(X - 1, Y - 1, cs + 2, cs + 2, k, mid, '#12060e');
+				else {
+					const above = r > 0 && g[r - 1][q] === '#', below = r < 4 && g[r + 1][q] === '#', left = q > 0 && g[r][q - 1] === '#';
+					quad(X, Y, cs, cs, k, mid, '#d8392b');
+					if (!above) quad(X, Y, cs, Math.max(1, cs >> 2), k, mid, '#ff7a4a');
+					if (!left) quad(X, Y, 1, cs, k, mid, '#ff7a4a');
+					if (!below) quad(X, Y + cs - Math.max(1, Math.floor(cs / 5)), cs, Math.max(1, Math.floor(cs / 5)), k, mid, '#a82a24');
+					if (r === 2 && above) quad(X, Y, cs, 1, k, mid, '#6e1420');
+				}
+			}
+		}
+	}
+	const textC = (c, t, cx, y, sc, col, ink) => text(c, t, Math.round(cx - tw(t, sc) / 2), y, sc, col, ink);
+	function disc(c, cx, cy, r, col) { c.fillStyle = col; for (let j = -r; j <= r; j++) { const hw = Math.round(Math.sqrt(r * r - j * j)); c.fillRect(cx - hw, cy + j, hw * 2 + 1, 1); } }
+	let last = performance.now(), T = 0;
+	function frame(now) {
+		const dt = Math.min(0.1, (now - last) / 1000); last = now; T += dt;
+		const l = L();
+		// Creep through phases that report no bytes (unpacking, engine start), never past the cap.
+		if (prog.cap > prog.target) prog.target += (prog.cap - prog.target) * Math.min(1, dt * 0.35);
+		const before = prog.shown;
+		prog.shown += (prog.target - prog.shown) * Math.min(1, dt * 4);
+		if (prog.target - prog.shown < 0.0005) prog.shown = prog.target;
+		prog.shown = Math.max(before, prog.shown);
+		bx.drawImage(bg, 0, 0);
+		for (const st of stars) { const a = st[2] > 0.9 ? 1 : 0.5 + 0.5 * Math.sin(T / 0.7 + st[3]); bx.globalAlpha = a; px(bx, st[0], st[1], 1, 1, st[2] > 0.9 ? '#ffffff' : st[2] > 0.5 ? '#c8c4ff' : '#8d8fbf'); }
+		bx.globalAlpha = 0.05; disc(bx, l.moon[0], l.moon[1], 18, '#ffecbe'); bx.globalAlpha = 1;
+		disc(bx, l.moon[0], l.moon[1], 8, '#f4ead0'); disc(bx, l.moon[0] + 3, l.moon[1] - 2, 2, '#d9cba8'); disc(bx, l.moon[0] - 3, l.moon[1] + 3, 1, '#d9cba8');
+		// The campfire.
+		const [fx, fy] = l.fire;
+		bx.globalAlpha = 0.06 + 0.02 * Math.sin(T * 7); disc(bx, fx, fy - 6, 34, '#ff8c3c'); disc(bx, fx, fy - 5, 18, '#ffaa50'); bx.globalAlpha = 1;
+		px(bx, fx - 6, fy - 2, 12, 2, '#5a3020'); px(bx, fx - 5, fy - 1, 3, 1, '#3a2018'); px(bx, fx + 2, fy - 1, 3, 1, '#3a2018');
+		const fc = ['#c8401e', '#ff7a2a', '#ffc94a', '#fff2b0'];
+		for (let i = -4; i <= 4; i++) {
+			const h0 = 9 - Math.abs(i) * 1.8 + Math.sin(T * 11.7 + i * 1.7) * 2 + Math.sin(T * 7.1 - i) * 1.2;
+			for (let k = 0; k < 4; k++) { const h = Math.round(h0 * (1 - k * 0.27)); if (h > 0 && Math.abs(i) <= 4 - k) px(bx, fx + i, fy - 2 - h, 1, h, fc[k]); }
+		}
+		for (let i = 0; i < 16; i++) { const life = ((T + i * 0.37) % 1.7) / 1.7; bx.globalAlpha = 1 - life; px(bx, Math.round(fx + Math.sin(i * 12.9 + life * 5) * 5 * life), Math.round(fy - 8 - life * 40), 1, 1, i % 3 ? '#ffc060' : '#ff7a3a'); }
+		bx.globalAlpha = 1;
+		// The logo and tagline.
+		// The big red block logo, as on the title screen.
+		const c = P ? 7 : 6, rows = P ? ['A GIT', 'STORY'] : ['A GIT STORY'];
+		const ty = l.title + Math.round(Math.sin(T * 1.6));
+		rows.forEach((row, i) => blockWord(bx, row, W / 2, ty + i * (5 * c + 10), c, i * 3));
+		textC(bx, 'a tale told in git commands', W / 2, ty + rows.length * (5 * c + 10) + 2, 1, '#ffd9a8', '#0d0a20');
+		// The ember bar: an inked frame, gold fill with a bright head, rune notches every tenth.
+		const bw = Math.min(W - 40, 220), bx0 = Math.round(W / 2 - bw / 2), by0 = l.bar;
+		px(bx, bx0 - 2, by0 - 2, bw + 4, 11, '#0d0a20');
+		px(bx, bx0 - 1, by0 - 1, bw + 2, 9, '#3b3070');
+		px(bx, bx0, by0, bw, 7, '#181232');
+		const fw = Math.round(bw * prog.shown);
+		if (fw > 0) {
+			px(bx, bx0, by0, fw, 7, '#e0902c'); px(bx, bx0, by0, fw, 3, '#ffc94a'); px(bx, bx0, by0, fw, 1, '#fff2b0');
+			for (let x = bx0 + 2; x < bx0 + fw - 2; x += 6) px(bx, x, by0 + 4, 2, 1, '#b86a1c');
+			bx.globalAlpha = 0.25 + 0.15 * Math.sin(T * 9); disc(bx, bx0 + fw, by0 + 3, 7, '#ffc878'); bx.globalAlpha = 1;
+			px(bx, bx0 + fw - 1, by0 - 1, 2, 9, '#fff6d0');
+			for (let i = 0; i < 5; i++) { const life = ((T * 1.3 + i * 0.29) % 1); bx.globalAlpha = 1 - life; px(bx, bx0 + fw - 1 + Math.round(Math.sin(i * 7 + T) * 3 * life), by0 - 2 - Math.round(life * 10), 1, 1, '#ffc060'); }
+			bx.globalAlpha = 1;
+		}
+		for (let i = 1; i < 10; i++) px(bx, bx0 + Math.round(bw * i / 10), by0 + 7, 1, 2, i * 0.1 <= prog.shown ? '#ffd76a' : '#3b3070');
+		const pct = Math.floor(prog.shown * 100) + '%';
+		text(bx, prog.bad ? 'SOMETHING WENT WRONG' : 'LOADING THE TALE', bx0, by0 - 12, 1, prog.bad ? '#ff6b6b' : '#e4dcfa', '#0d0a20');
+		text(bx, pct, bx0 + bw - tw(pct, 1), by0 - 12, 1, '#ffd76a', '#0d0a20');
+		textC(bx, prog.text.slice(0, Math.floor((bw + 20) / 6)), W / 2, by0 + 14, 1, '#a99fd4', '#0d0a20');
+		if (prog.done && prog.shown >= 0.999) {
+			const boot = document.getElementById('boot');
+			if (!boot.classList.contains('fade')) { boot.classList.add('fade'); setTimeout(() => boot.classList.add('gone'), 500); }
+			return;
+		}
+		requestAnimationFrame(frame);
+	}
+	requestAnimationFrame(frame);
 
 	// The engine and game data ship as base64 text (the host serves only plain web file types and
 	// caps files at 32 MB); the engine is also gzipped. Download with progress, then unpack.
 	const realFetch = window.fetch.bind(window);
-	const SIZES = { 'index.wasm.txt': $WASM_TXT_SIZE, 'index.pck.txt': $PCK_TXT_SIZE };
+	const SIZES = { 'index.wasm.txt': $WASM_TXT_SIZE, 'index.pck.txt': $PCK_TXT_SIZE }, GOT = {};
+	let UNPACKED = 0;
 	async function unpack(name, gz, type, label) {
 		const r = await realFetch(name + '?v=$BUILD_ID', { cache: 'no-store' });
 		if (!r.ok) { throw new Error(name + ': HTTP ' + r.status); }
-		const total = SIZES[name] || 0, reader = r.body.getReader(), chunks = [];
-		let got = 0;
+		const reader = r.body.getReader(), chunks = [];
 		for (;;) {
 			const { done, value } = await reader.read();
 			if (done) break;
-			chunks.push(value); got += value.length;
-			if (total) window.bootStep('downloading ' + label + ' ' + (got / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' MB', got / total * 0.9);
+			chunks.push(value); GOT[name] = (GOT[name] || 0) + value.length;
+			// Both files download at once: one bar from the bytes of both, so it never jumps about.
+			const got = Object.values(GOT).reduce((a, b) => a + b, 0);
+			const all = Object.values(SIZES).reduce((a, b) => a + b, 0);
+			window.bootStep('pages ' + (got / 1048576).toFixed(1) + ' / ' + (all / 1048576).toFixed(1) + ' mb', Math.min(1, got / all) * 0.86);
 		}
-		window.bootStep('unpacking ' + label, 0.92);
+		UNPACKED++;
+		window.bootStep(UNPACKED < 2 ? 'gathering the pages' : 'unpacking the spellbook', null);
+		if (UNPACKED >= 2) { window.bootProgress.cap = Math.max(window.bootProgress.cap, 0.92); }
 		const txt = new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
 		const bin = atob(txt.trim()), bytes = new Uint8Array(bin.length);
 		for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
 		let body = new Blob([bytes]).stream();
 		if (gz) body = body.pipeThrough(new DecompressionStream('gzip'));
 		line(label + ' ok', 'ok');
+		if (UNPACKED >= 2) { window.bootStep('waking the chronicler', null); window.bootProgress.cap = Math.max(window.bootProgress.cap, 0.97); }
 		return new Response(body, { status: 200, headers: { 'Content-Type': type } });
 	}
 	window.fetch = function (input, init) {
@@ -186,16 +342,16 @@ window.gitStoryRoom = {state: 'none', joined: false, err: '', _api: null, _named
 		window.bootLog('This browser is missing: ' + missing.join(', '), 'err');
 		window.bootLog('Try Chrome, Edge or Firefox with hardware acceleration on.', 'hint');
 	} else {
-		window.bootStep('starting', 0.02);
+		window.bootStep('gathering the pages', 0.01);
 		engine.startGame({
 			onProgress: () => {},
 			onPrint: (...a) => console.log(...a),
 			onPrintError: (...a) => window.bootLog(a.join(' ').slice(0, 300), 'err'),
 		}).then(() => {
-			window.bootStep('engine started, opening the title screen', 0.97);
+			window.bootStep('opening the book', 0.97);
 			setTimeout(() => {
 				if (!document.getElementById('boot').classList.contains('gone')) {
-					window.bootStep('the game did not report in', 1);
+					window.bootStep('the game did not report in', null);
 					window.bootLog('canvas ' + document.getElementById('canvas').width + 'x' + document.getElementById('canvas').height + ', window ' + innerWidth + 'x' + innerHeight, 'hint');
 					window.bootLog('Please send a screenshot of this box.', 'hint');
 				}
