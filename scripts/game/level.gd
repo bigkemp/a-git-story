@@ -654,9 +654,16 @@ func _on_command(line: String) -> void:
 		hud.errors += 1
 		Sfx.play("error")
 		_shake = 0.3
+		fx.fizzle(player.position + Vector2(0, -18))
+		player.flash()
 		if hud.errors == 3 or hud.errors == 6:
 			terminal.print_line(level_hint(), "hint")
 	var before := next_step()
+	if result.ok and not result.builds.is_empty():
+		# The wizard casts it: arms up, sparks in the colour of the spell.
+		player.cast()
+		var kind: String = result.builds[0].get("kind", "")
+		fx.cast(player.position, Pal.COMMAND.get(kind, Pal.LILAC))
 	for b in result.builds:
 		_apply_build(b)
 	_refresh_world(true)
@@ -1009,10 +1016,12 @@ func _win() -> void:
 		# Riddles: solve it within the spell budget, with no errors, for three stars.
 		var budget: int = def.max_cmds
 		stars = 3 if _spells <= budget and hud.errors == 0 else (2 if _spells <= budget + 2 else 1)
+	var old_best := Save.best_time(def.id)
+	var record := Save.record_time(def.id, hud.elapsed)
 	Save.record(def.id, stars, "done")
 	var result := {
 		"level": def.id, "name": def.name, "goal_kind": def.goal_kind, "title": def.get("win_title", "PUSHED TO GITHUB!" if def.goal_kind == "cloud" else "COMMIT SAVED!"), "stars": stars, "errors": hud.errors,
-		"time": hud.elapsed, "commands": _commands, "spells": _spells, "budget": int(def.get("max_cmds", 0)), "par": float(def.get("par", 0.0)), "commits": repo.commits.size() - _base_commits,
+		"time": hud.elapsed, "commands": _commands, "spells": _spells, "budget": int(def.get("max_cmds", 0)), "record": record, "best": old_best if not record else hud.elapsed, "par": float(def.get("par", 0.0)), "commits": repo.commits.size() - _base_commits,
 	}
 	get_tree().create_timer(4.2).timeout.connect(func(): finished.emit(result))
 

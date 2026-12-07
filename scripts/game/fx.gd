@@ -27,9 +27,28 @@ func dust(at: Vector2, count: int = 3, dir: float = 0.0, strength: float = 1.0) 
 		_puffs.append([at + Vector2(randf_range(-2, 2), -1), v, life, life, randf_range(2.0, 4.0)])
 
 
+## A spell cast: sparks spiral up around the wizard and rise into the air.
+func cast(at: Vector2, color: Color) -> void:
+	for i in 16:
+		var a := i * TAU / 16.0
+		var v := Vector2(cos(a) * 26.0, -40.0 - (i % 4) * 12.0)
+		_parts.append([at + Vector2(cos(a) * 6.0, -8.0 + sin(a) * 3.0), v, randf_range(0.4, 0.7), color if i % 2 else Pal.YELLOW, true])
+
+
+## A fizzled spell: grey smoke rising from the hat.
+func fizzle(at: Vector2) -> void:
+	for i in 6:
+		var life := randf_range(0.45, 0.8)
+		_puffs.append([at + Vector2(randf_range(-3, 3), 0), Vector2(randf_range(-8, 8), randf_range(-26, -14)), life, life, randf_range(3.0, 5.0)])
+
+
 func _process(delta: float) -> void:
 	for p in _parts:
-		p[1].y += 220.0 * delta
+		# Spell sparks float (they slow down) instead of falling.
+		if p.size() > 4:
+			p[1] *= 1.0 - 3.0 * delta
+		else:
+			p[1].y += 220.0 * delta
 		p[0] += p[1] * delta
 		p[2] -= delta
 	_parts = _parts.filter(func(p): return p[2] > 0.0)

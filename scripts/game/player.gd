@@ -195,5 +195,10 @@ func cheer() -> void:
 	_cheer = 0.9
 
 
+## Arms up for a moment while a spell goes off.
+func cast() -> void:
+	_cheer = maxf(_cheer, 0.45)
+
+
 func stop() -> void:
 	velocity = Vector2.ZERO

@@ -182,6 +182,9 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 		PixelFont.draw_centered(b, cx, 76, "SOON" if id > Levels.COUNT else "LOCKED", Pal.STONE_LIGHT)
 	else:
 		var stars := Save.best_stars(id)
+		var bt := Save.best_time(id)
+		if trial and bt > 0.0:
+			PixelFont.draw_centered(b, cx, 56, "BEST %d:%02d" % [int(bt) / 60, int(bt) % 60], Pal.YELLOW, 1, Pal.INK)
 		for s in 3:
 			var t := Sprites.star()
 			b.draw_texture(t, Vector2(cx - 13 + s * 9, 66), Color.WHITE if s < stars else Color(0.2, 0.2, 0.25))
@@ -244,7 +247,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.18 - NEW MUSIC", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.19 - SPELLCASTING", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.

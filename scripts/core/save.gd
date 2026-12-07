@@ -25,3 +25,17 @@ func record(level: int, stars: int, path: String) -> void:
 		paths.append(path)
 	_cfg.set_value("levels", "paths_%d" % level, paths)
 	_cfg.save(PATH)
+
+
+## Fastest finish in seconds (0 = never finished). Returns true when this run set a new record.
+func best_time(level: int) -> float:
+	return float(_cfg.get_value("levels", "time_%d" % level, 0.0))
+
+
+func record_time(level: int, seconds: float) -> bool:
+	var old := best_time(level)
+	if old > 0.0 and seconds >= old:
+		return false
+	_cfg.set_value("levels", "time_%d" % level, seconds)
+	_cfg.save(PATH)
+	return old > 0.0

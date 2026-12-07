@@ -129,7 +129,7 @@ func _draw() -> void:
 	var kind := "RIDDLE %d" % (lv - Levels.RIDDLES_FROM + 1) if lv >= Levels.RIDDLES_FROM else ("TRIAL %d" % (lv - Levels.TRIALS_FROM + 1) if lv >= Levels.TRIALS_FROM else "CHAPTER %d" % lv)
 	var rows := [
 		[kind, result.get("name", ""), Pal.GOLD],
-		["TIME", "%d:%02d" % [int(result.get("time", 0.0)) / 60, int(result.get("time", 0.0)) % 60], Pal.PAPER],
+		["TIME", ("NEW RECORD!  " if result.get("record", false) else "") + "%d:%02d" % [int(result.get("time", 0.0)) / 60, int(result.get("time", 0.0)) % 60], Pal.YELLOW if result.get("record", false) else Pal.PAPER],
 		["COMMANDS", str(result.get("commands", 0)), Pal.PAPER] if int(result.get("budget", 0)) == 0 else ["SPELLS", "%d / %d" % [result.get("spells", 0), result.get("budget", 0)], Pal.GREEN if int(result.get("spells", 0)) <= int(result.get("budget", 0)) else Pal.RED],
 		["ERRORS", str(result.get("errors", 0)), Pal.GREEN if result.get("errors", 0) == 0 else Pal.RED],
 		["COMMITS", str(result.get("commits", 0)), Pal.ORANGE],
