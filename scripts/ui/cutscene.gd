@@ -406,8 +406,8 @@ func _scene(r: Rect2) -> void:
 				draw_rect(Rect2(mid - 40 + i * 14, ground - 4 - i * 7, 14, 4), Pal.TEAL)
 			draw_rect(Rect2(mid - 70, ground - 2, r.size.x * 0.5 + 60, 2), Color(Pal.GREEN, 0.6))
 			_hero(Vector2(mid + 40, ground - 42), "", "idle")
-			_friend_at(Vector2(mid + 80, ground), "MIRA")
-			_friend_at(Vector2(mid + 108, ground), "SAM")
+			_friend_at(Vector2(mid + 62, ground), "MIRA")
+			_friend_at(Vector2(mid + 96, ground), "SAM")
 			PixelFont.draw(self, Vector2(mid - 40, ground - 54), "?", Pal.YELLOW)
 		5:
 			_friend_at(Vector2(mid - 50, ground), "MIRA")
@@ -540,7 +540,7 @@ func _scene(r: Rect2) -> void:
 			if chapter >= 43:
 				_key(Vector2(mid - 40, ground - 40 + bob))
 		0:
-			_cloud_house(Vector2(mid - 30, r.position.y + 6 + bob), "SKY LIBRARY")
+			_cloud_house(Vector2((mid - 30) if size.y > size.x else (mid + 50), r.position.y + 26 + bob), "SKY LIBRARY")
 			_friend_at(Vector2(mid - 40, ground), "MIRA")
 			_hero(Vector2(mid, ground), "", "cheer")
 			_friend_at(Vector2(mid + 40, ground), "SAM", true)

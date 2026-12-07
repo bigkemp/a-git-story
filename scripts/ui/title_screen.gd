@@ -299,11 +299,11 @@ func _draw() -> void:
 			_title_party(vp)
 		if Layout.portrait:
 			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 3)
-			PixelFont.draw_centered(self, vp.x * 0.5, 76, "20 chapters, 12 trials, 8 riddles", Pal.LILAC, 1, Pal.INK)
-			PixelFont.draw_centered(self, vp.x * 0.5, 86, "and a deploy academy", Pal.LILAC, 1, Pal.INK)
+			PixelFont.draw_centered(self, vp.x * 0.5, 76, "20 chapters, 12 trials, 8 riddles,", Pal.LILAC, 1, Pal.INK)
+			PixelFont.draw_centered(self, vp.x * 0.5, 86, "a deploy academy and git + ai", Pal.LILAC, 1, Pal.INK)
 		else:
 			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 4)
-			PixelFont.draw_centered(self, vp.x * 0.5, 82, "20 chapters, 12 trials, 8 riddles and a deploy academy", Pal.LILAC, 1, Pal.INK)
+			PixelFont.draw_centered(self, vp.x * 0.5, 82, "20 chapters, 12 trials, 8 riddles, deploying, git + ai", Pal.LILAC, 1, Pal.INK)
 		# Tiny commit graph under the title.
 		var colors := [Pal.GREEN, Pal.YELLOW, Pal.ORANGE, Pal.PURPLE]
 		for i in 4:
@@ -342,7 +342,7 @@ func _draw() -> void:
 			by += 10
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.61 - FLOATING WORDS", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.62 - POLISH PASS", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.

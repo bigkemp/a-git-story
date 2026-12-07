@@ -37,6 +37,18 @@ func _draw() -> void:
 		_signpost(sg[0], sg[1])
 	if def.has("url_sign"):
 		_url_sign(def.url_sign)
+	# Docs close together stack their names on two rows so the labels never run into each other.
+	var names: Array = def.docs.keys()
+	names.sort_custom(func(a, b): return def.docs[a].x < def.docs[b].x)
+	var last_end := -INF
+	var lifted := false
+	for f in names:
+		var at: Vector2 = def.docs[f]
+		var half := PixelFont.width(f) * 0.5
+		lifted = (at.x - half < last_end + 4.0) and not lifted
+		_doc_lift[f] = 10.0 if lifted else 0.0
+		if not lifted:
+			last_end = at.x + half
 	for f in def.docs:
 		_doc(f, def.docs[f], repo)
 	if level.show_terminal_prompt():
@@ -134,8 +146,12 @@ func _goal_star() -> void:
 		draw_texture(tex, at, Color(1, 1, 1, 0.3))
 
 
+var _doc_lift := {}
+
+
 func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
 	var bob := round(sin(_time * 2.0 + at.x) * 1.0)
+	var lift: float = _doc_lift.get(f, 0.0)
 	draw_texture(Sprites.doc(), at + Vector2(-4, -11 + bob))
 	var state: String = repo.files.get(f, "gone")
 	var c := Pal.PAPER_SHADE
@@ -143,7 +159,7 @@ func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
 	if state == "gone":
 		# Not in this branch's working tree.
 		draw_rect(Rect2(at + Vector2(-5, -12 + bob), Vector2(11, 13)), Color(Pal.VOID, 0.7))
-		PixelFont.draw_centered(self, at.x, at.y - 24 + bob, f, Color(Pal.DUSK, 0.5), 1, Pal.INK)
+		PixelFont.draw_centered(self, at.x, at.y - 24 - lift + bob, f, Color(Pal.DUSK, 0.5), 1, Pal.INK)
 		return
 	if repo.initialized:
 		match state:
@@ -162,7 +178,7 @@ func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
 			"committed":
 				c = Pal.SKY_BLUE if repo.is_pushed() else Pal.ORANGE
 				tag = "*"
-	PixelFont.draw_centered(self, at.x, at.y - 24 + bob, f, c, 1, Pal.INK)
+	PixelFont.draw_centered(self, at.x, at.y - 24 - lift + bob, f, c, 1, Pal.INK)
 	if tag != "":
 		draw_rect(Rect2(at + Vector2(3, -14 + bob), Vector2(7, 9)), Pal.INK)
 		PixelFont.draw(self, at + Vector2(4, -13 + bob), tag, c)
@@ -427,12 +443,17 @@ func _say_line(name: String, x: float, bottom: float) -> void:
 	var sid := int(level.def.get("base_id", level.def.id))
 	var line: String = CHAT.get(sid, {}).get(name, CHAT_ANY[name])
 	if level.next_step() == "":
-		line = "We did it!" if name == "MIRA" else "Onward, to the door!"
+		# Done: the friends cheer with a hop; a bubble here would cover the house's sign.
+		return
 	var rows := Hud._wrap_words(line, 18)
 	var w := 0.0
 	for r in rows:
 		w = maxf(w, PixelFont.width(r))
 	var box := Rect2(round(x - w * 0.5 - 4), bottom - rows.size() * 9 - 6, w + 8, rows.size() * 9 + 4)
+	# Keep the whole bubble on screen; the tail still points at the speaker.
+	var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+	box.position.x = round(clampf(box.position.x, view.position.x + 3.0, maxf(view.position.x + 3.0, view.end.x - box.size.x - 3.0)))
+	x = clampf(x, box.position.x + 3.0, box.end.x - 4.0)
 	draw_rect(box.grow(1), Pal.INK)
 	draw_rect(box, Pal.PAPER)
 	draw_rect(Rect2(x - 1, box.end.y, 3, 2), Pal.PAPER)

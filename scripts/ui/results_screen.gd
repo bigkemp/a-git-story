@@ -252,20 +252,16 @@ func _chronicler_verdict(vp: Vector2, panel: Rect2) -> void:
 		return
 	var rows := _wrap(words, int((panel.size.x - 40) / PixelFont.ADVANCE))
 	var h := rows.size() * 10 + 10.0
-	var box := Rect2(panel.position.x, panel.position.y - h - 14, panel.size.x, h)
-	draw_rect(box.grow(1), Color(Pal.INK, a))
-	draw_rect(box, Color(Pal.PAPER, a))
-	draw_rect(Rect2(box.position.x, box.end.y - 2, box.size.x, 2), Color(Pal.PAPER_SHADE, a))
-	var orb := box.position + Vector2(14, h * 0.5)
-	var g := 0.5 + 0.5 * sin(_time * 2.5)
-	draw_circle(orb, 7.5, Color(Pal.INK, a))
-	draw_circle(orb, 6.0, Color(Pal.PURPLE.lerp(Pal.SKY_BLUE, g), a))
-	draw_rect(Rect2(orb + Vector2(-3, -3), Vector2(2, 1)), Color(Pal.WHITE, a))
+	# Floating words above the tome, no panel: pale text with a dark outline.
 	var shown := int((_time - 0.6) * 40.0)
-	var y := box.position.y + 5
+	var y: float = panel.position.y - h - 10
 	for r in rows:
 		if shown <= 0:
 			break
-		PixelFont.draw(self, Vector2(box.position.x + 28, y), String(r).substr(0, shown), Color(Pal.SOIL, a))
+		var part := String(r).substr(0, shown)
+		var x: float = round(vp.x * 0.5 - PixelFont.width(r) * 0.5)
+		for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)]:
+			PixelFont.draw(self, Vector2(x, y) + o, part, Color(Pal.INK, 0.9 * a))
+		PixelFont.draw(self, Vector2(x, y), part, Color(Pal.PAPER, a))
 		shown -= String(r).length() + 1
 		y += 10
