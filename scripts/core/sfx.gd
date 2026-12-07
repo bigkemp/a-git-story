@@ -94,8 +94,27 @@ func _pick_voice() -> void:
 
 
 ## The narrator reads a line aloud (where the device can speak).
+## Recorded narrator clips live in assets/voice/<key>.mp3, keyed by the line's text
+## (tools/voice/lines.json lists them). Lines without a clip fall back to the device's voice.
+static func voice_key(text: String) -> String:
+	return text.md5_text().substr(0, 12)
+
+
+var _narrator: AudioStreamPlayer
+
+
 func say(text: String) -> void:
 	if muted or not voice_on or text.is_empty():
+		return
+	var clip := "res://assets/voice/%s.mp3" % voice_key(text)
+	if ResourceLoader.exists(clip):
+		if _narrator == null:
+			_narrator = AudioStreamPlayer.new()
+			_narrator.volume_db = 0.0
+			add_child(_narrator)
+		stop_voice()
+		_narrator.stream = load(clip)
+		_narrator.play()
 		return
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		return
@@ -107,6 +126,8 @@ func say(text: String) -> void:
 
 
 func stop_voice() -> void:
+	if _narrator:
+		_narrator.stop()
 	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		DisplayServer.tts_stop()
 
