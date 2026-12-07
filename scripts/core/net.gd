@@ -225,7 +225,7 @@ func _process(delta: float) -> void:
 @rpc("any_peer", "unreliable")
 func _state(name: String, level: int, pos: Vector2, pose: String, facing: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	var p: Dictionary = players.get(id, {"look": COLORS[id % COLORS.size()]})
+	var p: Dictionary = players.get(id, {"look": ["MIRA", "SAM"][id % 2]})
 	p.name = name.substr(0, 12)
 	p.level = level
 	p.pos = pos

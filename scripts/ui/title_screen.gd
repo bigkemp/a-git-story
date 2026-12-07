@@ -137,6 +137,14 @@ static func is_unlocked(id: int) -> bool:
 func _layout() -> void:
 	var vp := get_viewport_rect().size
 	if _mode == "title":
+		if Layout.portrait:
+			# Thumb-sized keys on phones.
+			_buttons[0].size = Vector2(170, 34)
+			_buttons[0].position = Vector2(round(vp.x * 0.5 - 85), round(vp.y * 0.5 - 10))
+			for i in range(1, 4):
+				_buttons[i].size = Vector2(170, 26)
+				_buttons[i].position = Vector2(round(vp.x * 0.5 - 85), round(vp.y * 0.5 + 2 + i * 32))
+			return
 		_buttons[0].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 18))
 		for i in range(1, 4):
 			_buttons[i].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 30 + i * 20))
@@ -209,7 +217,7 @@ func _draw() -> void:
 		var bob := round(sin(_time * 1.6) * 2.0)
 		if Layout.portrait:
 			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 3)
-			PixelFont.draw_centered(self, vp.x * 0.5, 76, "an adventure in 20 chapters,", Pal.LILAC, 1, Pal.INK)
+			PixelFont.draw_centered(self, vp.x * 0.5, 76, "20 chapters, 12 trials, 8 riddles,", Pal.LILAC, 1, Pal.INK)
 			PixelFont.draw_centered(self, vp.x * 0.5, 86, "written in git commands", Pal.LILAC, 1, Pal.INK)
 		else:
 			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 4)
@@ -236,7 +244,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.15 - CHANGING SKIES", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.16 - PHONE TESTED", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.

@@ -135,6 +135,8 @@ func _join_invite() -> void:
 ## which works on phones where the game can't read the clipboard.
 func _paste(force_prompt: bool = false) -> String:
 	var t := _field.text.strip_edges()
+	if t == _code.strip_edges():
+		t = ""  # that's our own code, shown for copying, not something to paste
 	if (t == "" or force_prompt) and OS.has_feature("web"):
 		var got = JavaScriptBridge.eval("window.prompt('Paste the code here') || ''", true)
 		t = str(got).strip_edges()
@@ -160,9 +162,14 @@ func _layout() -> void:
 	for i in _buttons.size():
 		var col := i % cols
 		var row := i / cols
+		if Layout.portrait:
+			# Big thumb-sized keys on phones.
+			_buttons[i].size = Vector2(170, 26)
+			_buttons[i].position = Vector2(round(vp.x * 0.5 - 85), round(top + row * 32))
+			continue
 		var x := vp.x * 0.5 - (cols * 112 - 4) * 0.5 + col * 112
 		_buttons[i].position = Vector2(round(x), round(top + row * 20))
-	_field.size = Vector2(minf(vp.x - 20, 230), 16)
+	_field.size = Vector2(minf(vp.x - 20, 230), 22 if Layout.portrait else 16)
 	_field.position = Vector2(round(vp.x * 0.5 - _field.size.x * 0.5), round(top - 24))
 
 
