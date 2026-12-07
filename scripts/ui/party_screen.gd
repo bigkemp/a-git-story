@@ -16,6 +16,7 @@ var _code := ""
 var _code_label := ""
 var _time := 0.0
 var _busy := false
+var _mode_seen := ""
 
 
 func _ready() -> void:
@@ -41,7 +42,13 @@ func _ready() -> void:
 	_field.add_theme_color_override("font_color", Pal.GREEN)
 	_field.size = Vector2(220, 16)
 	add_child(_field)
-	Net.changed.connect(queue_redraw)
+	Net.changed.connect(func():
+		# The host may switch modes while a friend looks at this screen.
+		if _mode_seen != Net.party_mode:
+			_mode_seen = Net.party_mode
+			_build()
+		queue_redraw())
+	_mode_seen = Net.party_mode
 	_build()
 	get_viewport().size_changed.connect(_layout)
 
@@ -90,6 +97,10 @@ func _build() -> void:
 		_btn("LEAVE PARTY", Pal.RED, func():
 			Net.leave()
 			_code = ""
+			_build())
+	if Net.mode == "host":
+		_btn("MODE: " + ("QUEST TOGETHER" if Net.party_mode == "coop" else "RACE"), Pal.ORANGE, func():
+			Net.set_party_mode("race" if Net.party_mode == "coop" else "coop")
 			_build())
 	if web:
 		_btn("PASTE", Pal.LILAC, func():
@@ -233,6 +244,12 @@ func _draw() -> void:
 		var bob := round(sin(_time * 4.0 + i) * 1.5) if Net.online() else 0.0
 		draw_texture(Sprites.hero("idle" if i > 0 else "cheer" if Net.online() else "idle", false, looks[i % 3]), Vector2(cx - w * 0.5 + i * 16 + 2, t + bob))
 	t += 22
+	if Net.mode != "":
+		var mode_text := "QUEST TOGETHER: ONE WORLD, ANY SPELL BUILDS FOR ALL" if Net.party_mode == "coop" else "RACE: SAME CHAPTER, RIVALS RUN AS COLOURED SHADOWS"
+		for line in _wrap(mode_text, 46 if not Layout.portrait else 38):
+			PixelFont.draw_centered(self, cx, t, line, Pal.ORANGE, 1, Pal.INK)
+			t += 9
+		t += 3
 	var st := Net.status if Net.status != "" else "host a party, or join one with an invite code"
 	for line in _wrap(st.to_upper(), 46 if not Layout.portrait else 38):
 		PixelFont.draw_centered(self, cx, t, line, Pal.GREEN if Net.online() else Pal.PAPER_SHADE, 1, Pal.INK)
@@ -243,7 +260,7 @@ func _draw() -> void:
 	var how := [
 		"HOST: NEW INVITE, SEND IT. PASTE THEIR ANSWER, ADD ANSWER.",
 		"FRIEND: PASTE THE INVITE, JOIN, SEND THE ANSWER BACK.",
-		"EVERYONE PLAYS THEIR OWN JOURNAL, TOGETHER.",
+		"HOST PICKS THE MODE: RACE OR QUEST TOGETHER.",
 	]
 	var lines: Array = []
 	for line in how:

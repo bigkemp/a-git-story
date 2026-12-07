@@ -31,6 +31,8 @@ var level_id := 0
 ## The narrator's clue for the next step, shown whenever nothing new is being said.
 var quest_line := ""
 var _goal_bottom := 36.0
+## The party's shadows, for the race strip under the goal.
+var ghosts: Ghosts
 var _idle_t := 0.0
 ## Riddles: the spell budget, and spells cast so far.
 var budget := 0
@@ -113,13 +115,13 @@ func _draw() -> void:
 		_draw_narrator(w, true)
 	if _toast_t > 0.0:
 		_draw_toast(w)
-	if Net.online():
+	if Net.party_on():
 		# The party badge: how many wizards are travelling together.
 		var here := 1
 		for p in Net.players.values():
 			if int(p.get("level", -1)) == level_id:
 				here += 1
-		var label := "PARTY %d  HERE %d" % [Net.count(), here]
+		var label := "%s  PARTY %d  HERE %d" % ["CO-OP" if Net.coop() else "RACE", Net.count(), here]
 		var bw := PixelFont.width(label) + 8
 		var by := size.y - (40.0 if touch_mode else 24.0)
 		draw_rect(Rect2(4, by, bw, 11), Color(Pal.INK, 0.75))
@@ -299,6 +301,10 @@ func _draw_goal() -> void:
 		_goal_bottom = g.end.y
 		PixelFont.draw(self, g.position + Vector2(5, 3), "GITHUB", Pal.LILAC)
 		PixelFont.draw(self, g.position + Vector2(47, 3), shown, Pal.WHITE)
+	if ghosts != null and ghosts.strip_height() > 0.0:
+		var sw := r.end.x + (24.0 if touch_mode else 0.0)
+		ghosts.draw_strip(self, _goal_bottom + 2.0, sw if Layout.portrait else maxf(sw, 200.0))
+		_goal_bottom += 2.0 + ghosts.strip_height()
 	if touch_mode:
 		pause_rect = Rect2(r.end.x + 4, r.position.y, 20, 18)
 		_panel(pause_rect)

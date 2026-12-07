@@ -11,11 +11,23 @@ signal changed
 signal said(text: String)
 ## The host started a chapter: everyone in the party goes there too (a race).
 signal summoned(level: int)
+## Co-op: a friend's spell worked in their world, so it is cast in everyone's.
+signal coop_cast(level: int, who: String, line: String)
 
 const MAX_PLAYERS := 10
 const PORT := 24565
 const STUN := {"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]}
 const COLORS := ["", "MIRA", "SAM"]
+## Each wizard's shadow colour, by seat. They differ in lightness too, and names go with them.
+const SHADES := [Color("ff5d5d"), Color("ffa63d"), Color("ffe45c"), Color("7be05a"), Color("3fe0d0"),
+	Color("5b9bff"), Color("b77bff"), Color("ff7ad9"), Color("d9b48a"), Color("c8f0ff")]
+
+## The host picks: "race" (everyone in their own world, rivals as coloured shadows) or "coop"
+## (one shared world: any wizard's spell builds for the whole party).
+var party_mode := "race"
+## Pretend rivals for testing the shadows without a real party (--party-sim=N).
+var sim_count := 0
+var _sim_level := -1
 
 var mode := ""  # "", "host", "client"
 var my_name := ""
@@ -40,6 +52,8 @@ func _ready() -> void:
 	my_name = "%s%d" % [names[randi() % names.size()], randi() % 90 + 10]
 	multiplayer.peer_connected.connect(func(id):
 		status = "a wizard joined (%d here)" % (players.size() + 2)
+		if mode == "host":
+			_set_mode.rpc_id(id, party_mode)
 		Sfx.play("door")
 		changed.emit())
 	multiplayer.peer_disconnected.connect(func(id):
@@ -61,7 +75,45 @@ func online() -> bool:
 
 
 func count() -> int:
-	return players.size() + 1 if online() else 1
+	return players.size() + 1 if party_on() else 1
+
+
+## Online, or showing pretend rivals.
+func party_on() -> bool:
+	return online() or sim_count > 0
+
+
+func color_of(id: int) -> Color:
+	return SHADES[posmod(id - 1, SHADES.size())]
+
+
+func coop() -> bool:
+	return party_mode == "coop" and party_on()
+
+
+## Host: choose race or co-op for the whole party.
+func set_party_mode(m: String) -> void:
+	party_mode = m
+	if online() and mode == "host":
+		_set_mode.rpc(m)
+	changed.emit()
+
+
+@rpc("authority", "reliable")
+func _set_mode(m: String) -> void:
+	party_mode = m if m in ["race", "coop"] else "race"
+	changed.emit()
+
+
+## Co-op: tell everyone a spell worked here, so it is cast in their worlds too.
+func cast(level: int, line: String) -> void:
+	if online() and party_mode == "coop":
+		_cast.rpc(level, my_name, line)
+
+
+@rpc("any_peer", "reliable")
+func _cast(level: int, who: String, line: String) -> void:
+	coop_cast.emit(level, who, line)
 
 
 func webrtc_ok() -> bool:
@@ -235,6 +287,8 @@ func leave() -> void:
 func _process(delta: float) -> void:
 	if _rtc:
 		_rtc.poll()
+	if sim_count > 0:
+		_sim(delta)
 	if not online():
 		return
 	_send_t -= delta
@@ -245,17 +299,23 @@ func _process(delta: float) -> void:
 	var pos := Vector2.ZERO
 	var pose := "idle"
 	var facing := 1
+	var built: Array = []
+	var done := false
+	var typing := false
 	var scr = get_tree().current_scene.get("_screen") if get_tree().current_scene else null
 	if scr is Level and is_instance_valid(scr.player):
 		level = scr.def.id
 		pos = scr.player.position
 		pose = scr.player.pose_name
 		facing = scr.player.facing
-	_state.rpc(my_name, level, pos, pose, facing)
+		built = scr.built_ids()
+		done = scr._done
+		typing = scr.terminal.is_open
+	_state.rpc(my_name, level, pos, pose, facing, built, done, typing)
 
 
 @rpc("any_peer", "unreliable")
-func _state(name: String, level: int, pos: Vector2, pose: String, facing: int) -> void:
+func _state(name: String, level: int, pos: Vector2, pose: String, facing: int, built: Array = [], done: bool = false, typing: bool = false) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	var p: Dictionary = players.get(id, {"look": ["MIRA", "SAM"][id % 2]})
 	p.name = name.substr(0, 12)
@@ -263,6 +323,9 @@ func _state(name: String, level: int, pos: Vector2, pose: String, facing: int) -
 	p.pos = pos
 	p.pose = pose
 	p.facing = facing
+	p.built = built
+	p.done = done
+	p.typing = typing
 	if not players.has(id):
 		players[id] = p
 		changed.emit()
@@ -284,11 +347,13 @@ func _shout(text: String) -> void:
 func summon(level: int) -> void:
 	finishers.erase(level)
 	if online() and mode == "host":
-		_summon.rpc(level)
+		_summon.rpc(level, party_mode)
 
 
 @rpc("authority", "reliable")
-func _summon(level: int) -> void:
+func _summon(level: int, m: String = "") -> void:
+	if m != "":
+		party_mode = m
 	finishers.erase(level)
 	summoned.emit(level)
 
@@ -313,3 +378,82 @@ func place(level: int) -> int:
 	if not online():
 		return 0
 	return (finishers.get(level, []) as Array).find(my_name) + 1
+
+
+# --- Pretend rivals, for testing how a full party reads --------------------------------------
+
+const SIM_NAMES := ["Ada", "Linus", "Grace", "Rowan", "Wren", "Kai", "Noor", "Theo", "Yuki"]
+
+
+func start_sim(n: int) -> void:
+	sim_count = clampi(n, 0, MAX_PLAYERS - 1)
+	players.clear()
+	_sim_level = -1
+	changed.emit()
+
+
+## Each pretend wizard walks the level's ground, stops at the edge of every gap to "type" for a
+## while, builds the piece there in their own world, and walks on. Some start ahead, a few
+## together, so stacks, arrows and the race strip all show up.
+func _sim(delta: float) -> void:
+	var scr = get_tree().current_scene.get("_screen") if get_tree().current_scene else null
+	if not (scr is Level) or not is_instance_valid(scr.player):
+		return
+	var lv: Level = scr
+	if _sim_level != lv.def.id:
+		_sim_level = lv.def.id
+		players.clear()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		var span: float = lv.goal_point().x - lv.def.start.x
+		for i in sim_count:
+			var ahead := 0.0 if i < 3 else rng.randf_range(0.05, 0.75) * span
+			players[i + 2] = {"name": SIM_NAMES[i % SIM_NAMES.size()], "level": lv.def.id, "pos": lv.def.start + Vector2(ahead, 0),
+				"pose": "idle", "facing": 1, "built": [], "done": false, "look": "",
+				"speed": rng.randf_range(34.0, 52.0), "wait": 0.0, "think": rng.randf_range(1.5, 4.0)}
+	for id in players:
+		var p: Dictionary = players[id]
+		if p.done:
+			continue
+		var pos: Vector2 = p.pos
+		if p.wait > 0.0:
+			p.wait -= delta
+			p.pose = "cheer" if p.wait < 0.4 else ("idle" if int(p.wait * 2.0) % 2 == 0 else "idle_b")
+			continue
+		# The next piece ahead that this wizard hasn't built.
+		var nxt := ""
+		var nx := INF
+		for d in lv.def.pieces:
+			if d.id in p.built or d.rects.is_empty():
+				continue
+			var r: Rect2 = d.rects[0]
+			if r.position.x > pos.x - 4.0 and r.position.x < nx:
+				nx = r.position.x
+				nxt = d.id
+		if nxt != "" and pos.x >= nx - 12.0:
+			p.built.append(nxt)
+			p.wait = p.think
+			continue
+		pos.x = minf(pos.x + p.speed * delta, nx - 12.0 if nxt != "" else lv.goal_point().x)
+		pos.y = _sim_ground(lv, pos.x, p.built, pos.y)
+		p.pose = "run_%d" % (int(pos.x / 5.0) % 4 + 1)
+		p.pos = pos
+		if absf(pos.x - lv.goal_point().x) < 2.0:
+			p.done = true
+			p.pose = "cheer"
+
+
+func _sim_ground(lv: Level, x: float, built: Array, y_was: float) -> float:
+	var best := INF
+	var tops: Array[Rect2] = []
+	tops.append_array(lv.islands())
+	for d in lv.def.pieces:
+		if d.id in built:
+			for r in d.rects:
+				tops.append(r)
+	for r in tops:
+		if x >= r.position.x - 3.0 and x <= r.end.x + 3.0:
+			# Prefer the surface nearest the one we were on (steps, bridges over ground).
+			if absf(r.position.y - y_was) < absf(best - y_was):
+				best = r.position.y
+	return best if best < INF else y_was

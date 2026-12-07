@@ -42,6 +42,7 @@ var _commands := 0
 var _terminal_seen := false
 var _pause_layer: CanvasLayer
 var backdrop: Backdrop
+var ghosts: Ghosts
 ## The >_ post the player was last standing at (-1: none), so arriving pops the terminal once.
 var _at_post := -1
 var _last_next := ""
@@ -137,7 +138,7 @@ func _ready() -> void:
 		_best_ghost = BestGhost.new()
 		_best_ghost.level_id = def.id
 		add_child(_best_ghost)
-	var ghosts := Ghosts.new()
+	ghosts = Ghosts.new()
 	ghosts.level_id = def.id
 	add_child(ghosts)
 
@@ -175,8 +176,10 @@ func _ready() -> void:
 	hud.goal = def.goal
 	hud.level_name = Story.chapter(def.id) if Story.chapter(def.id) != "" else "LEVEL %d - %s" % [def.id, def.name]
 	hud.github_url = GitRepo.REMOTE_URL if def.github else ""
+	hud.ghosts = ghosts
 	ui.add_child(hud)
 	Net.said.connect(_on_friend_said)
+	Net.coop_cast.connect(_on_coop_cast)
 
 	if touch_mode:
 		var touch_layer := CanvasLayer.new()
@@ -689,6 +692,8 @@ func _on_command(line: String) -> void:
 	var result := repo.run(line)
 	if result.ok and not result.lines.any(func(l): return "CONFLICT" in str(l[0])):
 		_maybe_new_spell(line)
+	if result.ok:
+		Net.cast(def.id, line)
 	if result.clear:
 		terminal.clear()
 	for l in result.lines:
@@ -1263,6 +1268,30 @@ func level_hint() -> String:
 
 
 ## A friend online reached a goal (or joined): a ribbon, not a narrator line.
+## The pieces of this chapter you have built, for the party's ghost bridges.
+func built_ids() -> Array:
+	var out: Array = []
+	for id in pieces:
+		if pieces[id].built:
+			out.append(id)
+	return out
+
+
+## Co-op: a friend's spell worked in their world. Cast it here too, so the world stays shared.
+func _on_coop_cast(level: int, who: String, line: String) -> void:
+	if level != def.id or _done:
+		return
+	var result := repo.run(line)
+	if not result.ok:
+		return
+	for b in result.builds:
+		_apply_build(b)
+	_refresh_world(true)
+	if not result.builds.is_empty():
+		hud.toast(("%s cast %s" % [who, line]).to_upper().substr(0, 44), Pal.TEAL, 2.2)
+		Sfx.play("spell")
+
+
 func _on_friend_said(text: String) -> void:
 	hud.toast(text.to_upper().substr(0, 44), Pal.LILAC, 2.6)
 

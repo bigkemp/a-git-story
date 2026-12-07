@@ -35,6 +35,10 @@ func _ready() -> void:
 		ct.set("main", self)
 		add_child(ct)
 	for a in args:
+		if a.begins_with("--party-sim="):
+			Net.start_sim(int(a.get_slice("=", 1)))
+		if a == "--coop":
+			Net.party_mode = "coop"
 		if a.begins_with("--nettest="):
 			var nt: Node = load("res://tools/nettest.gd").new()
 			nt.set("main", self)
