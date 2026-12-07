@@ -171,7 +171,7 @@ func _draw_narrator(w: float, idle: bool = false) -> void:
 				_last_line = line
 	else:
 		_last_line = line
-	var top := maxf(40.0, _goal_bottom + 4.0)
+	var top := maxf(6.0, _goal_bottom + 4.0)
 	var left := 4.0
 	var right := w - 4.0
 	if not Layout.portrait and repo != null:
@@ -257,59 +257,28 @@ func _draw_toast(w: float) -> void:
 
 
 func _draw_goal() -> void:
-	var r := Rect2(4, 4, maxf(150.0, PixelFont.width(goal) + 42.0), 32)
-	if Layout.portrait:
-		r.size.x = size.x - 8 - (24 if touch_mode else 0)
-	# A long goal on a narrow phone wraps onto a second line.
-	var goal_lines := [goal]
-	var avail := r.size.x - 38.0
-	if PixelFont.width(goal) > avail:
-		var words := goal.split(" ")
-		var first := ""
-		var i := 0
-		while i < words.size() and PixelFont.width((first + " " + words[i]).strip_edges()) <= avail:
-			first = (first + " " + words[i]).strip_edges()
-			i += 1
-		goal_lines = [first, " ".join(words.slice(i))]
-		r.size.y += 9
-	_panel(r)
-	PixelFont.draw(self, r.position + Vector2(5, 4), "GOAL", Pal.DUSK)
-	for gi in goal_lines.size():
-		PixelFont.draw(self, r.position + Vector2(33, 4 + gi * 9), goal_lines[gi], Pal.GREEN)
-	_goal_bottom = r.end.y
-	# One pip per command built so far.
-	var x := r.position.x + 5
-	var y := r.end.y - 15
-	var mins := int(elapsed) / 60
-	var secs := int(elapsed) % 60
-	PixelFont.draw(self, Vector2(x, y), "%d:%02d" % [mins, secs], Pal.PAPER_SHADE)
-	x += 34
-	for label in steps_done:
-		var c: Color = Pal.COMMAND.get(label, Pal.WHITE)
-		draw_rect(Rect2(x, y, 7, 7), Pal.INK)
-		draw_rect(Rect2(x + 1, y + 1, 5, 5), c)
-		x += 9
-	if budget > 0:
-		var sp := "SPELLS %d/%d" % [spells, budget]
-		PixelFont.draw_right(self, r.end.x - 5 - (34 if errors > 0 else 0), y, sp, Pal.GOLD if spells <= budget else Pal.RED)
-	if errors > 0:
-		PixelFont.draw_right(self, r.end.x - 5, y, "ERR %d" % errors, Pal.RED)
-	if github_url != "":
-		var shown := github_url.trim_prefix("https://") if Layout.portrait else github_url
-		var g := Rect2(4, r.end.y + 5, PixelFont.width(shown) + 54, 13)
-		_panel(g)
-		_goal_bottom = g.end.y
-		PixelFont.draw(self, g.position + Vector2(5, 3), "GITHUB", Pal.LILAC)
-		PixelFont.draw(self, g.position + Vector2(47, 3), shown, Pal.WHITE)
-	if ghosts != null and ghosts.strip_height() > 0.0:
-		var sw := r.end.x + (24.0 if touch_mode else 0.0)
-		ghosts.draw_strip(self, _goal_bottom + 2.0, sw if Layout.portrait else maxf(sw, 200.0))
-		_goal_bottom += 2.0 + ghosts.strip_height()
+	# No goal box, timer or link bar: the narrator says what to do, and the GitHub address lives on
+	# the sign in the world. Only what a riddle needs (its spell budget) floats in the corner.
+	var x := 4.0
+	var y := 4.0
 	if touch_mode:
-		pause_rect = Rect2(r.end.x + 4, r.position.y, 20, 18)
+		pause_rect = Rect2(4, 4, 20, 18)
 		_panel(pause_rect)
 		draw_rect(Rect2(pause_rect.position + Vector2(7, 5), Vector2(2, 8)), Pal.PAPER)
 		draw_rect(Rect2(pause_rect.position + Vector2(11, 5), Vector2(2, 8)), Pal.PAPER)
+		x = pause_rect.end.x + 6.0
+	_goal_bottom = pause_rect.end.y if touch_mode else 0.0
+	if budget > 0:
+		var sp := "SPELLS %d/%d" % [spells, budget]
+		var c := Pal.GOLD if spells <= budget else Pal.RED
+		for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)]:
+			PixelFont.draw(self, Vector2(x, y + 5) + o, sp, Color(Pal.INK, 0.9))
+		PixelFont.draw(self, Vector2(x, y + 5), sp, c)
+		_goal_bottom = maxf(_goal_bottom, y + 15.0)
+	if ghosts != null and ghosts.strip_height() > 0.0:
+		var sw := size.x - 8.0 if Layout.portrait else 200.0
+		ghosts.draw_strip(self, _goal_bottom + 2.0, sw)
+		_goal_bottom += 2.0 + ghosts.strip_height()
 
 
 ## The status card as a couple of short lines, for the docked terminal in portrait.

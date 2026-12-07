@@ -35,7 +35,6 @@ func _ready() -> void:
 	share.pressed.connect(_share)
 	_buttons.append(share)
 	for b in _buttons:
-		b.size = Vector2(90, 18)
 		add_child(b)
 	_layout()
 	get_viewport().size_changed.connect(_layout)
@@ -74,16 +73,130 @@ func _share() -> void:
 	Sfx.play("click")
 
 
-func _layout() -> void:
+## Where everything goes, worked out once from the screen size and the result, so the drawing and
+## the buttons always agree: a tome sized to its contents, centred, with the buttons inside it.
+func _geom() -> Dictionary:
 	var vp := get_viewport_rect().size
-	if Layout.portrait:
-		for i in _buttons.size():
-			_buttons[i].size = Vector2(150, 24)
-			_buttons[i].position = Vector2(round(vp.x * 0.5 - 75), round(vp.y * 0.5 + 110 + i * 30))
-		return
-	var total := _buttons.size() * 96 - 6
-	for i in _buttons.size():
-		_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + i * 96), round(vp.y * 0.5 + 76))
+	var portrait := Layout.portrait
+	var pw := minf(228.0 if portrait else 300.0, vp.x - 12.0)
+	var pad := 10.0
+	var inner := pw - pad * 2
+	var g := {"vp": vp, "pw": pw, "pad": pad, "inner": inner}
+	var y := 20.0                               # below the ribbon, which overhangs the top edge
+	g.stars_y = y + 12.0
+	y += 28.0
+	g.name_y = y
+	y += 14.0
+	g.rule1_y = y
+	y += 6.0
+	# Stat cells: as many per row as fit.
+	var cells := _cells()
+	var min_w := 46.0
+	var cols := mini(cells.size(), maxi(1, int((inner + 6.0) / (min_w + 6.0))))
+	var rows := int(ceil(cells.size() / float(cols)))
+	g.cells = cells
+	g.cols = cols
+	g.cell_y = y
+	g.cell_h = 24.0
+	y += rows * (g.cell_h + 4.0) - 4.0 + 8.0
+	# The lesson, on a parchment strip.
+	var max_chars := int((inner - 12.0) / PixelFont.ADVANCE)
+	g.tip = _wrap(_tip(), max_chars)
+	g.rule = _wrap(_rule(), max_chars) if int(result.get("stars", 1)) < 3 else []
+	g.tip_y = y
+	g.tip_h = (g.tip.size() + g.rule.size()) * 10.0 + 8.0 if not (g.tip.is_empty() and g.rule.is_empty()) else 0.0
+	y += g.tip_h + (10.0 if g.tip_h > 0.0 else 2.0)
+	# Buttons: the main one wide, the others in a row beneath.
+	g.btn_y = y
+	var main_h := 24.0 if portrait else 20.0
+	var sub_h := 22.0 if portrait else 18.0
+	g.main_h = main_h
+	g.sub_h = sub_h
+	y += main_h + 6.0 + sub_h + pad + 2.0
+	var ph := y
+	var top := round(vp.y * 0.5 - ph * 0.5 + (22.0 if portrait else 6.0))
+	if portrait:
+		# Leave room above for the Chronicler's words.
+		top = round(maxf(vp.y * 0.5 - ph * 0.5 + 24.0, 70.0))
+	g.panel = Rect2(round(vp.x * 0.5 - pw * 0.5), top, pw, ph)
+	return g
+
+
+func _cells() -> Array:
+	var portrait := Layout.portrait
+	var out := []
+	if int(result.get("budget", 0)) == 0:
+		out.append(["CMDS" if portrait else "COMMANDS", str(result.get("commands", 0)), Pal.PAPER])
+	else:
+		var ok := int(result.get("spells", 0)) <= int(result.get("budget", 0))
+		out.append(["SPELLS", "%d/%d" % [result.get("spells", 0), result.get("budget", 0)], Pal.GREEN if ok else Pal.RED])
+	out.append(["ERRORS", str(result.get("errors", 0)), Pal.GREEN if result.get("errors", 0) == 0 else Pal.RED])
+	out.append(["COMMITS", str(result.get("commits", 0)), Pal.ORANGE])
+	if int(result.get("place", 0)) > 0:
+		var pl: int = result.place
+		var suffix: String = ["ST", "ND", "RD"][pl - 1] if pl <= 3 else "TH"
+		out.insert(0, ["RACE", "%d%s/%d" % [pl, suffix, int(result.get("party", 1))], Pal.GOLD if pl == 1 else Pal.LILAC])
+	return out
+
+
+const TIPS := {
+	1: "Your files are saved on this computer. Next: GitHub.",
+	2: "Your commit is on GitHub. Next: start from a clone.",
+	3: "You've used all the basics. Next: branches.",
+	4: "main stayed safe while you worked on a branch.",
+	5: "First a fast-forward, then a real merge commit.",
+	6: "Both sides changed one line, so you picked one.",
+	7: "That's the everyday GitHub flow.",
+	8: "git status always says how to undo things.",
+	9: "Pushed already? Revert. Never rewrite shared history.",
+	10: "Not pushed yet? reset is fine. Untracked files stay.",
+	11: "Pull first, then push. Teams do this all day.",
+	12: "Stash parks unfinished work without a commit.",
+}
+
+
+func _tip() -> String:
+	var lv: int = result.get("level", 1)
+	if int(result.get("stars", 1)) < 3:
+		return "Can you earn all three stars?"
+	var tip: String = TIPS.get(lv, "")
+	if tip == "" and not Layout.portrait:
+		# On phones the Chronicler says this above the tome instead.
+		tip = Story.win(lv)
+	return tip
+
+
+func _rule() -> String:
+	if int(result.get("budget", 0)) > 0:
+		return "3 stars: within %d spells, no errors. Looking (status, log) is free." % int(result.get("budget", 0))
+	if float(result.get("par", 0.0)) > 0.0:
+		return "3 stars: under %d:%02d with no errors." % [int(result.par) / 60, int(result.par) % 60]
+	return "3 stars: no errors. 2 stars: 3 or fewer."
+
+
+func _layout() -> void:
+	var g := _geom()
+	var panel: Rect2 = g.panel
+	var inner: float = g.inner
+	var x0: float = panel.position.x + g.pad
+	var y: float = panel.position.y + g.btn_y
+	var main := _buttons[0] if _buttons.size() == 4 else null
+	var rest: Array = _buttons.slice(1) if main else _buttons
+	if main:
+		var mw := minf(inner, 200.0 if Layout.portrait else 160.0)
+		main.size = Vector2(mw, g.main_h)
+		main.position = Vector2(round(panel.position.x + panel.size.x * 0.5 - mw * 0.5), y)
+		y += g.main_h + 6.0
+	var n := rest.size()
+	var bw: float = floor((inner - 6.0 * (n - 1)) / n)
+	var row_w: float = bw * n + 6.0 * (n - 1)
+	var short := {"PLAY AGAIN": "AGAIN"}
+	for i in n:
+		var b: PixelButton = rest[i]
+		if Layout.portrait and short.has(b.text):
+			b.text = short[b.text]
+		b.size = Vector2(bw, g.sub_h)
+		b.position = Vector2(round(x0 + (inner - row_w) * 0.5 + i * (bw + 6.0)), y)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -100,55 +213,63 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var vp := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, minf(_time * 2.0, 0.72)))
-	var pw := minf(320.0, vp.x - 8.0)
-	var panel := Rect2(round(vp.x * 0.5 - pw * 0.5), round(vp.y * 0.5 - 104), pw, 206)
-	# A leather-bound tome: dark cover, gold trim and corner studs, a parchment strip inside.
-	var rise := maxf(0.0, 1.0 - _time * 4.0) * 30.0
-	panel.position.y += round(rise)
-	draw_rect(Rect2(panel.position + Vector2(0, 4), panel.size), Pal.INK)
+	var g := _geom()
+	var vp: Vector2 = g.vp
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, minf(_time * 2.0, 0.78)))
+	var panel: Rect2 = g.panel
+	var cx: float = round(panel.position.x + panel.size.x * 0.5)
+	# A leather-bound tome: dark cover, gold trim and corner studs.
+	draw_rect(Rect2(panel.position + Vector2(0, 5), panel.size), Color(Pal.INK, 0.8))
 	draw_rect(panel.grow(2), Pal.INK)
 	draw_rect(panel.grow(1), Pal.GOLD.darkened(0.35))
 	draw_rect(panel, Color("3a2418"))
 	draw_rect(panel.grow(-3), Color("4a2e1e"))
-	draw_rect(Rect2(panel.position + Vector2(3, 3), Vector2(panel.size.x - 6, 1)), Color(Pal.GOLD, 0.5))
-	draw_rect(Rect2(panel.position + Vector2(3, panel.size.y - 4), Vector2(panel.size.x - 6, 1)), Color(Pal.GOLD, 0.5))
+	# Leather grain: faint horizontal streaks.
+	for i in int(panel.size.y / 7):
+		var gy := panel.position.y + 6 + i * 7 + (i * 37 % 3)
+		var gx := panel.position.x + 6 + (i * 53 % 40)
+		draw_rect(Rect2(gx, gy, minf(30.0 + (i * 29 % 60), panel.size.x - 20.0), 1), Color("553522", 0.6))
+	draw_rect(Rect2(panel.position + Vector2(3, 3), Vector2(panel.size.x - 6, 1)), Color(Pal.GOLD, 0.45))
+	draw_rect(Rect2(panel.position + Vector2(3, panel.size.y - 4), Vector2(panel.size.x - 6, 1)), Color(Pal.GOLD, 0.45))
 	for corner in [panel.position, Vector2(panel.end.x - 6, panel.position.y), Vector2(panel.position.x, panel.end.y - 6), panel.end - Vector2(6, 6)]:
 		draw_rect(Rect2(corner, Vector2(6, 6)), Pal.INK)
 		draw_rect(Rect2(corner + Vector2(1, 1), Vector2(4, 4)), Pal.GOLD)
 		draw_rect(Rect2(corner + Vector2(1, 1), Vector2(2, 1)), Pal.WHITE)
-	var cx := vp.x * 0.5
-	# A red ribbon behind the title, with notched tails.
-	var rb := Rect2(panel.position.x + 14, panel.position.y + 6, panel.size.x - 28, 24)
+	# The title on a red ribbon that overhangs the top edge, notched tails behind it.
+	var title: String = result.get("title", "PUSHED TO GITHUB!" if result.get("goal_kind", "cloud") == "cloud" else "COMMIT SAVED!")
+	var ts := 2 if PixelFont.width(title, 2) + 40 < panel.size.x else 1
+	var rw := minf(float(PixelFont.width(title, ts)) + 36.0, panel.size.x + 12.0)
+	var rh := 22.0 if ts == 2 else 16.0
+	var rb := Rect2(round(cx - rw * 0.5), panel.position.y - rh * 0.5 + 2.0, rw, rh)
 	for side in [-1, 1]:
-		var tx := rb.position.x - 10 if side < 0 else rb.end.x - 2
-		draw_rect(Rect2(tx, rb.position.y + 5, 12, rb.size.y), Pal.INK)
-		draw_rect(Rect2(tx + 1, rb.position.y + 6, 10, rb.size.y - 2), Pal.RED.darkened(0.35))
-		var nx := tx if side < 0 else tx + 12
-		draw_colored_polygon(PackedVector2Array([Vector2(nx, rb.position.y + 5), Vector2(nx + 6 * side * -1 + (0 if side < 0 else 0), rb.position.y + 5 + rb.size.y * 0.5), Vector2(nx, rb.end.y + 5)]), Pal.INK)
+		var tx: float = rb.position.x - 12.0 if side < 0 else rb.end.x
+		var tr := Rect2(tx, rb.position.y + 5, 12, rb.size.y)
+		draw_rect(tr.grow(1), Pal.INK)
+		draw_rect(tr, Pal.RED.darkened(0.4))
+		var nx: float = tr.position.x if side < 0 else tr.end.x
+		var nd: float = 5.0 * (1 if side < 0 else -1)
+		draw_colored_polygon(PackedVector2Array([Vector2(nx - side, tr.position.y - 1), Vector2(nx + nd, tr.position.y + tr.size.y * 0.5), Vector2(nx - side, tr.end.y + 1)]), Pal.INK)
 	draw_rect(rb.grow(1), Pal.INK)
 	draw_rect(rb, Pal.RED.darkened(0.1))
-	draw_rect(Rect2(rb.position, Vector2(rb.size.x, 2)), Pal.RED.lightened(0.2))
-	var title: String = result.get("title", "PUSHED TO GITHUB!" if result.get("goal_kind", "cloud") == "cloud" else "COMMIT SAVED!")
-	var ts := 2 if PixelFont.width(title, 2) < panel.size.x - 8 else 1
-	PixelFont.draw_title(self, cx, panel.position.y + (10 if ts == 2 else 14), title, Pal.WHITE, Pal.GOLD, ts)
+	draw_rect(Rect2(rb.position, Vector2(rb.size.x, 2)), Pal.RED.lightened(0.25))
+	draw_rect(Rect2(rb.position.x, rb.end.y - 2, rb.size.x, 2), Pal.RED.darkened(0.35))
+	var th := PixelFont.height(ts)
+	PixelFont.draw_title(self, cx, round(rb.position.y + (rh - th) * 0.5), title, Pal.WHITE, Pal.GOLD, ts)
 	# Stars pop in one by one.
 	var stars: int = result.get("stars", 1)
+	var sy: float = panel.position.y + g.stars_y
 	for i in 3:
 		var t := _time - 0.4 - i * 0.25
-		var s := 3 if t > 0.0 else 0
-		if s == 0:
+		if t <= 0.0:
 			continue
 		var tex := Sprites.star()
 		var earned := i < stars
-		# Earned stars land big and settle; each one rings and throws sparks.
 		var k := clampf(t / 0.18, 0.0, 1.0)
-		var scale := lerpf(2.0, 1.0, k) if earned else 1.0
+		var sc := lerpf(2.0, 1.0, k) if earned else 1.0
 		if earned and k >= 1.0 and t < 0.32:
-			scale = 1.0 + sin((t - 0.18) / 0.14 * PI) * 0.15
-		var sz := 21.0 * scale
-		var center := Vector2(cx - 30 + i * 30, panel.position.y + 44)
+			sc = 1.0 + sin((t - 0.18) / 0.14 * PI) * 0.15
+		var sz := (21.0 if i == 1 else 17.0) * sc
+		var center := Vector2(cx - 26 + i * 26, sy - (3.0 if i == 1 else 0.0))
 		if earned and _popped <= i:
 			_popped = i + 1
 			Sfx.play("star")
@@ -159,59 +280,55 @@ func _draw() -> void:
 				draw_rect(Rect2(center + Vector2(cos(ang), sin(ang)) * d, Vector2(2, 2)), Color(Pal.YELLOW, 1.0 - t / 0.7))
 		var c := Color.WHITE if earned else Color(0.22, 0.2, 0.28)
 		draw_texture_rect(tex, Rect2(center - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, c)
-	var y := panel.position.y + 66
+	# Which page this was: "CHAPTER 1 - FIRST COMMIT".
 	var lv: int = result.get("level", 1)
 	var kind := "GIT + AI %d" % (lv - Levels.GUILD_FROM + 1) if lv >= Levels.GUILD_FROM else "ACADEMY %d" % (lv - Levels.ACADEMY_FROM + 1) if lv >= Levels.ACADEMY_FROM else "RIDDLE %d" % (lv - Levels.RIDDLES_FROM + 1) if lv >= Levels.RIDDLES_FROM else ("TRIAL %d" % (lv - Levels.TRIALS_FROM + 1) if lv >= Levels.TRIALS_FROM else "CHAPTER %d" % lv)
-	var rows := [
-		[kind, result.get("name", ""), Pal.GOLD],
-		["TIME", ("NEW RECORD!  " if result.get("record", false) else "") + "%d:%02d" % [int(result.get("time", 0.0)) / 60, int(result.get("time", 0.0)) % 60], Pal.YELLOW if result.get("record", false) else Pal.PAPER],
-		["COMMANDS", str(result.get("commands", 0)), Pal.PAPER] if int(result.get("budget", 0)) == 0 else ["SPELLS", "%d / %d" % [result.get("spells", 0), result.get("budget", 0)], Pal.GREEN if int(result.get("spells", 0)) <= int(result.get("budget", 0)) else Pal.RED],
-		["ERRORS", str(result.get("errors", 0)), Pal.GREEN if result.get("errors", 0) == 0 else Pal.RED],
-		["COMMITS", str(result.get("commits", 0)), Pal.ORANGE],
-	]
-	if int(result.get("place", 0)) > 0:
-		var pl: int = result.place
-		var suffix: String = ["ST", "ND", "RD"][pl - 1] if pl <= 3 else "TH"
-		rows.insert(1, ["PARTY RACE", "%d%s OF %d" % [pl, suffix, int(result.get("party", 1))], Pal.GOLD if pl == 1 else Pal.LILAC])
-	for r in rows:
-		var m := 60.0 if panel.size.x >= 300 else 16.0
-		PixelFont.draw(self, Vector2(panel.position.x + m, y), r[0], Pal.DUSK)
-		PixelFont.draw_right(self, panel.end.x - m, y, r[1], r[2])
-		y += 11
-	y += 4
-	var tips := {
-		1: "Your files are saved on this computer. Next: GitHub.",
-		2: "Your commit is on GitHub. Next: start from a clone.",
-		3: "You've used all the basics. Next: branches.",
-		4: "main stayed safe while you worked on a branch.",
-		5: "First a fast-forward, then a real merge commit.",
-		6: "Both sides changed one line, so you picked one.",
-		7: "That's the everyday GitHub flow.",
-		8: "git status always says how to undo things.",
-		9: "Pushed already? Revert. Never rewrite shared history.",
-		10: "Not pushed yet? reset is fine. Untracked files stay.",
-		11: "Pull first, then push. Teams do this all day.",
-		12: "Stash parks unfinished work without a commit.",
-	}
-	var tip: String = tips.get(result.get("level", 1), "")
-	if tip == "" and not Layout.portrait:
-		# On phones the Chronicler says this above the tome instead.
-		tip = Story.win(lv)
-	if stars < 3:
-		tip = "Can you earn all three stars?"
-	var max_chars := int((panel.size.x - 8) / PixelFont.ADVANCE)
-	for l in _wrap(tip, max_chars):
-		PixelFont.draw_centered(self, cx, y, l, Pal.YELLOW)
-		y += 10
-	var rule := "3 stars: no errors. 2 stars: 3 or fewer."
-	if int(result.get("budget", 0)) > 0:
-		rule = "3 stars: within %d spells, no errors. Looking (status, log) is free." % int(result.get("budget", 0))
-	elif float(result.get("par", 0.0)) > 0.0:
-		rule = "3 stars: under %d:%02d with no errors." % [int(result.par) / 60, int(result.par) % 60]
-	if stars < 3:
-		for l in _wrap(rule, max_chars):
-			PixelFont.draw_centered(self, cx, y, l, Color(Pal.DUSK, 0.9))
-			y += 10
+	var nm := str(result.get("name", ""))
+	var ny: float = panel.position.y + g.name_y
+	var kw: int = PixelFont.width(kind + "  ")
+	var full: int = kw + PixelFont.width(nm)
+	if full <= g.inner:
+		var nx0: float = round(cx - full * 0.5)
+		PixelFont.draw(self, Vector2(nx0, ny), kind, Pal.DUSK)
+		PixelFont.draw(self, Vector2(nx0 + kw, ny), nm, Pal.GOLD)
+	else:
+		PixelFont.draw_centered(self, cx, ny, nm, Pal.GOLD)
+	# A gold rule with a diamond.
+	var ry: float = panel.position.y + g.rule1_y
+	draw_rect(Rect2(panel.position.x + g.pad + 10, ry, g.inner - 20, 1), Color(Pal.GOLD, 0.35))
+	draw_rect(Rect2(cx - 2, ry - 2, 5, 5), Pal.INK)
+	draw_rect(Rect2(cx - 1, ry - 1, 3, 3), Pal.GOLD)
+	# Stat cells, each a little inset plate: label above, value below.
+	var cells: Array = g.cells
+	var cols: int = g.cols
+	for i in cells.size():
+		var row := i / cols
+		var in_row := mini(cols, cells.size() - row * cols)
+		var cw: float = floor((float(g.inner) - 6.0 * (cols - 1)) / cols)
+		var row_w: float = cw * in_row + 6.0 * (in_row - 1)
+		var col := i % cols
+		var r := Rect2(round(cx - row_w * 0.5 + col * (cw + 6.0)), panel.position.y + g.cell_y + row * (g.cell_h + 4.0), cw, g.cell_h)
+		var a := clampf((_time - 0.25 - i * 0.06) * 5.0, 0.0, 1.0)
+		draw_rect(r.grow(1), Color(Pal.INK, 0.7 * a))
+		draw_rect(r, Color("2c1a10", a))
+		draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Color(Pal.GOLD, 0.25 * a))
+		var c: Array = cells[i]
+		PixelFont.draw_centered(self, r.position.x + r.size.x * 0.5, r.position.y + 3, c[0], Color(Pal.DUSK, a))
+		PixelFont.draw_centered(self, r.position.x + r.size.x * 0.5, r.position.y + 13, c[1], Color(c[2], a), 1, Color(Pal.INK, a))
+	# The lesson on a parchment strip, then how to earn the stars.
+	if g.tip_h > 0.0:
+		var pr := Rect2(panel.position.x + g.pad, panel.position.y + g.tip_y, g.inner, g.tip_h)
+		draw_rect(pr.grow(1), Pal.INK)
+		draw_rect(pr, Color("e8d3a6"))
+		draw_rect(Rect2(pr.position, Vector2(pr.size.x, 1)), Color("f6e7c4"))
+		draw_rect(Rect2(pr.position.x, pr.end.y - 2, pr.size.x, 2), Color("c9ab78"))
+		var ty := pr.position.y + 4
+		for l in g.tip:
+			PixelFont.draw_centered(self, cx, ty, l, Color("3a2418"))
+			ty += 10
+		for l in g.rule:
+			PixelFont.draw_centered(self, cx, ty, l, Color("7a5638"))
+			ty += 10
 	_chronicler_verdict(vp, panel)
 	if _shared_t > 0.0:
 		var b: PixelButton = _buttons[-1]

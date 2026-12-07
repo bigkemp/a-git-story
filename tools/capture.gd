@@ -79,6 +79,24 @@ func _run() -> void:
 		(main._screen as TitleScreen)._show_levels()
 		await wait(0.4)
 		await shot("02_levels")
+	if only == -15:
+		# Results screens over a level, plus the trimmed HUD.
+		main.start_level(2)
+		await wait(4.0)
+		await shot("R0_hud")
+		var cases := [
+			{"level": 1, "name": "FIRST COMMIT", "goal_kind": "local", "stars": 3, "time": 58.0, "commands": 3, "errors": 0, "commits": 1},
+			{"level": 2, "name": "PUSH TO GITHUB", "stars": 1, "time": 80.0, "commands": 9, "errors": 4, "commits": 1, "place": 2, "party": 4},
+			{"level": 35, "name": "THE RIGHT MOMENT", "stars": 2, "time": 80.0, "commands": 6, "errors": 1, "commits": 2, "spells": 6, "budget": 5},
+		]
+		for i in cases.size():
+			main._on_finished(cases[i])
+			await wait(2.0)
+			await shot("R%d_results" % (i + 1))
+			main._results_layer.queue_free()
+			await wait(0.2)
+		get_tree().quit()
+		return
 	if only == -14:
 		main.show_title()
 		await wait(1.0)
