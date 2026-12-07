@@ -79,6 +79,16 @@ func _run() -> void:
 		(main._screen as TitleScreen)._show_levels()
 		await wait(0.4)
 		await shot("02_levels")
+	if only == -4:
+		main.show_title()
+		var ts: TitleScreen = main._screen
+		for pg in TitleScreen.PAGES.size():
+			ts._page = pg
+			ts._show_levels()
+			await wait(0.6)
+			await shot("S%d_page" % pg)
+		get_tree().quit()
+		return
 	if only == -3:
 		main.show_title()
 		await wait(0.5)

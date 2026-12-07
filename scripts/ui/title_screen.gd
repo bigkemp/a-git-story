@@ -166,6 +166,15 @@ func _layout() -> void:
 			_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + col * (cw + gap)), top + row * 96)
 		var rows := (n + per_row - 1) / per_row
 		var by := top + rows * 96 + 18
+		if Layout.portrait:
+			# Thumb-sized: BACK in the middle, page arrows either side.
+			_buttons[n].size = Vector2(80, 26)
+			_buttons[n + 1].size = Vector2(44, 26)
+			_buttons[n + 2].size = Vector2(44, 26)
+			_buttons[n].position = Vector2(round(vp.x * 0.5 - 40), by)
+			_buttons[n + 1].position = Vector2(round(vp.x * 0.5 - 94), by)
+			_buttons[n + 2].position = Vector2(round(vp.x * 0.5 + 50), by)
+			return
 		_buttons[n].position = Vector2(round(vp.x * 0.5 - 30), by)
 		_buttons[n + 1].position = Vector2(round(vp.x * 0.5 - 64), by)
 		_buttons[n + 2].position = Vector2(round(vp.x * 0.5 + 40), by)
@@ -179,17 +188,21 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 	var riddle := id >= Levels.RIDDLES_FROM and not academy
 	PixelFont.draw_centered(b, cx, 4, "ACADEMY" if academy else "RIDDLE" if riddle else "TRIAL" if trial else "CHAPTER", Color(Pal.WHITE, 0.6) if not b.disabled else Pal.STONE_LIGHT)
 	PixelFont.draw_centered(b, cx, 13, str(id - Levels.ACADEMY_FROM + 1 if academy else id - Levels.RIDDLES_FROM + 1 if riddle else id - Levels.TRIALS_FROM + 1 if trial else id), Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 3, Pal.INK)
-	var words: PackedStringArray = (l[1] as String).split(" ")
-	for i in words.size():
-		PixelFont.draw_centered(b, cx, 38 + i * 10, words[i], Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 1, Pal.INK)
+	# The name in at most two short lines: trials show their chapter's name, "THE" is dropped.
+	var name: String = l[1]
+	if trial and not riddle and not academy:
+		name = Levels.get_level(id - Levels.TRIALS_FROM + 1).name
+	var lines := _card_lines(name, int(b.size.x / PixelFont.ADVANCE) - 1)
+	for i in lines.size():
+		PixelFont.draw_centered(b, cx, 38 + i * 10, lines[i], Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 1, Pal.INK)
 	if b.disabled:
 		b.draw_texture(Sprites.lock(), Vector2(cx - 3, 64))
 		PixelFont.draw_centered(b, cx, 76, "SOON" if id > Levels.COUNT else "LOCKED", Pal.STONE_LIGHT)
 	else:
 		var stars := Save.best_stars(id)
 		var bt := Save.best_time(id)
-		if trial and bt > 0.0:
-			PixelFont.draw_centered(b, cx, 56, "BEST %d:%02d" % [int(bt) / 60, int(bt) % 60], Pal.YELLOW, 1, Pal.INK)
+		if trial and not riddle and not academy and bt > 0.0:
+			PixelFont.draw_centered(b, cx, 77, "BEST %d:%02d" % [int(bt) / 60, int(bt) % 60], Pal.YELLOW, 1, Pal.INK)
 		for s in 3:
 			var t := Sprites.star()
 			b.draw_texture(t, Vector2(cx - 13 + s * 9, 66), Color.WHITE if s < stars else Color(0.2, 0.2, 0.25))
@@ -252,7 +265,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.21 - DEPLOY ACADEMY", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.22 - DEPLOY ACADEMY", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.
@@ -274,3 +287,23 @@ func _draw_parade(vp: Vector2) -> void:
 		i += 1
 	var pose := "run_%d" % (int(_time * 12.0) % 4 + 1)
 	draw_texture(Sprites.hero(pose), Vector2(round(vp.x * 0.3), ground - 16))
+
+
+static func _card_lines(name: String, width: int) -> Array:
+	var t := name.trim_prefix("THE ").replace("-", "- ")
+	var out: Array = []
+	var line := ""
+	for w in t.split(" ", false):
+		if line != "" and line.length() + 1 + w.length() > width:
+			out.append(line)
+			line = w
+		else:
+			line = w if line == "" else (line + w if line.ends_with("-") else line + " " + w)
+	if line != "":
+		out.append(line)
+	if out.size() > 2:
+		out = [out[0], " ".join(out.slice(1))]
+	for i in out.size():
+		if (out[i] as String).length() > width:
+			out[i] = (out[i] as String).substr(0, width - 1) + "."
+	return out
