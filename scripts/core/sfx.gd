@@ -68,9 +68,18 @@ func music(name: String) -> void:
 	tw.tween_property(_music, "volume_db", -80.0 if muted else MUSIC_DB, 0.8)
 
 
+var _voice_tries := 0
+var _voice_next_ms := 0
+
+
 func _pick_voice() -> void:
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		return
+	# Browsers load their voices a moment after the page; ask again now and then, not every line.
+	if _voice_tries >= 8 or Time.get_ticks_msec() < _voice_next_ms:
+		return
+	_voice_tries += 1
+	_voice_next_ms = Time.get_ticks_msec() + 3000
 	var voices := DisplayServer.tts_get_voices_for_language("en")
 	# A deeper storyteller's voice if the device has one.
 	for want in ["Daniel", "George", "Arthur", "Male", "UK", "GB"]:
