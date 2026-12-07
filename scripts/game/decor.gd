@@ -206,8 +206,20 @@ func _station_marker() -> void:
 	var pulse := 0.5 + 0.5 * sin(_time * 3.0)
 	draw_rect(stone.grow(5), Color(Pal.GREEN, 0.04 + 0.05 * pulse))
 	draw_rect(stone.grow(2), Color(Pal.GREEN, 0.06 + 0.07 * pulse))
+	# A summoning ring on the ground, its runes turning slowly.
+	for i in 14:
+		var a := _time * 0.8 + TAU * float(i) / 14.0
+		var p := Vector2(at.x + 0.5 + cos(a) * 15.0, at.y - 4.0 + sin(a) * 3.0)
+		var front := sin(a) > 0.0
+		draw_rect(Rect2(p.round(), Vector2(1 if i % 2 else 2, 1)), Color(Pal.GREEN, (0.75 if front else 0.3) * (0.6 + 0.4 * pulse)))
 	draw_rect(stone.grow(1), Pal.INK)
 	draw_rect(stone, Pal.STONE_LIGHT)
+	# Moss creeping up the stone's foot and a crack across its face.
+	draw_rect(Rect2(stone.position.x, stone.end.y - 3, 5, 3), Pal.MOSS_DARK)
+	draw_rect(Rect2(stone.position.x, stone.end.y - 5, 2, 2), Pal.MOSS)
+	draw_rect(Rect2(stone.end.x - 4, stone.end.y - 2, 3, 2), Pal.MOSS_DARK)
+	draw_rect(Rect2(stone.end.x - 5, stone.position.y + 3, 1, 3), Pal.STONE_HI)
+	draw_rect(Rect2(stone.end.x - 4, stone.position.y + 6, 1, 2), Pal.STONE_HI)
 	draw_rect(Rect2(stone.position.x, stone.position.y, 1, stone.size.y), Pal.STONE_TOP)
 	draw_rect(Rect2(stone.end.x - 2, stone.position.y + 1, 2, stone.size.y - 1), Pal.STONE_HI)
 	# Rounded top.
@@ -385,6 +397,13 @@ const CHAT := {
 	9: {"MIRA": "Others read that page. Don't tear it out.", "SAM": "Write an honest undo instead."},
 	11: {"MIRA": "I added a ladder up there last night!", "SAM": "Hear the Library's news first."},
 	12: {"MIRA": "Sam needs help! Tuck your page away.", "SAM": "HELP! My ladder's broken!"},
+	10: {"MIRA": "Those last two pages were cursed.", "SAM": "Never sent them? Then wind back time."},
+	13: {"MIRA": "Raise a banner over this moment!", "SAM": "The Library should see it too."},
+	14: {"MIRA": "A herald tells the whole realm.", "SAM": "Banner first, then the herald."},
+	15: {"MIRA": "Beyond the portal, people wait.", "SAM": "Open it and send the release through."},
+	17: {"MIRA": "The new spell went wrong out there!", "SAM": "Send the good version back, fast."},
+	18: {"MIRA": "Never seal a key in the journal.", "SAM": "Tell the book to ignore it."},
+	20: {"MIRA": "One last fix, the whole road home.", "SAM": "Fix, raise, herald, portal. Go!"},
 	16: {"MIRA": "The wardens test every spell.", "SAM": "Push again and they'll re-test it."},
 	19: {"MIRA": "Only the bridge fix. Not my chaos!", "SAM": "Borrow one page. Just one."},
 }
