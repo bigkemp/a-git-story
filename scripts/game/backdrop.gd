@@ -229,8 +229,9 @@ func _dragon(vp: Vector2) -> void:
 	draw_rect(Rect2(x - 5, y, 1, 1), Pal.ORANGE)
 	# Wings: up or down with the beat.
 	var wy := -7.0 * flap
-	draw_colored_polygon(PackedVector2Array([Vector2(x + 3, y), Vector2(x + 11, y), Vector2(x + 13, y + wy - 3), Vector2(x + 6, y + wy)]), col)
-	draw_colored_polygon(PackedVector2Array([Vector2(x + 6, y + wy), Vector2(x + 13, y + wy - 3), Vector2(x + 17, y + wy * 0.6 - 1)]), col)
+	# draw_primitive, not a polygon: mid-beat the wing is flat, which a polygon can't triangulate.
+	draw_primitive(PackedVector2Array([Vector2(x + 3, y), Vector2(x + 11, y), Vector2(x + 13, y + wy - 3), Vector2(x + 6, y + wy)]), PackedColorArray([col, col, col, col]), PackedVector2Array())
+	draw_primitive(PackedVector2Array([Vector2(x + 6, y + wy), Vector2(x + 13, y + wy - 3), Vector2(x + 17, y + wy * 0.6 - 1)]), PackedColorArray([col, col, col]), PackedVector2Array())
 	# A puff of fire now and then.
 	if fmod(_time, 3.0) < 0.5:
 		var f := fmod(_time, 3.0) / 0.5
