@@ -46,6 +46,18 @@ portrait**, so check every UI change in both desktop and portrait.
 - Art is drawn in code (`scripts/art/`), character sprites baked by `tools/chars/bake.js` into
   `assets/chars/` + `scripts/art/char_layout.gd`. Music/SFX rendered by `tools/make_audio.py`.
 
+## Three strikes (v0.82)
+
+- A wrong spell or a command the level refuses costs a heart (`level._strike`); `git status/log/help`,
+  `hint`, `help`, `clear` are free (`_free_look`). 3 hearts top-left (`hud.set_lost`, `hud._heart`).
+- Third miss: `BlameDeath` (`scripts/game/blame_death.gd`): dark sky, bolt, charred, ash; camera zooms in;
+  HUD shows "BLAME: LINE 1 -> YOU" (`hud.blame`). Solo: chapter restarts (`request_restart`,
+  `Level.rewound`). Co-op: shared party hearts summed from presence `strikes` [level, epoch, n, dead];
+  `Net.coop_epoch` bumps on a rewind. Race: own hearts, 5 s "BACK IN n", back at the waystone; rivals
+  show as an ash pile + X on their shadow and race strip.
+- The capture bot sets `Level.strikes_off` (it makes deliberate mistakes) except `--only=-16`, which
+  shoots the whole death sequence plus co-op and race cases.
+
 ## Multiplayer
 
 - Up to 10 players, Race (everyone plays their own copy, rivals as coloured shadows) or Co-op

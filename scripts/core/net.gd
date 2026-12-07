@@ -17,6 +17,8 @@ signal party_started
 signal host_ui_changed
 ## Co-op: a friend's spell worked in their world, so it is cast in everyone's.
 signal coop_cast(level: int, who: String, line: String)
+## Co-op: which try of the chapter the party is on; a party death moves everyone to the next.
+var coop_epoch := 0
 
 const MAX_PLAYERS := 10
 const PORT := 24565
@@ -345,7 +347,7 @@ func _process(delta: float) -> void:
 		return
 	_send_t = 0.1
 	var st := _my_state()
-	_state.rpc(my_name, st.level, st.pos, st.pose, st.facing, st.built, st.done, st.typing)
+	_state.rpc(my_name, st.level, st.pos, st.pose, st.facing, st.built, st.done, st.typing, st.strikes)
 
 
 func _my_state() -> Dictionary:
@@ -356,6 +358,7 @@ func _my_state() -> Dictionary:
 	var built: Array = []
 	var done := false
 	var typing := false
+	var strikes: Array = []
 	var scr = get_tree().current_scene.get("_screen") if get_tree().current_scene else null
 	if scr is Level and is_instance_valid(scr.player):
 		level = scr.def.id
@@ -365,11 +368,14 @@ func _my_state() -> Dictionary:
 		built = scr.built_ids()
 		done = scr._done
 		typing = scr.terminal.is_open
-	return {"level": level, "pos": pos, "pose": pose, "facing": facing, "built": built, "done": done, "typing": typing}
+		strikes = scr.strike_state()
+		if scr._dead:
+			pose = "dead"
+	return {"level": level, "pos": pos, "pose": pose, "facing": facing, "built": built, "done": done, "typing": typing, "strikes": strikes}
 
 
 @rpc("any_peer", "unreliable")
-func _state(name: String, level: int, pos: Vector2, pose: String, facing: int, built: Array = [], done: bool = false, typing: bool = false) -> void:
+func _state(name: String, level: int, pos: Vector2, pose: String, facing: int, built: Array = [], done: bool = false, typing: bool = false, strikes: Array = []) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	var p: Dictionary = players.get(id, {"look": ["MIRA", "SAM"][id % 2]})
 	p.name = name.substr(0, 12)
@@ -380,6 +386,7 @@ func _state(name: String, level: int, pos: Vector2, pose: String, facing: int, b
 	p.built = built
 	p.done = done
 	p.typing = typing
+	p.strikes = strikes
 	if not players.has(id):
 		players[id] = p
 		changed.emit()
@@ -749,6 +756,8 @@ func _room_tick(delta: float) -> void:
 		p.built = b if b is Array else []
 		p.done = bool(pp.get("d", false))
 		p.typing = bool(pp.get("t", false))
+		var k = pp.get("k", [])
+		p.strikes = k if k is Array else []
 		players[id] = p
 		_hear(label, p.name, pp)
 	for id in players.keys():
@@ -767,6 +776,7 @@ func _room_tick(delta: float) -> void:
 	_pres.b = st.built
 	_pres.d = st.done
 	_pres.t = st.typing
+	_pres.k = st.strikes
 	var js := JSON.stringify(_pres)
 	if js != _sent_pres and js.length() < 3800:
 		_sent_pres = js

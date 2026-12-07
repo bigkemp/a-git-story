@@ -73,6 +73,62 @@ func type_keys(level: Level, line: String) -> void:
 
 
 func _run() -> void:
+	Level.strikes_off = only != -16
+	if only == -16:
+		# Three strikes: hearts break, blame strikes, the chapter rewinds. Then co-op and race.
+		var level := await _start(1)
+		await cmd(level, "git status")
+		await cmd(level, "git pish")
+		await wait(0.3)
+		await shot("D1_one_miss")
+		await cmd(level, "git commit")
+		await wait(0.9)
+		await shot("D2_last_heart")
+		await cmd(level, "git fly")
+		await wait(0.35)
+		await shot("D3_bolt")
+		await wait(0.6)
+		await shot("D4_charred")
+		await wait(0.9)
+		await shot("D5_ash")
+		await wait(1.0)
+		await shot("D6_rewinding")
+		await wait(2.4)
+		await shot("D7_restarted")
+		# Co-op: one row of party hearts.
+		Net.party_mode = "coop"
+		Net.start_sim(3)
+		main.start_level(2)
+		await wait(3.4)
+		level = main._screen
+		var ids := Net.players.keys()
+		Net.players[ids[0]]["strikes"] = [2, Net.coop_epoch, 1, 0]
+		await wait(0.3)
+		await shot("D8_coop_tag")
+		Net.players[ids[1]]["strikes"] = [2, Net.coop_epoch, 1, 0]
+		await wait(1.6)
+		await shot("D9_coop_last")
+		# Race: own strikes, a 5 s wait, back at the waystone; a fallen rival shows as ash.
+		Net.party_mode = "race"
+		Net.start_sim(4)
+		main.start_level(3)
+		await wait(3.4)
+		level = main._screen
+		await wait(1.5)
+		var rid: int = Net.players.keys()[0]
+		Net.players[rid]["pose"] = "dead"
+		Net.players[rid]["done"] = true
+		Net.players[rid]["pos"] = level.player.position + Vector2(30, 0)
+		await wait(0.4)
+		await shot("D10_rival_fell")
+		for w in ["git pish", "git pash", "git posh"]:
+			await cmd(level, w)
+		await wait(3.2)
+		await shot("D11_race_countdown")
+		await wait(5.0)
+		await shot("D12_race_back")
+		get_tree().quit()
+		return
 	await wait(1.2)
 	if (not touch and only == 0) or only == -1:
 		await shot("01_title")

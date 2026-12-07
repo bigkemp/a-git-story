@@ -11,6 +11,17 @@ var touch_mode := false
 ## Shown under the goal on levels that use GitHub, so the address is always in view.
 var github_url := ""
 var errors := 0
+## Three strikes: how many hearts are gone (0..3), and whether they belong to the whole party.
+var lost := 0
+var party_hearts := false
+var _break := [-1.0, -1.0, -1.0]
+var _tags: Array = []
+## Set by the level while a death plays: sky darkness, lightning flash, race countdown, rewind.
+var dark := 0.0
+var flash := 0.0
+var blame := 0.0
+var countdown := 0.0
+var rewinding := false
 var elapsed := 0.0
 var steps_done: Array = []  # labels of built steps, in order
 var _toast := ""
@@ -62,6 +73,21 @@ func narrate(lines: Array) -> void:
 	_say_t = 0.0
 
 
+## Hearts gone so far. New losses crack and drop; going back to 0 refills them.
+func set_lost(n: int) -> void:
+	n = clampi(n, 0, 3)
+	if n < lost:
+		_break = [-1.0, -1.0, -1.0]
+	for k in range(lost, n):
+		_break[2 - k] = 0.0
+	lost = n
+
+
+## A floating "Name -1" tag under the hearts.
+func tag(text: String, col: Color) -> void:
+	_tags.append([text, col, 0.0])
+
+
 func toast(text: String, color: Color = Pal.WHITE, duration: float = 1.6) -> void:
 	_toast = text
 	_toast_color = color
@@ -81,11 +107,21 @@ func _process(delta: float) -> void:
 			_say.pop_front()
 			_say_t = 0.0
 	_intro -= delta
+	for i in 3:
+		if _break[i] >= 0.0:
+			_break[i] += delta
+	for tg in _tags:
+		tg[2] += delta
+	_tags = _tags.filter(func(tg): return tg[2] < 1.4)
 	queue_redraw()
 
 
 func _draw() -> void:
 	var w := size.x
+	if dark > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.02, 0.07, 0.5 * dark))
+	if flash > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, flash))
 	_draw_goal()
 	if not Layout.portrait:
 		_draw_status(w)
@@ -120,6 +156,24 @@ func _draw() -> void:
 	elif quest_line != "":
 		# Between lines, the narrator's current clue stays up, so you always know what's next.
 		_draw_narrator(w, true)
+	if blame > 0.0:
+		var bt := "BLAME: LINE 1 -> YOU"
+		var bs := 2 if w >= 300 else 1
+		var bw := bt.length() * 6.0 * bs + 16.0
+		var by := round(size.y * 0.3)
+		draw_rect(Rect2(round(w * 0.5 - bw * 0.5), by - 6, bw, 12 + 7 * bs), Color(Pal.INK, 0.75 * blame))
+		PixelFont.draw_centered(self, w * 0.5, by, bt, Color(Pal.YELLOW, blame), bs, Color(Pal.INK, blame))
+	if countdown > 0.0:
+		var n := str(int(ceil(countdown)))
+		var sub := "THE RACE GOES ON." if w < 300 else "BLAME FELL ON YOU. THE RACE GOES ON."
+		var pw := maxf(sub.length() * 6.0, 120.0) + 16.0
+		var plate := Rect2(round(w * 0.5 - pw * 0.5), round(size.y * 0.36) - 6, pw, 40)
+		draw_rect(plate, Color(Pal.INK, 0.82))
+		draw_rect(plate, Color(Pal.GREEN, 0.5), false, 1.0)
+		PixelFont.draw_centered(self, w * 0.5, size.y * 0.36, "BACK IN " + n, Pal.GREEN, 2, Pal.INK)
+		PixelFont.draw_centered(self, w * 0.5, size.y * 0.36 + 22, sub, Pal.PAPER, 1, Pal.INK)
+	if rewinding:
+		PixelFont.draw_centered(self, w * 0.5, size.y * 0.36, "<< REWINDING", Pal.WHITE, 2, Pal.INK)
 	if _toast_t > 0.0:
 		_draw_toast(w)
 	if Net.party_on():
@@ -235,7 +289,7 @@ func _draw_toast(w: float) -> void:
 	var drop := clampf(age * 8.0, 0.0, 1.0)
 	var top := size.y * 0.18 if Layout.portrait else size.y * 0.24
 	top = maxf(top, _say_bottom + 10)
-	var ty := round(top - (1.0 - drop) * 10.0 - (1.0 - a2) * 4.0)
+	var ty: float = roundf(top - (1.0 - drop) * 10.0 - (1.0 - a2) * 4.0)
 	var sc := 1 if Layout.portrait and PixelFont.width(_toast, 2) > w - 40 else 2
 	var tw := PixelFont.width(_toast, sc)
 	var h := 12 + 7 * sc
@@ -275,6 +329,20 @@ func _draw_goal() -> void:
 		draw_rect(Rect2(pause_rect.position + Vector2(11, 5), Vector2(2, 8)), Pal.PAPER)
 		x = pause_rect.end.x + 6.0
 	_goal_bottom = pause_rect.end.y if touch_mode else 0.0
+	# Three hearts: a wrong spell cracks one; lose all three and blame strikes.
+	for i in 3:
+		var state := "full" if i < 3 - lost else ("break" if _break[i] >= 0.0 and _break[i] < 0.45 else "empty")
+		var pulse := lost == 2 and i == 0 and int(_time * 6.0) % 2 == 0
+		_heart(Vector2(x + i * 10, y + 4), state, clampf(_break[i] / 0.45, 0.0, 1.0) if _break[i] >= 0.0 else 0.0, pulse)
+	x += 31.0
+	if party_hearts:
+		PixelFont.draw(self, Vector2(x, y + 5), "PARTY", Pal.GOLD, 1, Pal.INK)
+		x += PixelFont.width("PARTY") + 6.0
+	for ti in _tags.size():
+		var tg: Array = _tags[ti]
+		var ta := 1.0 - clampf((tg[2] - 0.9) / 0.5, 0.0, 1.0)
+		PixelFont.draw(self, Vector2(4.0 if not touch_mode else 30.0, y + 16 + ti * 10 - tg[2] * 6.0), tg[0], Color(tg[1], ta), 1, Color(Pal.INK, ta))
+	_goal_bottom = maxf(_goal_bottom, y + 14.0)
 	if budget > 0:
 		var sp := "SPELLS %d/%d" % [spells, budget]
 		var c := Pal.GOLD if spells <= budget else Pal.RED
@@ -286,6 +354,34 @@ func _draw_goal() -> void:
 		var sw := size.x - 8.0 if Layout.portrait else 200.0
 		ghosts.draw_strip(self, _goal_bottom + 2.0, sw)
 		_goal_bottom += 2.0 + ghosts.strip_height()
+
+
+const HEART := [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]
+
+
+func _heart(at: Vector2, state: String, k: float, pulse: bool) -> void:
+	for r in 6:
+		for c in 7:
+			if HEART[r][c] == "X":
+				draw_rect(Rect2(at.x + c - 1, at.y + r - 1, 3, 3), Pal.INK)
+	for r in 6:
+		for c in 7:
+			if HEART[r][c] != "X":
+				continue
+			var cell := Rect2(at.x + c, at.y + r, 1, 1)
+			if state == "full":
+				var col := Color("ffb0b0") if r == 1 and c < 3 else (Color("a8283a") if r > 3 else Color("e0434f"))
+				if pulse:
+					col = col.lightened(0.35)
+				draw_rect(cell, col)
+			else:
+				draw_rect(cell, Color("3a2f5c"))
+				if state == "break":
+					# The two halves fall apart.
+					var sd := -1.0 if c <= 3 else 1.0
+					draw_rect(Rect2(cell.position + Vector2(sd * k * 4.0, k * k * 10.0), cell.size), Color(Color("a8283a") if r > 3 else Color("e0434f"), 1.0 - k))
+	if state == "break" and k < 0.3:
+		draw_rect(Rect2(at.x + 3, at.y + 1, 1, 4), Color.WHITE)
 
 
 ## The status card as a couple of short lines, for the docked terminal in portrait.

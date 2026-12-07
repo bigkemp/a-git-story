@@ -169,6 +169,14 @@ func _draw() -> void:
 			var back := show.size() - 1 - j
 			var at: Vector2 = head + Vector2(-back * 2, -back)
 			var flip := int(p.get("facing", 1)) < 0
+			if str(p.get("pose", "")) == "dead":
+				# Struck by blame: a little ash pile in their colour, and a cross above it.
+				var col := Color(Net.color_of(id).darkened(0.5), _alpha(at) * 0.9)
+				draw_rect(Rect2(at + Vector2(-6, -2), Vector2(12, 2)), col)
+				draw_rect(Rect2(at + Vector2(-4, -4), Vector2(8, 2)), col)
+				draw_rect(Rect2(at + Vector2(-2, -5), Vector2(4, 1)), col)
+				PixelFont.draw_centered(self, at.x, at.y - 18, "X", Color(Pal.RED, _alpha(at)), 1, Color(Pal.INK, _alpha(at)))
+				continue
 			Sprites.draw_char(self, "", str(p.get("pose", "idle0")), at, flip, 1.0, Color(Net.color_of(id), _alpha(at)))
 
 
@@ -293,7 +301,7 @@ func _draw_over() -> void:
 					ty -= 11.0
 					moved = true
 		placed.append(Vector3(at.x, ty, w))
-		var x0 := round(at.x - w * 0.5)
+		var x0: float = roundf(at.x - w * 0.5)
 		_over.draw_rect(Rect2(x0, round(ty), w, 10), Color(Pal.INK, 0.85))
 		if crown:
 			_over.draw_rect(Rect2(x0 + 2, round(ty) + 4, 5, 3), Pal.GOLD)
@@ -354,7 +362,10 @@ func draw_strip(ci: CanvasItem, y: float, w: float) -> void:
 			ci.draw_rect(Rect2(px.call(f), cy - 2, 1, 5), Color(Pal.PAPER_SHADE, 0.8))
 	ci.draw_rect(Rect2(px.call(1.0) - 2, cy - 3, 4, 6), Pal.GOLD)
 	for s in standings():
-		ci.draw_rect(Rect2(px.call(minf(s[1], 1.0)) - 1, cy - 1, 3, 3), Net.color_of(s[0]))
+		var sx: float = px.call(minf(s[1], 1.0))
+		ci.draw_rect(Rect2(sx - 1, cy - 1, 3, 3), Net.color_of(s[0]))
+		if str(Net.players.get(s[0], {}).get("pose", "")) == "dead":
+			PixelFont.draw_centered(ci, sx, cy + 3, "X", Pal.RED, 1, Pal.INK)
 	var me: float = px.call(_my_progress())
 	ci.draw_rect(Rect2(me - 2, cy - 2, 5, 5), Pal.INK)
 	ci.draw_rect(Rect2(me - 1, cy - 1, 3, 3), Pal.WHITE)

@@ -34,6 +34,19 @@ var _file_bridges := {}
 ## Branches the player has switched to (for steps like "visit:ladder").
 var _visited := {}
 var _checkpoint := Vector2.ZERO
+## Three strikes: wrong spells this life. Lose three and blame strikes the wizard down.
+const MAX_STRIKES := 3
+var strikes := 0
+var _dead := false
+var _death: BlameDeath
+var _death_t := 0.0
+var _restart_sent := false
+var _party_seen := {}
+var _rival_dead := {}
+## Set before a restart caused by death, so the new level skips its title card.
+static var rewound := false
+## The capture bot makes deliberate mistakes; it turns hearts off unless it is testing them.
+static var strikes_off := false
 var _focus := Vector2.ZERO
 var _focus_t := 0.0
 var _shake := 0.0
@@ -178,6 +191,11 @@ func _ready() -> void:
 	hud.github_url = GitRepo.REMOTE_URL if def.github else ""
 	hud.ghosts = ghosts
 	ui.add_child(hud)
+	hud.party_hearts = Net.coop()
+	if rewound:
+		rewound = false
+		hud._intro = 0.0
+		hud.toast("BACK AT THE START. TRY AGAIN.", Pal.YELLOW, 2.4)
 	Net.said.connect(_on_friend_said)
 	Net.coop_cast.connect(_on_coop_cast)
 
@@ -314,7 +332,8 @@ func _physics_process(delta: float) -> void:
 		hud.elapsed += delta
 		if _best_ghost:
 			_best_ghost.sample(hud.elapsed, player)
-	player.controls_enabled = (not terminal.is_open or terminal.docked) and not _done
+	player.controls_enabled = (not terminal.is_open or terminal.docked) and not _done and not _dead
+	_update_strikes(delta)
 	var ns := next_step()
 	if ns != _last_next:
 		var say: Array = []
@@ -345,7 +364,12 @@ func _physics_process(delta: float) -> void:
 	var want_zoom := 1.0
 	if Layout.portrait and not terminal.is_open:
 		want_zoom = 1.7
-	camera.zoom = Vector2.ONE * move_toward(camera.zoom.x, want_zoom, delta * 1.6)
+	var zoom_speed := 1.6
+	if _dead and _death_t < BlameDeath.DURATION + 0.2:
+		# Close in on the wizard while blame strikes.
+		want_zoom = 2.0 if not Layout.portrait else 2.4
+		zoom_speed = 5.0
+	camera.zoom = Vector2.ONE * move_toward(camera.zoom.x, want_zoom, delta * zoom_speed)
 	camera.offset.y = move_toward(camera.offset.y, panel * 0.5, delta * 400.0)
 	if Layout.portrait:
 		backdrop.bottom_inset = camera.offset.y * 2.0 * camera.zoom.y
@@ -674,11 +698,13 @@ func _on_command(line: String) -> void:
 	var sub: String = words[1] if words.size() >= 2 and words[0] in ["git", "gh"] else ""
 	if words.size() >= 1 and words[0] == "git" and def.blocked.has(sub):
 		terminal.print_line(def.blocked[sub], "hint")
+		_strike(line)
 		return
 	if sub == "commit" and words[0] == "git" and def.has("commit_off") and repo.head == def.commit_off and not repo.merging():
 		terminal.print_line("hint: you're on %s. In this level, new work goes on its own branch." % repo.head, "hint")
 		terminal.print_line("hint: make one and move onto it first: git switch -c <name>", "hint")
 		Sfx.play("error")
+		_strike(line)
 		return
 	var need := _station_for(words)
 	# Only stop a command that would really build something here: one git would reject anyway
@@ -708,6 +734,7 @@ func _on_command(line: String) -> void:
 		player.flash()
 		if hud.errors == 3 or hud.errors == 6:
 			terminal.print_line(level_hint(), "hint")
+		_strike(line)
 	var before := next_step()
 	if result.ok and not result.builds.is_empty():
 		# The wizard casts it: arms up, sparks in the colour of the spell.
@@ -1275,6 +1302,123 @@ func built_ids() -> Array:
 		if pieces[id].built:
 			out.append(id)
 	return out
+
+
+## Reading the journal never costs a heart; a wrong spell does.
+static func _free_look(words: Array) -> bool:
+	if words.is_empty():
+		return true
+	if words[0] in ["hint", "help", "clear", "ls", "pwd", "cat", "man"]:
+		return true
+	return words[0] == "git" and words.size() >= 2 and words[1] in ["status", "log", "help"]
+
+
+func _strike(line: String) -> void:
+	if strikes_off or _dead or _done or _free_look(GitRepo.tokenize(line)):
+		return
+	strikes += 1
+	Sfx.buzz(90)
+	if Net.coop():
+		hud.tag("YOU -1", Pal.WHITE)
+		return   # the party's hearts are counted in _update_strikes
+	hud.set_lost(strikes)
+	if strikes == MAX_STRIKES - 1:
+		hud.toast("ONE HEART LEFT", Pal.RED, 1.6)
+	if strikes >= MAX_STRIKES:
+		_die()
+
+
+## [level, party epoch, strikes, dead] for the party.
+func strike_state() -> Array:
+	return [def.id, Net.coop_epoch, strikes, 1 if _dead else 0]
+
+
+func _update_strikes(delta: float) -> void:
+	if Net.coop():
+		# Shared party hearts: everyone's misses in this chapter and this try count together.
+		var total := strikes
+		for id in Net.players:
+			var p: Dictionary = Net.players[id]
+			var k = p.get("strikes", [])
+			if not (k is Array) or k.size() < 3 or int(k[0]) != def.id or int(k[1]) != Net.coop_epoch:
+				continue
+			var n := int(k[2])
+			if n > int(_party_seen.get(id, 0)):
+				hud.tag("%s -1" % str(p.get("name", "?")).to_upper(), Net.color_of(id))
+			_party_seen[id] = n
+			total += n
+		hud.set_lost(total)
+		if total >= MAX_STRIKES and not _dead and not _done:
+			_die()
+	elif Net.party_on():
+		# Race: say when a rival falls.
+		for id in Net.players:
+			var p: Dictionary = Net.players[id]
+			var down: bool = str(p.get("pose", "")) == "dead" and int(p.get("level", -1)) == def.id
+			if down and not _rival_dead.get(id, false):
+				hud.toast("%s WAS STRUCK BY BLAME" % str(p.get("name", "?")).to_upper(), Net.color_of(id), 2.0)
+			_rival_dead[id] = down
+	if not _dead:
+		return
+	_death_t += delta
+	if is_instance_valid(_death):
+		hud.dark = _death.dark()
+		hud.flash = _death.flash()
+		hud.blame = _death.label_alpha()
+	if _death_t < BlameDeath.DURATION + 0.4:
+		return
+	if Net.party_on() and not Net.coop():
+		# Race: wait it out, then back at the last waystone with fresh hearts.
+		var left := BlameDeath.DURATION + 0.4 + 5.0 - _death_t
+		hud.countdown = maxf(left, 0.0)
+		if left <= 0.0:
+			_revive()
+		return
+	# Alone or together: the whole chapter rewinds.
+	hud.rewinding = true
+	if _death_t > BlameDeath.DURATION + 1.2 and not _restart_sent:
+		_restart_sent = true
+		if Net.coop():
+			Net.coop_epoch += 1
+		rewound = true
+		request_restart.emit()
+
+
+func _die() -> void:
+	_dead = true
+	_death_t = 0.0
+	if terminal.is_open:
+		terminal.close()
+	player.stop()
+	player.visible = false
+	_death = BlameDeath.new()
+	_death.position = player.position
+	player.get_parent().add_child(_death)
+	Sfx.play("thunder")
+	Sfx.buzz(250)
+	_shake = 0.5
+	if Net.coop():
+		hud.toast("THE PARTY FALLS TOGETHER.", Pal.RED, 2.4)
+	hud.narrate(["Blame lands on line 1: you."])
+
+
+func _revive() -> void:
+	_dead = false
+	strikes = 0
+	hud.set_lost(0)
+	hud.countdown = 0.0
+	hud.dark = 0.0
+	hud.flash = 0.0
+	hud.blame = 0.0
+	if is_instance_valid(_death):
+		_death.queue_free()
+	player.position = _checkpoint
+	player.visible = true
+	player.stop()
+	player.flash()
+	fx.burst(_checkpoint + Vector2(0, -8), Pal.YELLOW, 12)
+	Sfx.play("appear")
+	hud.toast("BACK AT THE WAYSTONE", Pal.GREEN, 1.8)
 
 
 ## Co-op: a friend's spell worked in their world. Cast it here too, so the world stays shared.
