@@ -7,9 +7,11 @@ extends Object
 ##
 ## Piece "on" keys: init, clone, remote, add:<file>. Mover "on" keys: commit, push.
 
-const COUNT := 44
+const COUNT := 48
 ## The deploy academy: staging, secrets and a grand opening, after the story.
 const ACADEMY_FROM := 41
+## Git + AI, the familiar's guild: working with an AI coding helper (Claude Code) and git.
+const GUILD_FROM := 45
 ## The deep riddles: logic puzzles where only the result counts, with a spell budget.
 const RIDDLES_FROM := 33
 ## Story chapters 1-20; the dungeon trials 21-32 replay chapters 1-12 against the clock.
@@ -98,6 +100,14 @@ static func get_level(id: int) -> Dictionary:
 			return _dragons_key()
 		44:
 			return _grand_opening()
+		45:
+			return _familiar()
+		46:
+			return _checkpoints()
+		47:
+			return _two_futures()
+		48:
+			return _proposal()
 	if id >= TRIALS_FROM and id < TRIALS_FROM + 12:
 		return _trial(id)
 	return _first_commit()
@@ -930,3 +940,83 @@ static func _stash() -> Dictionary:
 			["and get your edit back. git stash parks it; git stash pop brings it back.", "hint"],
 		],
 	}
+
+
+# --- Git + AI: the familiar's guild ---------------------------------------------------------------
+
+## Guild levels keep the narrator; the familiar (Claude Code) works for you, git keeps you safe.
+static func _guild(d: Dictionary, labels: Array, hints: Dictionary) -> Dictionary:
+	d = _academy(d, labels, hints)
+	d["guild"] = true
+	d["win_title"] = "THE FAMILIAR IS TAMED!"
+	return d
+
+
+## Guild 1: the familiar works in a room of its own (a worktree), you read its work, then bring it home.
+static func _familiar() -> Dictionary:
+	var d := _chain(45, "THE FAMILIAR'S ROOM", "LET THE AI WORK APART, THEN MERGE", "claude -w, diff, merge",
+		[["aiwork:lantern"], ["reviewed:worktree-lantern"], ["merge:worktree-lantern"], ["wtgone:lantern"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED],
+			"ai_tasks": {"lantern": {"msg": "a lantern for the dark path", "files": {"lantern.js": "light = on\n"}}}},
+		{"aiwork": 0, "claude": 0, "reviewed": 1, "diff": 1, "merge": 2, "wtgone": 3, "worktree": 3},
+		["claude", "-w", "lantern", "git", "diff", "worktree-lantern", "merge", "worktree", "remove", ".claude/worktrees/lantern", "list"],
+		{"app.js": Vector2(120, 224)}, [Pal.ORANGE, Pal.SKY_BLUE, Pal.BLUE, Pal.DUSK], "THE GUILD")
+	d["solution"] = [["claude -w lantern"], ["git diff worktree-lantern"], ["git merge worktree-lantern"], ["git worktree remove .claude/worktrees/lantern"]]
+	return _guild(d, ["THE FAMILIAR WORKS", "WORK REVIEWED", "LANTERN MERGED", "ROOM CLOSED"],
+		{"aiwork:lantern": "start Claude Code in its own worktree: claude -w lantern",
+			"reviewed:worktree-lantern": "read what it wrote before you trust it: git diff worktree-lantern",
+			"merge:worktree-lantern": "bring its branch home: git merge worktree-lantern",
+			"wtgone:lantern": "tidy up its room (the branch stays): git worktree remove .claude/worktrees/lantern"})
+
+
+## Guild 2: commit a checkpoint before you let the familiar loose in your folder, so its mess is easy to undo.
+static func _checkpoints() -> Dictionary:
+	var d := _chain(46, "CHECKPOINTS", "SAVE FIRST, THEN UNDO THE AI'S MESS", "commit, claude, restore",
+		[["grew:main"], ["aiedit:main"], ["aiclean:main"], ["synced:main"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED], "after": {"map.js": "path = north\n"},
+			"ai_edit": {"map.js": "path = CURSE\n", "app.js": "console.log(\"CURSE\");\n"}},
+		{"grew": 0, "add": 0, "commit": 0, "aiedit": 1, "claude": 1, "aiclean": 2, "restore": 2, "synced": 3, "push": 3},
+		["git", "add", ".", "commit", "-m", "\"checkpoint\"", "claude", "diff", "restore", "push"],
+		{"map.js": Vector2(120, 224)}, [Pal.ORANGE, Pal.RED, Pal.TEAL, Pal.PURPLE], "THE GUILD")
+	d["solution"] = [["git add .", "git commit -m \"checkpoint\""], ["claude"], ["git diff", "git restore ."], ["git push"]]
+	return _guild(d, ["CHECKPOINT SEALED", "THE FAMILIAR MEDDLES", "MESS UNDONE", "SAFE IN THE LIBRARY"],
+		{"grew:main": "save your own work first, as a checkpoint: git add . then git commit -m \"checkpoint\"",
+			"aiedit:main": "now let the familiar work right here: claude",
+			"aiclean:main": "it cursed your files! Look with git diff, then throw it all away: git restore .",
+			"synced:main": "your checkpoint is safe. Send it up: git push"})
+
+
+## Guild 3: fork the session to try a second idea in its own worktree, then merge only the one that works.
+static func _two_futures() -> Dictionary:
+	var d := _chain(47, "TWO FUTURES", "TRY TWO IDEAS, KEEP THE GOOD ONE", "fork a session, merge the winner",
+		[["aiwork:ladder"], ["aifork:bridge"], ["reviewed:worktree-bridge"], ["merge:worktree-bridge", "uncursed:main"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED],
+			"ai_tasks": {"ladder": {"msg": "a ladder up the cliff", "files": {"way.js": "climb = CURSE\n"}},
+				"bridge": {"msg": "a bridge across the gorge", "files": {"way.js": "cross = bridge\n"}}}},
+		{"aiwork": 0, "claude": 0, "aifork": 1, "reviewed": 2, "diff": 2, "merge": 3, "uncursed": 3},
+		["claude", "-w", "ladder", "bridge", "--continue", "--fork-session", "git", "diff", "worktree-ladder", "worktree-bridge", "merge"],
+		{"app.js": Vector2(120, 224)}, [Pal.ORANGE, Pal.LILAC, Pal.SKY_BLUE, Pal.BLUE], "THE GUILD")
+	d["solution"] = [["claude -w ladder"], ["claude --continue --fork-session -w bridge"], ["git diff worktree-ladder", "git diff worktree-bridge"], ["git merge worktree-bridge"]]
+	return _guild(d, ["FIRST FUTURE", "A FORKED FUTURE", "FUTURES COMPARED", "THE GOOD ONE KEPT"],
+		{"aiwork:ladder": "ask the familiar for one idea in its own room: claude -w ladder",
+			"aifork:bridge": "fork that session to try another idea in another room: claude --continue --fork-session -w bridge",
+			"reviewed:worktree-bridge": "compare them: git diff worktree-ladder, then git diff worktree-bridge",
+			"merge:worktree-bridge": "keep the one without the curse: git merge worktree-bridge",
+			"uncursed:main": "main is cursed! Undo the bad merge: git reset --hard HEAD~1, then git merge worktree-bridge"})
+
+
+## Guild 4: the familiar's work goes up as a pull request, so the council (and the checks) review it.
+static func _proposal() -> Dictionary:
+	var d := _chain(48, "THE FAMILIAR'S PROPOSAL", "AI WORK GOES THROUGH A PULL REQUEST", "claude -w, push, gh pr",
+		[["aiwork:scroll"], ["synced:worktree-scroll"], ["prfrom:worktree-scroll"], ["pr_merge"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "protected": ["main"], "history": [SHIPPED],
+			"ai_tasks": {"scroll": {"msg": "mend the torn scroll", "files": {"scroll.md": "# the whole tale\n"}}}},
+		{"aiwork": 0, "claude": 0, "synced": 1, "push": 1, "prfrom": 2, "gh": 2, "pr_merge": 3},
+		["claude", "-w", "scroll", "git", "push", "-u", "origin", "worktree-scroll", "gh", "pr", "create", "--head", "merge", "1"],
+		{"app.js": Vector2(120, 224)}, [Pal.ORANGE, Pal.PURPLE, Pal.LILAC, Pal.GOLD], "THE GUILD")
+	d["solution"] = [["claude -w scroll"], ["git push -u origin worktree-scroll"], ["gh pr create --head worktree-scroll"], ["WAIT", "gh pr merge 1"]]
+	return _guild(d, ["THE SCROLL MENDED", "SENT TO THE LIBRARY", "PROPOSED", "THE COUNCIL AGREES"],
+		{"aiwork:scroll": "let the familiar mend it in its own room: claude -w scroll",
+			"synced:worktree-scroll": "send its branch to GitHub: git push -u origin worktree-scroll",
+			"prfrom:worktree-scroll": "ask for review: gh pr create --head worktree-scroll",
+			"pr_merge": "wait for the checks and an approval, then: gh pr merge 1"})

@@ -101,7 +101,7 @@ func _show_title() -> void:
 
 
 ## The chapter list comes in pages: the story, the shipping chapters, and the dungeon trials.
-const PAGES := [["THE STORY", 1, 12], ["SHIPPING", 13, 20], ["THE DUNGEON", 21, 32], ["THE DEEP RIDDLES", 33, 40], ["DEPLOY ACADEMY", 41, 44]]
+const PAGES := [["THE STORY", 1, 12], ["SHIPPING", 13, 20], ["THE DUNGEON", 21, 32], ["THE DEEP RIDDLES", 33, 40], ["DEPLOY ACADEMY", 41, 44], ["GIT + AI", 45, 48]]
 var _page := 0
 var _shown: Array = []
 
@@ -114,7 +114,9 @@ func _show_levels() -> void:
 		var n: int = int(l[0])
 		# Each part of the story has its own colour; the dungeon is torchlit stone.
 		var tint: Color = [Pal.GREEN, Pal.PURPLE, Pal.PURPLE, Pal.TEAL, Pal.BLUE, Pal.RED, Pal.LILAC, Pal.YELLOW, Pal.ORANGE, Pal.GOLD, Pal.SKY_BLUE, Pal.LILAC][(n - 1) % 12]
-		if n >= Levels.ACADEMY_FROM:
+		if n >= Levels.GUILD_FROM:
+			tint = [Pal.ORANGE, Pal.RUST, Pal.LILAC, Pal.GOLD][(n - Levels.GUILD_FROM) % 4]
+		elif n >= Levels.ACADEMY_FROM:
 			tint = [Pal.TEAL, Pal.GREEN, Pal.GOLD, Pal.SKY_BLUE][(n - Levels.ACADEMY_FROM) % 4]
 		elif n >= Levels.RIDDLES_FROM:
 			tint = Pal.PURPLE if n % 2 == 0 else Pal.TEAL
@@ -161,6 +163,8 @@ static func next_chapter() -> int:
 static func is_unlocked(id: int) -> bool:
 	if id > Levels.COUNT:
 		return false
+	if id >= Levels.GUILD_FROM:
+		return Save.best_stars(12 if id == Levels.GUILD_FROM else id - 1) > 0
 	if id >= Levels.ACADEMY_FROM:
 		return Save.best_stars(Levels.STORY if id == Levels.ACADEMY_FROM else id - 1) > 0
 	if id >= Levels.RIDDLES_FROM:
@@ -218,10 +222,11 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 	var id: int = l[0]
 	var cx := b.size.x * 0.5
 	var trial := id >= Levels.TRIALS_FROM
-	var academy := id >= Levels.ACADEMY_FROM
+	var guild := id >= Levels.GUILD_FROM
+	var academy := id >= Levels.ACADEMY_FROM and not guild
 	var riddle := id >= Levels.RIDDLES_FROM and not academy
-	PixelFont.draw_centered(b, cx, 4, "ACADEMY" if academy else "RIDDLE" if riddle else "TRIAL" if trial else "CHAPTER", Color(Pal.WHITE, 0.6) if not b.disabled else Pal.STONE_LIGHT)
-	PixelFont.draw_centered(b, cx, 13, str(id - Levels.ACADEMY_FROM + 1 if academy else id - Levels.RIDDLES_FROM + 1 if riddle else id - Levels.TRIALS_FROM + 1 if trial else id), Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 3, Pal.INK)
+	PixelFont.draw_centered(b, cx, 4, "GIT + AI" if guild else "ACADEMY" if academy else "RIDDLE" if riddle else "TRIAL" if trial else "CHAPTER", Color(Pal.WHITE, 0.6) if not b.disabled else Pal.STONE_LIGHT)
+	PixelFont.draw_centered(b, cx, 13, str(id - Levels.GUILD_FROM + 1 if guild else id - Levels.ACADEMY_FROM + 1 if academy else id - Levels.RIDDLES_FROM + 1 if riddle else id - Levels.TRIALS_FROM + 1 if trial else id), Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 3, Pal.INK)
 	# The name in at most two short lines: trials show their chapter's name, "THE" is dropped.
 	var name: String = l[1]
 	if trial and not riddle and not academy:
@@ -318,12 +323,12 @@ func _draw() -> void:
 			var info: String = _shown[i][2]
 			var lid: int = int(_shown[i][0])
 			if _buttons[i].disabled:
-				info = "finish chapter 20 to unlock" if lid == Levels.ACADEMY_FROM else "finish chapter 12 to unlock" if lid == Levels.RIDDLES_FROM else ("solve the riddle before" if lid > Levels.RIDDLES_FROM else "finish chapter %d to unlock" % (lid - Levels.TRIALS_FROM + 1 if lid >= Levels.TRIALS_FROM else lid - 1))
+				info = "finish chapter 12 to unlock" if lid == Levels.GUILD_FROM else "finish chapter 20 to unlock" if lid == Levels.ACADEMY_FROM else "finish chapter 12 to unlock" if lid == Levels.RIDDLES_FROM else ("solve the riddle before" if lid > Levels.RIDDLES_FROM else "finish chapter %d to unlock" % (lid - Levels.TRIALS_FROM + 1 if lid >= Levels.TRIALS_FROM else lid - 1))
 			var info_y := _buttons[_shown.size()].position.y - 13
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.57 - THE CHRONICLER SPEAKS", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.58 - THE FAMILIAR", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.

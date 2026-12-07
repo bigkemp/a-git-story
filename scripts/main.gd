@@ -126,7 +126,7 @@ var current_level := 1
 
 ## A chapter's storybook page first, then the level. 0 is the epilogue, then the level list.
 func play_story(id: int) -> void:
-	if id >= Levels.TRIALS_FROM and not id in [Levels.TRIALS_FROM, Levels.RIDDLES_FROM, Levels.ACADEMY_FROM]:
+	if id >= Levels.TRIALS_FROM and not id in [Levels.TRIALS_FROM, Levels.RIDDLES_FROM, Levels.ACADEMY_FROM, Levels.GUILD_FROM]:
 		start_level(id)
 		return
 	if id == 1 and not Save.get_flag("prologue_seen", false):

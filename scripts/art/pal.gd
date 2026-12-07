@@ -58,6 +58,9 @@ const COMMAND := {
 	"pr": LILAC,
 	"gh": LILAC,
 	"pr_merge": PURPLE,
+	"ai": Color("ff9a5c"),
+	"worktree": TEAL,
+	"worktree_remove": DUSK,
 }
 
 

@@ -14,7 +14,7 @@ extends RefCounted
 const PROJECT := "hello-world"
 const REMOTE_URL := "https://github.com/you/hello-world.git"
 const BRANCH := "main"
-const KNOWN_SUBCOMMANDS := ["init", "clone", "remote", "add", "commit", "push", "status", "log", "help", "branch", "checkout", "switch", "merge", "pull", "fetch", "reset", "restore", "rebase", "diff", "stash", "config", "rm", "mv", "tag", "revert", "cherry-pick", "show"]
+const KNOWN_SUBCOMMANDS := ["init", "clone", "remote", "add", "commit", "push", "status", "log", "help", "branch", "checkout", "switch", "merge", "pull", "fetch", "reset", "restore", "rebase", "diff", "stash", "config", "rm", "mv", "tag", "revert", "cherry-pick", "show", "worktree"]
 const LATER_LEVELS := ["rebase", "rm", "mv", "show"]
 const MARKER := "<<<<<<<"
 const DEFAULT_FILES := {
@@ -69,6 +69,14 @@ var gate_staging := false
 ## Repository secrets the deploy needs (names), and the ones set so far.
 var needs_secret := ""
 var secrets: Array = []
+## Git + AI: worktrees ({path: branch}), work the familiar (Claude Code) was asked to do, and what it did.
+var worktrees := {}
+var ai_tasks := {}
+var ai_edit := {}
+var ai_sessions: Array = []
+var ai_forks: Array = []
+var ai_edits := 0
+var reviewed: Array = []
 ## A file containing this word is "cursed": CI checks fail and the deployed realm breaks.
 const BUG := "CURSE"
 
@@ -155,6 +163,13 @@ func copy() -> GitRepo:
 	g.gate_staging = gate_staging
 	g.needs_secret = needs_secret
 	g.secrets = secrets.duplicate()
+	g.worktrees = worktrees.duplicate()
+	g.ai_tasks = ai_tasks.duplicate(true)
+	g.ai_edit = ai_edit.duplicate()
+	g.ai_sessions = ai_sessions.duplicate()
+	g.ai_forks = ai_forks.duplicate()
+	g.ai_edits = ai_edits
+	g.reviewed = reviewed.duplicate()
 	return g
 
 
@@ -195,6 +210,8 @@ func setup(s: Dictionary) -> void:
 		for f in c.files:
 			ltree[f] = c.files[f]
 		branches[lb] = _new_commit(c.msg, [branches[lb]], ltree)
+	ai_tasks = s.get("ai_tasks", {}).duplicate(true)
+	ai_edit = s.get("ai_edit", {}).duplicate()
 	gate_staging = s.get("gate_staging", false)
 	needs_secret = s.get("needs_secret", "")
 	for r in s.get("releases", []):
@@ -238,6 +255,15 @@ func run(line: String) -> Dictionary:
 		result.ok = _git(args.slice(1))
 	elif args[0] == "gh":
 		result.ok = _gh(args.slice(1))
+	elif args[0] == "claude":
+		result.ok = _claude(args.slice(1))
+	elif args[0].begins_with("/"):
+		_say("%s is typed inside a Claude Code session, not in the shell." % args[0], "hint")
+		if args[0] in ["/rewind", "/undo"]:
+			_say("/rewind undoes the familiar's edits within a session. For history that lasts, commit with git.", "hint")
+		elif args[0] == "/branch":
+			_say("/branch forks the session. From the shell: claude --continue --fork-session", "hint")
+		result.ok = false
 	else:
 		match args[0]:
 			"help":
@@ -505,8 +531,9 @@ func _git(args: Array) -> bool:
 		"merge":
 			return _merge(rest)
 		"diff":
-			_diff()
-			return true
+			return _diff_args(rest)
+		"worktree":
+			return _worktree(rest)
 		"revert":
 			return _revert(rest)
 		"reset":
@@ -1733,10 +1760,15 @@ func _pr_for(args: Array) -> Dictionary:
 	for i in range(prs.size() - 1, -1, -1):
 		if prs[i].head == head:
 			return prs[i]
+	# From main, with a PR opened for another branch (say, the familiar's): the newest open one.
+	for i in range(prs.size() - 1, -1, -1):
+		if prs[i].state == "open":
+			return prs[i]
 	return {}
 
 
 func _pr_create(args: Array) -> bool:
+	var pr_head := ""
 	var title := ""
 	var base := BRANCH
 	var i := 0
@@ -1748,22 +1780,26 @@ func _pr_create(args: Array) -> bool:
 		elif a in ["--base", "-B"] and i + 1 < args.size():
 			base = args[i + 1]
 			i += 1
+		elif a in ["--head", "-H"] and i + 1 < args.size():
+			pr_head = args[i + 1]
+			i += 1
 		i += 1
-	if head == base:
+	var hb := pr_head if pr_head != "" else head
+	if hb == base:
 		_say("must be on a branch named differently than \"%s\"" % base, "err")
 		_say("hint: make your changes on a branch: git switch -c <name>", "hint")
 		return false
-	var rt: int = remote_branches.get(head, 0)
+	var rt: int = remote_branches.get(hb, 0)
 	if rt == 0:
 		_say("aborted: you must first push the current branch to a remote, or use the --head flag", "err")
-		_say("hint: git push -u origin %s" % head, "hint")
+		_say("hint: git push -u origin %s" % hb, "hint")
 		return false
 	if is_ancestor(rt, remote_branches.get(base, 0)):
-		_say("pull request create failed: GraphQL: No commits between %s and %s" % [base, head], "err")
+		_say("pull request create failed: GraphQL: No commits between %s and %s" % [base, hb], "err")
 		return false
 	for p in prs:
-		if p.head == head and p.state == "open":
-			_say("a pull request for branch \"%s\" into branch \"%s\" already exists:" % [head, base], "err")
+		if p.head == hb and p.state == "open":
+			_say("a pull request for branch \"%s\" into branch \"%s\" already exists:" % [hb, base], "err")
 			_say("https://github.com/you/%s/pull/%d" % [PROJECT, p.num])
 			return false
 	if title == "":
@@ -1771,9 +1807,9 @@ func _pr_create(args: Array) -> bool:
 		title = commit_msg(rt)
 		_say("(no prompts here: the title comes from your commit, like --fill)", "hint")
 	var num := prs.size() + 1
-	prs.append({"num": num, "head": head, "base": base, "title": title, "state": "open", "checks": "pending", "approved": false})
+	prs.append({"num": num, "head": hb, "base": base, "title": title, "state": "open", "checks": "pending", "approved": false})
 	_say("")
-	_say("Creating pull request for %s into %s in you/%s" % [head, base, PROJECT])
+	_say("Creating pull request for %s into %s in you/%s" % [hb, base, PROJECT])
 	_say("")
 	_say("https://github.com/you/%s/pull/%d" % [PROJECT, num], "ok")
 	_builds.append({"kind": "pr_open", "num": num})
@@ -2158,3 +2194,210 @@ func _workflow(args: Array) -> bool:
 
 func deploy_healthy() -> bool:
 	return deployed != "" and remote_tags.has(deployed) and not cursed(remote_tags[deployed])
+
+
+# --- Git + AI: Claude Code and worktrees ---------------------------------------------------------
+
+const WT_DIR := ".claude/worktrees/"
+
+
+## claude [-w <name>] [--continue|-c] [--resume|-r] [--fork-session] ["prompt"]
+## The familiar works in its own worktree (on branch worktree-<name>) or right in your folder.
+func _claude(args: Array) -> bool:
+	var name := ""
+	var fork := false
+	var cont := false
+	var i := 0
+	while i < args.size():
+		var a: String = args[i]
+		if a in ["-w", "--worktree"]:
+			if i + 1 < args.size() and not str(args[i + 1]).begins_with("-"):
+				name = args[i + 1]
+				i += 1
+			else:
+				name = "bright-running-fox"
+		elif a in ["-c", "--continue", "-r", "--resume"]:
+			cont = true
+		elif a == "--fork-session":
+			fork = true
+		elif a in ["-v", "--version"]:
+			_say("2.1 (Claude Code)")
+			return true
+		elif a in ["-h", "--help"]:
+			_say("usage: claude [-w <name>] [-c] [--fork-session] [prompt]")
+			_say("  -w, --worktree <name>   work in .claude/worktrees/<name> on branch worktree-<name>")
+			_say("  -c, --continue          continue the last conversation")
+			_say("  --fork-session          with -c or -r: start a new session from it, the old one stays")
+			return true
+		i += 1
+	if not initialized:
+		_say("Error: Can only use --worktree in a git repository" if name != "" else "(the familiar needs a journal to work in: git init first)", "err")
+		return false
+	if fork and not cont:
+		_say("Error: --fork-session can only be used with --continue or --resume", "err")
+		return false
+	if cont and ai_sessions.is_empty():
+		_say("No conversation found to continue", "err")
+		_say("hint: start one first: claude -w <name>", "hint")
+		return false
+	if cont and not fork and name == "":
+		_say("(the familiar picks up where it left off. Nothing new was asked.)", "hint")
+		return true
+	_say("* Claude Code" + ("  (forked from the last session)" if fork else ""), "ok")
+	if name == "":
+		if fork:
+			_say("hint: a fork in the same folder would edit your files. Give it its own worktree: -w <name>", "hint")
+			return false
+		if ai_edit.is_empty():
+			_say("> The familiar looks around. Nothing to do here.", "out")
+			ai_sessions.append("")
+			return true
+		for f in ai_edit:
+			working[f] = ai_edit[f]
+			_say("  Edited %s" % f, "out")
+		ai_edits += 1
+		ai_sessions.append("")
+		_say("> Done. I changed your files but committed nothing.", "out")
+		_say("hint: read what it did with git diff. Keep it with git add + commit, or undo it with git restore .", "hint")
+		_builds.append({"kind": "ai", "where": ""})
+		return true
+	var path := WT_DIR + name
+	var br := "worktree-" + name
+	if worktrees.has(path):
+		_say("(reopening the worktree at %s, branch %s)" % [path, br], "hint")
+		return true
+	if branches.has(br):
+		_say("fatal: a branch named '%s' already exists" % br, "err")
+		return false
+	branches[br] = tip(BRANCH)
+	worktrees[path] = br
+	_say("Created worktree at %s on branch %s" % [path, br], "out")
+	var task: Dictionary = ai_tasks.get(name, {})
+	if task.is_empty():
+		_say("> The familiar waits in its room. (No quest for '%s' in this level.)" % name, "hint")
+	else:
+		var tree := _tree_of(tip(br)).duplicate()
+		for f in task.files:
+			tree[f] = task.files[f]
+			_say("  Edited %s" % f, "out")
+		branches[br] = _new_commit(task.msg, [tip(br)], tree)
+		_say("  Committed on %s: %s" % [br, task.msg], "out")
+		_say("> Done. Your own folder was never touched.", "out")
+	ai_sessions.append(name)
+	if fork:
+		ai_forks.append(name)
+	_say("hint: review it: git diff %s" % br, "hint")
+	_builds.append({"kind": "ai", "where": br})
+	return true
+
+
+func _worktree(args: Array) -> bool:
+	var sub: String = args[0] if not args.is_empty() else "list"
+	var rest: Array = args.slice(1)
+	match sub:
+		"list":
+			_say("/home/you/%s  %s [%s]" % [PROJECT, short_hash(tip(head)), head])
+			for p in worktrees:
+				_say("/home/you/%s/%s  %s [%s]" % [PROJECT, p, short_hash(tip(worktrees[p])), worktrees[p]])
+			return true
+		"add":
+			var newb := ""
+			var pos: Array = []
+			var i := 0
+			while i < rest.size():
+				if rest[i] in ["-b", "-B"] and i + 1 < rest.size():
+					newb = rest[i + 1]
+					i += 1
+				elif not str(rest[i]).begins_with("-"):
+					pos.append(rest[i])
+				i += 1
+			if pos.is_empty():
+				_say("usage: git worktree add <path> [-b <new-branch>] [<branch>]", "err")
+				return false
+			var path: String = str(pos[0]).trim_prefix("./")
+			if worktrees.has(path):
+				_say("fatal: '%s' already exists" % path, "err")
+				return false
+			var br: String = newb if newb != "" else (pos[1] if pos.size() > 1 else path.get_file())
+			if newb != "":
+				if branches.has(newb):
+					_say("fatal: a branch named '%s' already exists" % newb, "err")
+					return false
+				branches[newb] = tip(head)
+			elif not branches.has(br):
+				branches[br] = tip(head)
+			elif br == head or worktrees.values().has(br):
+				_say("fatal: '%s' is already used by a worktree" % br, "err")
+				return false
+			worktrees[path] = br
+			_say("Preparing worktree (checking out '%s')" % br)
+			_say("HEAD is now at %s %s" % [short_hash(tip(br)), commit_msg(tip(br))])
+			_builds.append({"kind": "worktree", "where": br})
+			return true
+		"remove", "prune":
+			if sub == "prune":
+				return true
+			var target := ""
+			for a in rest:
+				if not str(a).begins_with("-"):
+					target = str(a).trim_prefix("./").trim_suffix("/")
+			var found := ""
+			for p in worktrees:
+				if p == target or p.get_file() == target or (target != "" and p.ends_with("/" + target)):
+					found = p
+			if found == "":
+				_say("fatal: '%s' is not a working tree" % target, "err")
+				if not worktrees.is_empty():
+					_say("hint: see them with git worktree list", "hint")
+				return false
+			var gone: String = worktrees[found]
+			worktrees.erase(found)
+			_say("(removed %s. The branch %s stays, with all its commits.)" % [found, gone], "ok")
+			_builds.append({"kind": "worktree_remove", "where": gone})
+			return true
+	_say("usage: git worktree (add | list | remove | prune)", "err")
+	return false
+
+
+## git diff, or git diff <branch> / git diff main..<branch> / git diff main <branch>: what changes.
+func _diff_args(args: Array) -> bool:
+	var pos: Array = args.filter(func(a): return not str(a).begins_with("-"))
+	if pos.is_empty():
+		_diff()
+		return true
+	var a_rev := head
+	var b_rev: String = pos[0]
+	if b_rev.contains(".."):
+		a_rev = b_rev.get_slice("..", 0).trim_suffix(".")
+		b_rev = b_rev.get_slice("..", 1).trim_prefix(".")
+		if a_rev == "":
+			a_rev = head
+	elif pos.size() > 1:
+		a_rev = pos[0]
+		b_rev = pos[1]
+	var a_id := resolve(a_rev)
+	var b_id := resolve(b_rev)
+	if a_id == 0 or b_id == 0:
+		_say("fatal: ambiguous argument '%s': unknown revision" % (a_rev if a_id == 0 else b_rev), "err")
+		return false
+	var ta := _tree_of(a_id)
+	var tb := _tree_of(b_id)
+	var any := false
+	for f in _all_names([ta, tb]):
+		if ta.get(f) == tb.get(f):
+			continue
+		any = true
+		_say("diff --git a/%s b/%s" % [f, f], "hint")
+		if ta.has(f):
+			for l in str(ta[f]).strip_edges().split("\n"):
+				_say("-" + l, "err")
+		if tb.has(f):
+			for l in str(tb[f]).strip_edges().split("\n"):
+				_say("+" + l, "ok")
+	if not any:
+		_say("(no differences)", "hint")
+	elif cursed(b_id) and not cursed(a_id):
+		_say("hint: careful, %s carries the curse. Don't merge it." % b_rev, "hint")
+	if branches.has(b_rev) and not b_rev in reviewed:
+		reviewed.append(b_rev)
+	return true

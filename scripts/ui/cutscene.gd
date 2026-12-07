@@ -477,6 +477,19 @@ func _scene(r: Rect2) -> void:
 					draw_rect(Rect2(gx + 4 + i * 8, ground - 66, 5, 5), Color(Pal.LILAC, a))
 			_hero(Vector2(mid - 60, ground), "", "idle")
 			_friend_at(Vector2(mid + 60, ground), "MIRA", true)
+		45, 46, 47, 48:
+			# The guild: the familiar, a spark of orange light, and the rooms it works in.
+			for d in 2:
+				var dx := mid + 14 + d * 56
+				draw_rect(Rect2(dx - 13, ground - 40, 26, 40), Pal.INK)
+				draw_rect(Rect2(dx - 12, ground - 39, 24, 39), Pal.WOOD_DARK)
+				draw_rect(Rect2(dx - 9, ground - 34, 18, 34), Color(Pal.ORANGE, 0.25 + 0.15 * sin(_time * 2.0 + d)))
+				draw_rect(Rect2(dx + 5, ground - 18, 2, 2), Pal.GOLD)
+				PixelFont.draw_centered(self, dx, ground - 50, "I" if d == 0 else "II", Pal.GOLD, 1, Pal.INK)
+			_familiar(Vector2(mid - 20, ground - 34 + bob * 2.0))
+			_hero(Vector2(mid - 60, ground), "", "idle")
+			if chapter >= 47:
+				_familiar(Vector2(mid + 70, ground - 52 + bob), 0.6)
 		41, 42, 43, 44:
 			# The academy: two portals, a small test realm and the great one.
 			_portal(Vector2(mid - 10, ground - 30), Pal.TEAL)
@@ -645,3 +658,17 @@ func _chronicler(at: Vector2, a: float, talking: bool) -> void:
 	draw_rect(Rect2(orb - Vector2(2, 2), Vector2(1, 1)), Color(Pal.WHITE, a))
 	draw_rect(Rect2(c.x - 9, f.end.y - 3, 4, 2), Color(Pal.PAPER_SHADE, a))
 	draw_rect(Rect2(c.x + 5, f.end.y - 3, 4, 2), Color(Pal.PAPER_SHADE, a))
+
+
+## The familiar: a small spirit of orange light with eight soft rays, bobbing and turning.
+func _familiar(at: Vector2, a: float = 1.0) -> void:
+	var c := Color("ff9a5c")
+	for r in [12, 8]:
+		draw_circle(at, r, Color(c, 0.08 * a))
+	for i in 8:
+		var ang := _time * 0.6 + TAU * float(i) / 8.0
+		var tip := at + Vector2(cos(ang), sin(ang)) * (7.0 + 1.5 * sin(_time * 4.0 + i))
+		draw_line(at, tip.round(), Color(c, a), 2.0)
+	draw_circle(at, 3, Color(Pal.PAPER, a))
+	draw_rect(Rect2(at.x - 2, at.y - 1, 1, 1), Color(Pal.INK, a))
+	draw_rect(Rect2(at.x + 1, at.y - 1, 1, 1), Color(Pal.INK, a))

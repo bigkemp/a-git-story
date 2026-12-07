@@ -662,6 +662,79 @@ const LINES := {
 		},
 		"win": "From an empty journal to a realm you can ship to safely. You are a keeper of releases now.",
 	},
+	45: {
+		"chapter": "GIT + AI 1 - THE FAMILIAR'S ROOM",
+		"intro": [
+			"The keepers have a new helper: a familiar, a spirit that writes spells as fast as you can ask for them.",
+			"It is quick, and it is sometimes wrong. So it never works in your journal. It gets a room of its own.",
+		],
+		"steps": {
+			"aiwork:lantern": [
+				"Summon the familiar into a room of its own, and ask it for a lantern.",
+				"In its own room, on its own branch, the familiar wrote a lantern. Your pages are untouched.",
+				"Run claude with -w lantern: a worktree named lantern, on branch worktree-lantern.",
+			],
+			"reviewed:worktree-lantern": [
+				"Never trust a spell you haven't read. See what changed in its room.",
+				"One new page: a lantern. No curse. It looks good.",
+				"git diff worktree-lantern.",
+			],
+			"merge:worktree-lantern": ["Bring the familiar's work home to your main tale.", "The lantern lights the main path.", "Merge worktree-lantern."],
+			"wtgone:lantern": ["Close the familiar's room. Its branch stays in the journal.", "The room is gone, the lantern stays.", "git worktree remove .claude/worktrees/lantern."],
+		},
+		"win": "A room of its own, then your review, then a merge. That's how you work with a familiar.",
+	},
+	46: {
+		"chapter": "GIT + AI 2 - CHECKPOINTS",
+		"intro": [
+			"You've drawn a new map, and it isn't sealed yet. The familiar wants to help, right here in your folder.",
+			"Seal your own work first. A sealed page is a place you can always come back to.",
+		],
+		"steps": {
+			"grew:main": ["Seal your map as a checkpoint before anyone else touches it.", "Checkpoint sealed. Whatever happens next, this page is safe.", "Add everything, then commit with a message like checkpoint."],
+			"aiedit:main": ["Now let the familiar work, right here in your folder.", "It worked fast. Maybe too fast.", "Run claude with no worktree."],
+			"aiclean:main": [
+				"Read what it changed. If it's wrong, throw it all back to your checkpoint.",
+				"Every cursed line is gone. Your checkpoint was waiting.",
+				"git diff shows the curse. git restore . throws away everything since the checkpoint.",
+			],
+			"synced:main": ["Send your checkpoint to the Library.", "Safe on GitHub too.", "Push."],
+		},
+		"win": "Commit before you let the familiar loose. A checkpoint turns any mess into one undo.",
+	},
+	47: {
+		"chapter": "GIT + AI 3 - TWO FUTURES",
+		"intro": [
+			"The gorge has no way across. There are two ideas: a ladder, or a bridge.",
+			"You don't have to choose blind. Fork the familiar's thought, and let each idea grow in its own room.",
+		],
+		"steps": {
+			"aiwork:ladder": ["Ask the familiar for the first idea, in a room of its own.", "A ladder, in room ladder.", "claude -w ladder."],
+			"aifork:bridge": [
+				"Fork its thought: the same memory, a new path, a second room.",
+				"The forked familiar built a bridge in room bridge. The first one still has its ladder.",
+				"claude --continue --fork-session -w bridge.",
+			],
+			"reviewed:worktree-bridge": ["Compare the two futures before you pick.", "The ladder carries a curse. The bridge is sound.", "git diff each branch: worktree-ladder, then worktree-bridge."],
+			"merge:worktree-bridge": ["Bring home only the good future.", "The bridge joins the main tale.", "Merge worktree-bridge."],
+			"uncursed:main": ["The curse came home with it. Undo that merge.", "The tale is clean again.", "git reset --hard HEAD~1, then merge the bridge."],
+		},
+		"win": "Two futures, two rooms, one merge. Forking costs nothing. Merging the wrong one costs a lot.",
+	},
+	48: {
+		"chapter": "GIT + AI 4 - THE FAMILIAR'S PROPOSAL",
+		"intro": [
+			"The main tale is guarded now. Nobody writes in it directly, not you, and not your familiar.",
+			"The familiar's work goes to the council as a proposal, and the wardens test it like anyone else's.",
+		],
+		"steps": {
+			"aiwork:scroll": ["Let the familiar mend the torn scroll, in its own room.", "Mended, on branch worktree-scroll.", "claude -w scroll."],
+			"synced:worktree-scroll": ["Send its branch up to the Library.", "The familiar's branch is on GitHub.", "git push -u origin worktree-scroll."],
+			"prfrom:worktree-scroll": ["Propose it to the council.", "Proposal opened. The wardens are testing it.", "gh pr create --head worktree-scroll."],
+			"pr_merge": ["When the wardens pass it and the council approves, merge it.", "The familiar's work joins the tale, reviewed like everyone's.", "gh pr merge 1."],
+		},
+		"win": "Your familiar writes fast, git keeps it honest, and the council reviews it all. You are a guild master now.",
+	},
 }
 
 

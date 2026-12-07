@@ -84,7 +84,7 @@ func _ready() -> void:
 	backdrop.dungeon = def.get("dungeon", false) or def.get("dark", false)
 	# The sky changes as the tale goes on: dusk, aurora nights, a storm, dawn, then the ember sky.
 	var ch := int(def.id)
-	backdrop.mood = "dawn" if def.get("academy", false) else "" if ch <= 4 else ("aurora" if ch <= 8 else ("storm" if ch <= 12 else ("dawn" if ch <= 16 else "ember")))
+	backdrop.mood = "aurora" if def.get("guild", false) else "dawn" if def.get("academy", false) else "" if ch <= 4 else ("aurora" if ch <= 8 else ("storm" if ch <= 12 else ("dawn" if ch <= 16 else "ember")))
 	bg_layer.add_child(backdrop)
 
 	decor = Decor.new()
@@ -252,6 +252,8 @@ var _spells := 0
 
 static func _is_spell(words: Array) -> bool:
 	if words.is_empty() or words[0] in ["hint", "clear", "help", "ls", "cat", "pwd"]:
+		return false
+	if words.size() >= 2 and words[0] == "git" and words[1] == "worktree" and (words.size() == 2 or words[2] == "list"):
 		return false
 	if words.size() >= 2 and words[0] == "git" and words[1] in ["status", "log", "show", "diff", "help", "remote"]:
 		return words[1] == "remote" and words.size() > 2
@@ -441,6 +443,20 @@ func _step_check(step: String) -> bool:
 				return br in repo.releases
 			"secret":
 				return br in repo.secrets
+			"aiwork":
+				return br in repo.ai_sessions
+			"aifork":
+				return br in repo.ai_forks
+			"reviewed":
+				return br in repo.reviewed
+			"wtgone":
+				return br in repo.ai_sessions and not repo.worktrees.has(GitRepo.WT_DIR + br)
+			"aiedit":
+				return repo.ai_edits > 0
+			"aiclean":
+				return repo.ai_edits > 0 and repo._local_changes().is_empty()
+			"prfrom":
+				return repo.prs.any(func(pr): return pr.head == br)
 	if step == "clean":
 		return repo._local_changes().is_empty() and repo.untracked_files().is_empty()
 	if step.begins_with("merge:"):
@@ -714,7 +730,7 @@ func _close_after_build() -> void:
 
 func _builds_piece(builds: Array) -> bool:
 	for b in builds:
-		if b.kind in ["init", "clone", "remote", "add", "commit", "push", "pr_merge", "revert", "reset", "stash", "stash_pop", "unstage", "edit", "merge"]:
+		if b.kind in ["init", "clone", "remote", "add", "commit", "push", "pr_merge", "revert", "reset", "stash", "stash_pop", "unstage", "edit", "merge", "ai", "worktree_remove"]:
 			return true
 	return false
 
@@ -724,6 +740,8 @@ func _station_for(words: Array[String]) -> int:
 		return -1
 	if words[0] == "gh":
 		return def.stations.get("gh", -1)
+	if words[0] == "claude":
+		return def.stations.get("claude", -1)
 	if words[0] != "git":
 		return -1
 	var sub: String = words[1]

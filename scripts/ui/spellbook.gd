@@ -34,6 +34,10 @@ const SPELLS := [
 	[20, "hotfix branch", "Mend it fast", "Branch, fix, merge, tag, release, deploy."],
 	[41, "-f env=staging", "The test realm first", "Deploy to staging before production."],
 	[43, "gh secret set", "Keys in the vault", "Stores a secret the workflow can read."],
+	[45, "claude -w", "The familiar's room", "Runs Claude Code in its own git worktree and branch."],
+	[45, "git worktree", "Rooms of the journal", "Extra checkouts of one repo: list, add, remove."],
+	[46, "git restore .", "Back to the checkpoint", "Throws away every uncommitted change, AI ones too."],
+	[47, "--fork-session", "Two futures", "With claude -c: a new session from the old one's memory."],
 ]
 
 ## Opened over a paused level: no backdrop of its own, a darker veil instead.
@@ -121,6 +125,12 @@ static func spell_for(line: String) -> String:
 		return "-f env=staging"
 	if "version=" in l and "deploy" in l:
 		return "deploy -f version="
+	if "--fork-session" in l:
+		return "--fork-session"
+	if l.begins_with("claude") and ("-w" in l or "--worktree" in l):
+		return "claude -w"
+	if l == "git restore .":
+		return "git restore ."
 	for s in SPELLS:
 		var name: String = s[1]
 		if not (name.begins_with("git ") or name.begins_with("gh ")):

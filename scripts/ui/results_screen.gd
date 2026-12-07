@@ -52,7 +52,9 @@ func share_text() -> String:
 	var stars: int = result.get("stars", 0)
 	var t: float = result.get("time", 0.0)
 	var where := "Chapter %d" % lv
-	if lv >= Levels.ACADEMY_FROM:
+	if lv >= Levels.GUILD_FROM:
+		where = "Git + AI %d" % (lv - Levels.GUILD_FROM + 1)
+	elif lv >= Levels.ACADEMY_FROM:
 		where = "Academy %d" % (lv - Levels.ACADEMY_FROM + 1)
 	elif lv >= Levels.RIDDLES_FROM:
 		where = "Riddle %d" % (lv - Levels.RIDDLES_FROM + 1)
@@ -159,7 +161,7 @@ func _draw() -> void:
 		draw_texture_rect(tex, Rect2(center - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, c)
 	var y := panel.position.y + 66
 	var lv: int = result.get("level", 1)
-	var kind := "ACADEMY %d" % (lv - Levels.ACADEMY_FROM + 1) if lv >= Levels.ACADEMY_FROM else "RIDDLE %d" % (lv - Levels.RIDDLES_FROM + 1) if lv >= Levels.RIDDLES_FROM else ("TRIAL %d" % (lv - Levels.TRIALS_FROM + 1) if lv >= Levels.TRIALS_FROM else "CHAPTER %d" % lv)
+	var kind := "GIT + AI %d" % (lv - Levels.GUILD_FROM + 1) if lv >= Levels.GUILD_FROM else "ACADEMY %d" % (lv - Levels.ACADEMY_FROM + 1) if lv >= Levels.ACADEMY_FROM else "RIDDLE %d" % (lv - Levels.RIDDLES_FROM + 1) if lv >= Levels.RIDDLES_FROM else ("TRIAL %d" % (lv - Levels.TRIALS_FROM + 1) if lv >= Levels.TRIALS_FROM else "CHAPTER %d" % lv)
 	var rows := [
 		[kind, result.get("name", ""), Pal.GOLD],
 		["TIME", ("NEW RECORD!  " if result.get("record", false) else "") + "%d:%02d" % [int(result.get("time", 0.0)) / 60, int(result.get("time", 0.0)) % 60], Pal.YELLOW if result.get("record", false) else Pal.PAPER],

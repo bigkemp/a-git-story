@@ -56,6 +56,8 @@ func _draw() -> void:
 	_goal_star()
 	for f in def.get("friends", []):
 		_friend(f[0], f[1])
+	if def.get("guild", false):
+		_familiar_spark()
 
 
 ## The main road on the valley floor: a faint dashed line under the gap, showing where the main
@@ -437,3 +439,20 @@ func _say_line(name: String, x: float, bottom: float) -> void:
 	draw_rect(Rect2(x - 1, box.end.y + 2, 1, 1), Pal.INK)
 	for i in rows.size():
 		PixelFont.draw(self, Vector2(box.position.x + 4, box.position.y + 2 + i * 9), rows[i], Pal.SOIL)
+
+
+## In the guild, the familiar floats at the wizard's shoulder: a spark of orange light.
+var _fam := Vector2.ZERO
+
+
+func _familiar_spark() -> void:
+	var want := level.player.position + Vector2(-14.0 * level.player.facing, -30.0 + sin(_time * 2.5) * 3.0)
+	_fam = want if _fam == Vector2.ZERO else _fam.lerp(want, 0.08)
+	var at := _fam.round()
+	var c := Color("ff9a5c")
+	draw_circle(at, 7, Color(c, 0.10))
+	for i in 8:
+		var ang := _time * 0.8 + TAU * float(i) / 8.0
+		var tip := at + Vector2(cos(ang), sin(ang)) * (4.0 + sin(_time * 5.0 + i))
+		draw_line(at, tip.round(), c, 1.0)
+	draw_rect(Rect2(at.x - 1, at.y - 1, 3, 3), Pal.PAPER)
