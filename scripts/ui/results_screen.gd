@@ -31,6 +31,9 @@ func _ready() -> void:
 	var back := PixelButton.new("LEVELS", Pal.ORANGE, 1)
 	back.pressed.connect(func(): menu.emit())
 	_buttons.append(back)
+	var share := PixelButton.new("SHARE", Pal.LILAC, 1)
+	share.pressed.connect(_share)
+	_buttons.append(share)
 	for b in _buttons:
 		b.size = Vector2(90, 18)
 		add_child(b)
@@ -38,6 +41,35 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	_buttons[0].grab_focus.call_deferred()
 	Sfx.play("win")
+
+
+var _shared_t := 0.0
+
+
+## Your result as a line of text: the phone's share sheet where there is one, else the clipboard.
+func share_text() -> String:
+	var lv: int = result.get("level", 1)
+	var stars: int = result.get("stars", 0)
+	var t: float = result.get("time", 0.0)
+	var where := "Chapter %d" % lv
+	if lv >= Levels.ACADEMY_FROM:
+		where = "Academy %d" % (lv - Levels.ACADEMY_FROM + 1)
+	elif lv >= Levels.RIDDLES_FROM:
+		where = "Riddle %d" % (lv - Levels.RIDDLES_FROM + 1)
+	elif lv >= Levels.TRIALS_FROM:
+		where = "Dungeon trial %d" % (lv - Levels.TRIALS_FROM + 1)
+	return "A Git Story - %s, %s: %s%s in %d:%02d. Learning git, one spell at a time." % [
+		where, str(result.get("name", "")).capitalize(), "★".repeat(stars), "☆".repeat(3 - stars), int(t) / 60, int(t) % 60]
+
+
+func _share() -> void:
+	var text := share_text()
+	DisplayServer.clipboard_set(text)
+	if OS.has_feature("web"):
+		var js := JSON.stringify(text)
+		JavaScriptBridge.eval("(navigator.share ? navigator.share({text: %s}) : navigator.clipboard.writeText(%s)).catch(function(){})" % [js, js], true)
+	_shared_t = 2.0
+	Sfx.play("click")
 
 
 func _layout() -> void:
@@ -61,6 +93,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_shared_t = maxf(0.0, _shared_t - delta)
 	queue_redraw()
 
 
@@ -176,6 +209,10 @@ func _draw() -> void:
 		for l in _wrap(rule, max_chars):
 			PixelFont.draw_centered(self, cx, y, l, Color(Pal.DUSK, 0.9))
 			y += 10
+	if _shared_t > 0.0:
+		var b: PixelButton = _buttons[-1]
+		var msg := "SHARED!" if OS.has_feature("web") else "COPIED!"
+		_draw_shared(b, msg)
 
 
 static func _wrap(text: String, n: int) -> Array:
@@ -190,3 +227,9 @@ static func _wrap(text: String, n: int) -> Array:
 	if line != "":
 		out.append(line)
 	return out
+
+
+func _draw_shared(b: PixelButton, msg: String) -> void:
+	var a := minf(1.0, _shared_t * 2.0)
+	var at := b.position + Vector2(b.size.x * 0.5, -10 - (2.0 - _shared_t) * 4.0)
+	PixelFont.draw_centered(self, at.x, at.y, msg, Color(Pal.YELLOW, a), 1, Pal.INK)
