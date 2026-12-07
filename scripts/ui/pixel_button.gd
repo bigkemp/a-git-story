@@ -56,20 +56,44 @@ func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var lit := (_hover or has_focus()) and not disabled
 	var off := Vector2(0, 2) if _down else Vector2.ZERO
-	# A chunky coloured key: drop shadow, dark base, accent face with a lit top and a shaded lip.
-	draw_rect(Rect2(r.position + Vector2(0, 3), r.size), Pal.INK)
+	# A carved plaque: chamfered ink outline, a banded face in the accent colour, a bevel,
+	# gold rivets in the corners and little diamond tips on the sides.
+	_chamfer(Rect2(r.position + Vector2(0, 3), r.size - Vector2(0, 1)), Color(Pal.INK, 0.9), 2)
 	var face := Rect2(r.position + off, r.size - Vector2(0, 2))
-	draw_rect(face.grow(1), Pal.INK)
+	_chamfer(face.grow(1), Pal.INK, 2)
 	var base := Pal.STONE if disabled else Pal.shade(accent, 0.25)
-	draw_rect(face, base)
+	_chamfer(face, base, 2)
 	var top := Rect2(face.position, face.size - Vector2(0, 3))
 	var fill := Pal.STONE_HI if disabled else Pal.shade(accent, 0.62 if lit else 0.48)
-	draw_rect(top, fill)
-	draw_rect(Rect2(top.position, Vector2(top.size.x, 1)), Pal.light(fill, 0.35 if lit else 0.2))
-	draw_rect(Rect2(top.position, Vector2(1, top.size.y)), Pal.light(fill, 0.15))
+	var hi := Pal.light(fill, 0.12)
+	var bands := 4
+	for i in bands:
+		var y0: float = top.position.y + floor(top.size.y * i / bands)
+		var y1: float = top.position.y + floor(top.size.y * (i + 1) / bands)
+		var c := hi.lerp(fill, i / float(bands - 1))
+		var inset := 2.0 if i == 0 else 0.0
+		draw_rect(Rect2(top.position.x + inset, y0, top.size.x - inset * 2, y1 - y0), c)
+	draw_rect(Rect2(top.position.x + 2, top.position.y, top.size.x - 4, 1), Pal.light(fill, 0.4 if lit else 0.25))
+	draw_rect(Rect2(top.position.x + 1, top.end.y - 1, top.size.x - 2, 1), Pal.shade(fill, 0.2))
+	draw_rect(Rect2(top.position.x, top.position.y + 2, 1, top.size.y - 3), Pal.light(fill, 0.15))
 	if not disabled:
-		for c in [top.position + Vector2(1, 1), Vector2(top.end.x - 2, top.position.y + 1)]:
-			draw_rect(Rect2(c, Vector2(1, 1)), Pal.light(accent, 0.5))
+		var gold := Pal.GOLD if lit else Pal.shade(Pal.GOLD, 0.15)
+		for c in [top.position + Vector2(2, 2), Vector2(top.end.x - 4, top.position.y + 2)]:
+			if top.size.y >= 10 and top.size.x >= 30:
+				draw_rect(Rect2(c, Vector2(2, 2)), Pal.INK)
+				draw_rect(Rect2(c, Vector2(1, 1)), gold)
+		if top.size.y >= 10:
+			var my: float = round(face.position.y + face.size.y * 0.5) - 1
+			for side in [face.position.x - 1, face.end.x]:
+				draw_rect(Rect2(side - 1, my - 1, 3, 3), Pal.INK)
+				draw_rect(Rect2(side, my, 1, 1), gold)
+		if lit:
+			# A sheen that sweeps across while hovered or focused.
+			var sweep := fposmod(Time.get_ticks_msec() / 900.0, 1.6) - 0.3
+			var sx := top.position.x + sweep * top.size.x
+			if sx > top.position.x + 2 and sx < top.end.x - 6:
+				draw_rect(Rect2(sx, top.position.y + 1, 2, top.size.y - 2), Color(Pal.WHITE, 0.18))
+				draw_rect(Rect2(sx + 3, top.position.y + 1, 1, top.size.y - 2), Color(Pal.WHITE, 0.1))
 	var col := Pal.STONE_LIGHT if disabled else Pal.WHITE
 	var ty: float = top.position.y + round((top.size.y - PixelFont.height(text_scale)) * 0.5) + text_scale
 	PixelFont.draw_centered(self, top.position.x + top.size.x * 0.5, ty, text, col, text_scale, Pal.INK)
@@ -79,3 +103,18 @@ func _draw() -> void:
 		queue_redraw()
 	if extra_draw.is_valid():
 		extra_draw.call(self)
+
+
+## A rectangle with its corners cut by c pixels, for a carved look.
+func _chamfer(r: Rect2, col: Color, c: int) -> void:
+	if r.size.x <= c * 2 or r.size.y <= c * 2:
+		draw_rect(r, col)
+		return
+	draw_rect(Rect2(r.position.x + c, r.position.y, r.size.x - c * 2, r.size.y), col)
+	draw_rect(Rect2(r.position.x, r.position.y + c, c, r.size.y - c * 2), col)
+	draw_rect(Rect2(r.end.x - c, r.position.y + c, c, r.size.y - c * 2), col)
+	if c >= 2:
+		draw_rect(Rect2(r.position.x + 1, r.position.y + 1, 1, 1), col)
+		draw_rect(Rect2(r.end.x - 2, r.position.y + 1, 1, 1), col)
+		draw_rect(Rect2(r.position.x + 1, r.end.y - 2, 1, 1), col)
+		draw_rect(Rect2(r.end.x - 2, r.end.y - 2, 1, 1), col)

@@ -150,17 +150,26 @@ func _draw_narrator(w: float, idle: bool = false) -> void:
 	draw_rect(box, Color(Pal.PAPER, a))
 	draw_rect(Rect2(box.position, Vector2(box.size.x, 1)), Color(Pal.WHITE, 0.6 * a))
 	draw_rect(Rect2(box.position.x, box.end.y - 2, box.size.x, 2), Color(Pal.PAPER_SHADE, a))
-	# The narrator's face: a little old monitor that blinks while it talks.
-	var ic := Rect2(box.position.x + 4, box.position.y + 3, 15, 12)
-	draw_rect(ic.grow(1), Color(Pal.INK, a))
-	draw_rect(ic, Color(Pal.STONE_HI, a))
-	var scr := ic.grow(-2)
-	draw_rect(scr, Color(Pal.NAVY, a))
-	var talking := shown < line.length() and int(_time * 10.0) % 2 == 0
-	draw_rect(Rect2(scr.position + Vector2(2, 2), Vector2(2, 2)), Color(Pal.GREEN, a))
-	draw_rect(Rect2(scr.position + Vector2(7, 2), Vector2(2, 2)), Color(Pal.GREEN, a))
-	draw_rect(Rect2(scr.position + Vector2(3, 6 if talking else 7), Vector2(5, 2 if talking else 1)), Color(Pal.GREEN, a))
-	draw_rect(Rect2(ic.position.x + 5, ic.end.y + 1, 5, 2), Color(Pal.INK, a))
+	# Rolled scroll ends on both sides.
+	for sx in [box.position.x - 2, box.end.x - 1]:
+		draw_rect(Rect2(sx - 1, box.position.y - 2, 4, box.size.y + 4), Color(Pal.INK, a))
+		draw_rect(Rect2(sx, box.position.y - 1, 2, box.size.y + 2), Color(Pal.PAPER_SHADE, a))
+		draw_rect(Rect2(sx, box.position.y - 1, 1, box.size.y + 2), Color(Pal.WHITE, 0.5 * a))
+	# The narrator: a crystal ball on a little stand, swirling brighter while it speaks.
+	var talking := shown < line.length()
+	var orb := Vector2(box.position.x + 11, box.position.y + 9)
+	var glow := 0.5 + 0.5 * sin(_time * (9.0 if talking else 2.0))
+	draw_circle(orb, 7.5, Color(Pal.INK, a))
+	draw_circle(orb, 6.5, Color(Pal.NAVY, a))
+	draw_circle(orb, 5.0, Color(Pal.PURPLE.lerp(Pal.SKY_BLUE, glow), a * (0.55 + 0.35 * glow)))
+	var sw := _time * (5.0 if talking else 1.5)
+	for k in 3:
+		var ang := sw + k * TAU / 3.0
+		draw_rect(Rect2(orb + Vector2(cos(ang), sin(ang)) * 3.0 - Vector2(0.5, 0.5), Vector2(1, 1)), Color(Pal.WHITE, a * 0.8))
+	draw_rect(Rect2(orb + Vector2(-3, -4), Vector2(2, 1)), Color(Pal.WHITE, a * 0.7))
+	draw_rect(Rect2(orb.x - 5, orb.y + 6, 10, 3), Color(Pal.INK, a))
+	draw_rect(Rect2(orb.x - 4, orb.y + 6, 8, 2), Color(Pal.WOOD, a))
+	draw_rect(Rect2(orb.x - 4, orb.y + 6, 8, 1), Color(Pal.GOLD, a))
 	# The words, typing out.
 	var x := box.position.x + icon_w + 2
 	var y := box.position.y + 5
@@ -389,12 +398,25 @@ func _draw_status(w: float) -> void:
 
 
 func _panel(r: Rect2) -> void:
+	# Dark leather, banded, with a bevel and gold corner brackets like a bound grimoire.
 	draw_rect(Rect2(r.position + Vector2(0, 2), r.size), Pal.INK)
 	draw_rect(r.grow(1), Pal.INK)
-	draw_rect(r, Color(Pal.SOIL, 0.94))
-	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Pal.STONE_LIGHT)
+	var top := Color("2a201c")
+	var low := Color("1a1412")
+	for i in 3:
+		var y0: float = r.position.y + floor(r.size.y * i / 3.0)
+		var y1: float = r.position.y + floor(r.size.y * (i + 1) / 3.0)
+		draw_rect(Rect2(r.position.x, y0, r.size.x, y1 - y0), Color(top.lerp(low, i / 2.0), 0.95))
+	draw_rect(Rect2(r.position.x + 1, r.position.y, r.size.x - 2, 1), Pal.STONE_LIGHT)
 	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Pal.VOID)
-	# Gold corner studs, like a bound book.
-	for c in [r.position, Vector2(r.end.x - 3, r.position.y), Vector2(r.position.x, r.end.y - 3), r.end - Vector2(3, 3)]:
-		draw_rect(Rect2(c, Vector2(3, 3)), Pal.WOOD_DARK)
-		draw_rect(Rect2(c + Vector2(1, 1), Vector2(1, 1)), Pal.GOLD)
+	draw_rect(Rect2(r.position.x + 2, r.position.y + 2, r.size.x - 4, 1), Color(Pal.GOLD, 0.12))
+	var g := Pal.shade(Pal.GOLD, 0.1)
+	var l := floorf(minf(5.0, r.size.y * 0.4))
+	draw_rect(Rect2(r.position.x, r.position.y, l, 1), g)
+	draw_rect(Rect2(r.position.x, r.position.y, 1, l), g)
+	draw_rect(Rect2(r.end.x - l, r.position.y, l, 1), g)
+	draw_rect(Rect2(r.end.x - 1, r.position.y, 1, l), g)
+	draw_rect(Rect2(r.position.x, r.end.y - 1, l, 1), g)
+	draw_rect(Rect2(r.position.x, r.end.y - l, 1, l), g)
+	draw_rect(Rect2(r.end.x - l, r.end.y - 1, l, 1), g)
+	draw_rect(Rect2(r.end.x - 1, r.end.y - l, 1, l), g)
