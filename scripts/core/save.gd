@@ -52,3 +52,12 @@ func learn(spell: String) -> bool:
 
 func knows(spell: String) -> bool:
 	return _cfg.get_value("spells", spell, false)
+
+
+func get_flag(key: String, default: Variant = 0) -> Variant:
+	return _cfg.get_value("flags", key, default)
+
+
+func set_flag(key: String, value: Variant) -> void:
+	_cfg.set_value("flags", key, value)
+	_cfg.save(PATH)

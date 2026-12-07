@@ -43,11 +43,26 @@ func _clear() -> void:
 func _show_title() -> void:
 	_mode = "title"
 	_clear()
-	var play := PixelButton.new("PLAY", Pal.GREEN, 2)
+	# With progress saved, the big button picks up the tale where you left it.
+	var next := next_chapter()
+	var play := PixelButton.new("CONTINUE" if next > 1 else "PLAY", Pal.GREEN, 2)
 	play.size = Vector2(110, 24)
-	play.pressed.connect(_show_levels)
+	if next > 1:
+		play.pressed.connect(func(): play_level.emit(next))
+		play.extra_draw = func(btn: PixelButton):
+			if btn.size.y < 30:
+				return
+			PixelFont.draw_right(btn, btn.size.x - 3, btn.size.y - 8, "CH %d" % next if next <= Levels.STORY else "#%d" % next, Color(Pal.WHITE, 0.7))
+	else:
+		play.pressed.connect(_show_levels)
 	add_child(play)
 	_buttons.append(play)
+	if next > 1:
+		var chapters := PixelButton.new("ALL CHAPTERS", Pal.GREEN.darkened(0.25), 1)
+		chapters.size = Vector2(110, 16)
+		chapters.pressed.connect(_show_levels)
+		add_child(chapters)
+		_buttons.append(chapters)
 	var party := PixelButton.new("PLAY TOGETHER (%d)" % Net.count() if Net.online() else "PLAY TOGETHER", Pal.LILAC, 1)
 	party.size = Vector2(110, 16)
 	party.pressed.connect(func(): play_together.emit())
@@ -56,6 +71,9 @@ func _show_title() -> void:
 	var book := PixelButton.new("SPELLBOOK", Pal.GOLD, 1)
 	book.size = Vector2(110, 16)
 	book.pressed.connect(func(): open_spellbook.emit())
+	if Spellbook.has_new():
+		book.extra_draw = func(btn: PixelButton):
+			PixelFont.draw_right(btn, btn.size.x - 4, btn.size.y * 0.5 - 4, "NEW", Pal.YELLOW, 1, Pal.INK)
 	add_child(book)
 	_buttons.append(book)
 	var sound := PixelButton.new("SOUND: ON" if not Sfx.muted else "SOUND: OFF", Pal.SKY_BLUE, 1)
@@ -132,6 +150,14 @@ func _show_levels() -> void:
 	_buttons[0].grab_focus.call_deferred()
 
 
+## The first unlocked level not yet won: the story first, then the rest. 1 with no progress.
+static func next_chapter() -> int:
+	for i in range(1, Levels.COUNT + 1):
+		if is_unlocked(i) and Save.best_stars(i) == 0:
+			return i
+	return 1
+
+
 static func is_unlocked(id: int) -> bool:
 	if id > Levels.COUNT:
 		return false
@@ -155,9 +181,11 @@ func _layout() -> void:
 				_buttons[i].size = Vector2(170, 26)
 				_buttons[i].position = Vector2(round(vp.x * 0.5 - 85), round(vp.y * 0.5 + 2 + i * 32))
 			return
-		_buttons[0].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 8))
+		_buttons[0].size = Vector2(130, 24)
+		_buttons[0].position = Vector2(round(vp.x * 0.5 - 65), round(vp.y * 0.5 - 12))
 		for i in range(1, _buttons.size()):
-			_buttons[i].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 18 + i * 19))
+			_buttons[i].size = Vector2(130, 16)
+			_buttons[i].position = Vector2(round(vp.x * 0.5 - 65), round(vp.y * 0.5 - 4 + i * 18))
 	else:
 		var n := _shown.size()
 		var per_row := mini(n, 6) if not Layout.portrait else 4
@@ -271,7 +299,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.28 - NEW SPELLS", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.29 - CONTINUE", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.

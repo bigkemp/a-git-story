@@ -67,6 +67,16 @@ func _ready() -> void:
 	_layout()
 	get_viewport().size_changed.connect(_layout)
 	_buttons[1].grab_focus.call_deferred()
+	Save.set_flag("spells_seen", learned_count())
+
+
+static func learned_count() -> int:
+	return SPELLS.filter(known).size()
+
+
+## True when spells were learned since the book was last opened.
+static func has_new() -> bool:
+	return learned_count() > int(Save.get_flag("spells_seen", 0))
 
 
 func per_page() -> int:
@@ -145,7 +155,7 @@ func _draw() -> void:
 	draw_rect(book, Pal.PAPER)
 	draw_rect(Rect2(book.position, Vector2(book.size.x, 2)), Pal.WHITE)
 	draw_rect(Rect2(book.position.x, book.end.y - 3, book.size.x, 3), Pal.PAPER_SHADE)
-	var learned := SPELLS.filter(known).size()
+	var learned := learned_count()
 	PixelFont.draw_title(self, vp.x * 0.5, 6, "SPELLBOOK", Pal.WHITE, Pal.GOLD, 2)
 	PixelFont.draw_centered(self, vp.x * 0.5, book.position.y + 4, "%d OF %d SPELLS LEARNED   PAGE %d/%d" % [learned, SPELLS.size(), _page + 1, pages()], Pal.WOOD_DARK)
 	var cols := 1 if Layout.portrait else 2
