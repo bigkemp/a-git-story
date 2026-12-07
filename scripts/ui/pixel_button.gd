@@ -12,6 +12,11 @@ var text_scale := 1
 var disabled := false
 ## Called at the end of _draw with this button, to paint extra content (level cards).
 var extra_draw: Callable
+## Floating-word style for the campfire title: outlined words, gold with a spark when picked.
+var flat := false
+var flat_left := false
+## Small dim words after (or, centred, under) the label, like "ch 4".
+var flat_sub := ""
 var _hover := false
 var _down := false
 
@@ -53,6 +58,9 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
+	if flat:
+		_draw_flat()
+		return
 	var r := Rect2(Vector2.ZERO, size)
 	var lit := (_hover or has_focus()) and not disabled
 	var off := Vector2(0, 2) if _down else Vector2.ZERO
@@ -118,3 +126,37 @@ func _chamfer(r: Rect2, col: Color, c: int) -> void:
 		draw_rect(Rect2(r.end.x - 2, r.position.y + 1, 1, 1), col)
 		draw_rect(Rect2(r.position.x + 1, r.end.y - 2, 1, 1), col)
 		draw_rect(Rect2(r.end.x - 2, r.end.y - 2, 1, 1), col)
+
+
+func _draw_flat() -> void:
+	var lit := (_hover or has_focus()) and not disabled
+	var w := PixelFont.width(text, text_scale)
+	var th := PixelFont.height(text_scale)
+	var ty: float = round((size.y - th) * 0.5) - (4.0 if flat_sub != "" and not flat_left else 0.0)
+	var tx: float = 10.0 + (3.0 if lit else 0.0) if flat_left else round((size.x - w) * 0.5)
+	var col := Color("ffd76a") if lit else Color(Color("e4dcfa"), 0.85)
+	if disabled:
+		col = Color(Pal.STONE_LIGHT, 0.8)
+	PixelFont.draw_outlined(self, Vector2(tx, ty), text, col, text_scale, Color("140c1e"))
+	if flat_sub != "":
+		if flat_left:
+			PixelFont.draw_outlined(self, Vector2(tx + w + 8, ty + (th - 8) * 0.5), flat_sub, Color("a99fd4"), 1, Color("140c1e"))
+		else:
+			PixelFont.draw_outlined(self, Vector2(round((size.x - PixelFont.width(flat_sub)) * 0.5), ty + th + 2), flat_sub, Color("a99fd4"), 1, Color("140c1e"))
+	if lit:
+		# The familiar's spark as the cursor (both sides when centred), and a thin gold underline.
+		var b: float = round(sin(Time.get_ticks_msec() / 160.0) * 1.5)
+		var my: float = ty + round(th * 0.5) - 3
+		_spark(Vector2(tx - 9 + b, my))
+		if not flat_left:
+			_spark(Vector2(tx + w + 6 - b, my))
+		draw_rect(Rect2(tx, ty + th + (1 if flat_sub == "" or flat_left else 12), w, 1), Color(Color("ffd76a"), 0.55))
+		queue_redraw()
+
+
+func _spark(at: Vector2) -> void:
+	draw_rect(Rect2(at + Vector2(-1, 1), Vector2(5, 5)), Color("140c1e"))
+	draw_rect(Rect2(at, Vector2(3, 7)), Color("140c1e"))
+	draw_rect(Rect2(at + Vector2(0, 2), Vector2(3, 3)), Color("ffb060"))
+	draw_rect(Rect2(at + Vector2(1, 1), Vector2(1, 5)), Color("fff2c0"))
+	draw_rect(Rect2(at + Vector2(0, 3), Vector2(3, 1)), Color("fff2c0"))

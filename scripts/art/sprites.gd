@@ -266,3 +266,41 @@ static func draw_char(ci: CanvasItem, who: String, pose: String, feet: Vector2, 
 	if flip:
 		r = Rect2(Vector2(round(feet.x + f.x), round(feet.y - f.y)), Vector2(-s.x, s.y))
 	ci.draw_texture_rect(tex, r, false, mod)
+
+
+## The hero with the robe (and its outline) recoloured to a party colour, for the campfire.
+static func char_tex_robed(pose: String, col: Color) -> Texture2D:
+	var f := char_frame("", pose)
+	var key := "robed_%s_%s" % [col.to_html(false), f]
+	if _cache.has(key):
+		return _cache[key]
+	var sheet_key := "robed_sheet_%s" % col.to_html(false)
+	if not _cache.has(sheet_key):
+		var src: Image = (load("res://assets/chars/hero.png") as Texture2D).get_image()
+		var img := src.duplicate() as Image
+		img.convert(Image.FORMAT_RGBA8)
+		var ks := clampf(col.s / 0.6, 0.35, 1.4)
+		for y in img.get_height():
+			for x in img.get_width():
+				var c := img.get_pixel(x, y)
+				if c.a < 0.99 or c.s < 0.35 or c.h < 195.0 / 360.0 or c.h > 265.0 / 360.0:
+					continue
+				var v := c.v * (0.75 + 0.35 * col.v)
+				img.set_pixel(x, y, Color.from_hsv(fposmod(col.h + (c.h - 0.6) * 0.3, 1.0), minf(1.0, c.s * ks), minf(1.0, v)))
+		_cache[sheet_key] = ImageTexture.create_from_image(img)
+	var info: Dictionary = CharLayout.LAYOUT.who["hero"]
+	var at := AtlasTexture.new()
+	at.atlas = _cache[sheet_key]
+	at.region = Rect2((info.frames as Array).find(f) * info.size[0], 0, info.size[0], info.size[1])
+	_cache[key] = at
+	return at
+
+
+static func draw_char_robed(ci: CanvasItem, pose: String, feet: Vector2, col: Color, flip: bool = false) -> void:
+	var tex := char_tex_robed(pose, col)
+	var f := char_feet("")
+	var s := char_size("")
+	var r := Rect2((feet - f).round(), s)
+	if flip:
+		r = Rect2(Vector2(round(feet.x + f.x), round(feet.y - f.y)), Vector2(-s.x, s.y))
+	ci.draw_texture_rect(tex, r, false)

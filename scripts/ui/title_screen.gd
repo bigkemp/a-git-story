@@ -14,6 +14,9 @@ var _time := 0.0
 var _mode := "title"  # "title" | "levels"
 var _buttons: Array[PixelButton] = []
 var _selected := 0
+## The title's campfire scene; the chapter map keeps the drifting sky.
+var _camp: Campfire
+var _backdrop: Backdrop
 
 
 func _ready() -> void:
@@ -27,9 +30,11 @@ func _ready() -> void:
 	var bg := CanvasLayer.new()
 	bg.layer = -10
 	add_child(bg)
-	var backdrop := Backdrop.new()
-	backdrop.drift = 12.0
-	bg.add_child(backdrop)
+	_backdrop = Backdrop.new()
+	_backdrop.drift = 12.0
+	bg.add_child(_backdrop)
+	_camp = Campfire.new()
+	bg.add_child(_camp)
 	_show_title()
 	get_viewport().size_changed.connect(_layout)
 
@@ -43,16 +48,18 @@ func _clear() -> void:
 func _show_title() -> void:
 	_mode = "title"
 	_clear()
+	_camp.visible = true
+	_backdrop.visible = false
 	# With progress saved, the big button picks up the tale where you left it.
 	var next := next_chapter()
-	var play := PixelButton.new("CONTINUE" if next > 1 else "PLAY", Pal.GREEN, 2)
+	var play := PixelButton.new("CONTINUE" if next > 1 else "PLAY", Pal.GREEN, 1)
 	play.size = Vector2(110, 24)
 	if next > 1:
 		play.pressed.connect(func(): play_level.emit(next))
-		play.extra_draw = func(btn: PixelButton):
-			if btn.size.y < 30:
-				return
-			PixelFont.draw_right(btn, btn.size.x - 3, btn.size.y - 8, "CH %d" % next if next <= Levels.STORY else "#%d" % next, Color(Pal.WHITE, 0.7))
+		var ch := Story.chapter(next) if next <= Levels.STORY else ""
+		play.flat_sub = ("ch %d" % next) if next <= Levels.STORY else ("#%d" % next)
+		if ch != "":
+			play.flat_sub = ch.to_lower().substr(0, 26)
 	else:
 		play.pressed.connect(_show_levels)
 	add_child(play)
@@ -76,6 +83,8 @@ func _show_title() -> void:
 			PixelFont.draw_right(btn, btn.size.x - 4, btn.size.y * 0.5 - 4, "NEW", Pal.YELLOW, 1, Pal.INK)
 	add_child(book)
 	_buttons.append(book)
+	for b in _buttons:
+		b.flat = true
 	var sound := PixelButton.new("SOUND: ON" if not Sfx.muted else "SOUND: OFF", Pal.SKY_BLUE, 1)
 	sound.size = Vector2(110, 16)
 	sound.pressed.connect(func():
@@ -96,6 +105,9 @@ func _show_title() -> void:
 		voice.queue_redraw())
 	add_child(voice)
 	_buttons.append(voice)
+	for b in [sound, voice]:
+		b.flat = true
+		b.flat_left = true
 	_layout()
 	play.grab_focus.call_deferred()
 
@@ -115,6 +127,8 @@ var _shown: Array = []
 
 
 func _show_levels() -> void:
+	_camp.visible = false
+	_backdrop.visible = true
 	_mode = "levels"
 	_clear()
 	_shown = LEVELS.filter(func(l): return int(l[0]) >= PAGES[_page][1] and int(l[0]) <= PAGES[_page][2])
@@ -185,19 +199,29 @@ static func is_unlocked(id: int) -> bool:
 func _layout() -> void:
 	var vp := get_viewport_rect().size
 	if _mode == "title":
-		if Layout.portrait:
-			# Thumb-sized keys on phones.
-			_buttons[0].size = Vector2(170, 34)
-			_buttons[0].position = Vector2(round(vp.x * 0.5 - 85), round(vp.y * 0.5 - 10))
-			for i in range(1, _buttons.size()):
-				_buttons[i].size = Vector2(170, 26)
-				_buttons[i].position = Vector2(round(vp.x * 0.5 - 85), round(vp.y * 0.5 + 2 + i * 32))
-			return
-		_buttons[0].size = Vector2(130, 24)
-		_buttons[0].position = Vector2(round(vp.x * 0.5 - 65), round(vp.y * 0.5 - 12))
-		for i in range(1, _buttons.size()):
-			_buttons[i].size = Vector2(130, 16)
-			_buttons[i].position = Vector2(round(vp.x * 0.5 - 65), round(vp.y * 0.5 - 4 + i * 18))
+		# Floating words over the campfire: on the left on desktop, centred under the fire on
+		# phones. Sound and narrator voice sit small in the bottom corner.
+		var menu := _buttons.size() - 2
+		var sy := vp.y / (520.0 if Layout.portrait else 272.0)
+		for i in menu:
+			var b := _buttons[i]
+			if Layout.portrait:
+				var lh := 26.0 if i > 0 else 34.0
+				b.size = Vector2(200, lh if b.flat_sub == "" else 30)
+				var y := 368.0 * sy - 6.0
+				for j in i:
+					y += 26.0 if _buttons[j].flat_sub == "" else 34.0
+				b.position = Vector2(round(vp.x * 0.5 - 100), round(y))
+			else:
+				b.size = Vector2(230, 16)
+				b.flat_left = true
+				b.position = Vector2(24, round(86.0 * sy + i * 18))
+		var sb := _buttons[menu]
+		var vb := _buttons[menu + 1]
+		sb.size = Vector2(PixelFont.width(sb.text) + 22, 16)
+		vb.size = Vector2(PixelFont.width("NARRATOR VOICE: OFF") + 22, 16)
+		sb.position = Vector2(-4, vp.y - 18)
+		vb.position = Vector2(sb.size.x - 4, vp.y - 18)
 	else:
 		var n := _shown.size()
 		var per_row := mini(n, 6) if not Layout.portrait else 4
@@ -293,26 +317,17 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var vp := get_viewport_rect().size
 	if _mode == "title":
-		var bob := round(sin(_time * 1.6) * 2.0)
-		_title_dressing(vp, bob)
+		# The gold title, with a gleam sweeping across it now and then.
+		var sy := vp.y / (520.0 if Layout.portrait else 272.0)
 		if Layout.portrait:
-			_title_party(vp)
-		if Layout.portrait:
-			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 3)
-			PixelFont.draw_centered(self, vp.x * 0.5, 76, "20 chapters, 12 trials, 8 riddles,", Pal.LILAC, 1, Pal.INK)
-			PixelFont.draw_centered(self, vp.x * 0.5, 86, "a deploy academy and git + ai", Pal.LILAC, 1, Pal.INK)
+			PixelFont.draw_title(self, vp.x * 0.5, round(22 * sy), "A GIT", Color("fff0b8"), Color("e89a3e"), 4)
+			PixelFont.draw_title(self, vp.x * 0.5, round(22 * sy) + 38, "STORY", Color("fff0b8"), Color("e89a3e"), 4)
+			PixelFont.draw_outlined(self, Vector2(round(vp.x * 0.5 - PixelFont.width("a tale told in git commands") * 0.5), round(22 * sy) + 78), "a tale told in git commands", Color("cfc6ee"))
 		else:
-			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 4)
-			PixelFont.draw_centered(self, vp.x * 0.5, 82, "20 chapters, 12 trials, 8 riddles, deploying, git + ai", Pal.LILAC, 1, Pal.INK)
-		# Tiny commit graph under the title.
-		var colors := [Pal.GREEN, Pal.YELLOW, Pal.ORANGE, Pal.PURPLE]
-		for i in 4:
-			var p := Vector2(vp.x * 0.5 - 45 + i * 30, 104)
-			if i < 3:
-				draw_rect(Rect2(p.x + 4, p.y + 3, 26, 1), Pal.DUSK)
-			draw_rect(Rect2(p - Vector2(1, 1), Vector2(9, 9)), Pal.INK)
-			var lit := int(_time * 2.0) % 5 > i
-			draw_rect(Rect2(p, Vector2(7, 7)), colors[i] if lit else Pal.NIGHT_2)
+			var lw := PixelFont.width("A GIT STORY", 3)
+			PixelFont.draw_title(self, 24 + lw * 0.5, round(20 * sy), "A GIT STORY", Color("fff0b8"), Color("e89a3e"), 3)
+			PixelFont.draw_outlined(self, Vector2(28, round(20 * sy) + 30), "a tale told in git commands", Color("cfc6ee"))
+		_gleam(vp, sy)
 	else:
 		var hw := PixelFont.width(PAGES[_page][0], 2) * 0.5 + 18
 		var ban := Rect2(vp.x * 0.5 - hw, 17, hw * 2, 24)
@@ -340,9 +355,22 @@ func _draw() -> void:
 		for r in rows:
 			PixelFont.draw_centered(self, vp.x * 0.5, by, r, Pal.PAPER, 1, Pal.INK)
 			by += 10
-	if _mode == "title" or Layout.portrait:
+	if _mode == "levels" and Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.66 - POCKET HEROES", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.67 - CAMPFIRE", Pal.YELLOW, 1, Pal.INK)
+
+
+## Every few seconds a sheen sweeps across the gold title.
+func _gleam(vp: Vector2, sy: float) -> void:
+	var t := fmod(_time, 5.2) / 0.9
+	if t >= 1.0:
+		return
+	var r := Rect2(vp.x * 0.5 - PixelFont.width("STORY", 4) * 0.5, round(22 * sy), PixelFont.width("STORY", 4), 76) if Layout.portrait \
+		else Rect2(24, round(20 * sy), PixelFont.width("A GIT STORY", 3), 22)
+	var x := r.position.x - 20 + t * (r.size.x + 40)
+	for i in 4:
+		var yy := r.position.y + i * r.size.y / 4.0
+		draw_rect(Rect2(round(x - i * r.size.y / 8.0), yy, 4, r.size.y / 4.0), Color(1, 1, 1, 0.18))
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.

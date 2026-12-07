@@ -389,6 +389,9 @@ func start_sim(n: int) -> void:
 	sim_count = clampi(n, 0, MAX_PLAYERS - 1)
 	players.clear()
 	_sim_level = -1
+	# Seated at the title's campfire until a chapter starts.
+	for i in sim_count:
+		players[i + 2] = {"name": SIM_NAMES[i % SIM_NAMES.size()], "level": -1, "pos": Vector2.ZERO, "pose": "idle", "facing": 1, "built": [], "done": false}
 	changed.emit()
 
 
