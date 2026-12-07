@@ -85,6 +85,49 @@ $GODOT_HEAD_INCLUDE
 	line('WebGL 2: ' + (gl ? 'yes' : 'NO'), gl ? 'ok' : 'err');
 }
 </script>
+<div id="gs-box" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(10,8,9,0.82);align-items:center;justify-content:center;font-family:monospace">
+ <div style="background:#1c1613;border:2px solid #e0b15a;padding:12px;width:min(92vw,420px);color:#e7d7b1">
+  <div id="gs-title" style="margin-bottom:8px;font-size:15px">Paste the code</div>
+  <textarea id="gs-text" rows="6" style="width:100%;box-sizing:border-box;font-size:14px;background:#0c0a09;color:#3ecf8e;border:1px solid #5c534c;padding:6px" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+  <div id="gs-hint" style="font-size:12px;margin:6px 0;color:#c9b6ff">Long-press the box and choose Paste.</div>
+  <div style="display:flex;gap:8px;justify-content:flex-end">
+   <button id="gs-alt" style="font-size:15px;padding:8px 12px;background:#3d8bfd;color:#fff;border:0">Paste</button>
+   <button id="gs-cancel" style="font-size:15px;padding:8px 12px;background:#5c534c;color:#fff;border:0">Cancel</button>
+   <button id="gs-ok" style="font-size:15px;padding:8px 12px;background:#3ecf8e;color:#0c0a09;border:0">OK</button>
+  </div>
+ </div>
+</div>
+<script>
+// A real text box over the game, for pasting and copying long party codes. Godot's own text field
+// can't open the phone's paste menu, and pop-up prompts are blocked inside the preview frame.
+window.gitStory = {result: null, open: false,
+  _show: function(title, hint, text, copyMode) {
+    var box = document.getElementById('gs-box'), ta = document.getElementById('gs-text');
+    document.getElementById('gs-title').textContent = title;
+    document.getElementById('gs-hint').textContent = hint;
+    document.getElementById('gs-alt').textContent = copyMode ? 'Copy' : 'Paste';
+    ta.value = text || ''; ta.readOnly = !!copyMode;
+    box.style.display = 'flex'; this.open = true; this.result = null;
+    setTimeout(function(){ ta.focus(); if (copyMode) { ta.select(); } }, 50);
+    var self = this;
+    document.getElementById('gs-ok').onclick = function(){ self._close(copyMode ? '' : ta.value); };
+    document.getElementById('gs-cancel').onclick = function(){ self._close(''); };
+    document.getElementById('gs-alt').onclick = function(){
+      if (copyMode) {
+        ta.select(); ta.setSelectionRange(0, ta.value.length);
+        var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+        if (navigator.clipboard) { navigator.clipboard.writeText(ta.value).then(function(){ document.getElementById('gs-hint').textContent = 'Copied!'; }, function(){}); }
+        document.getElementById('gs-hint').textContent = ok ? 'Copied!' : 'Select all and copy.';
+      } else if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(function(t){ ta.value = t; }, function(){ document.getElementById('gs-hint').textContent = 'Long-press the box and choose Paste.'; });
+      }
+    };
+  },
+  _close: function(v) { document.getElementById('gs-box').style.display = 'none'; this.open = false; this.result = v; var c = document.getElementById('canvas'); if (c) c.focus(); },
+  askPaste: function() { this._show('Paste the code', 'Long-press the box and choose Paste, then OK.', '', false); },
+  showCopy: function(code) { this._show('Your code: send it to your friend', 'Tap Copy, then paste it in a message.', code, true); }
+};
+</script>
 <script src="$GODOT_URL"></script>
 <script>
 {

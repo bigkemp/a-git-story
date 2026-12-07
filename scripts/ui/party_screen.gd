@@ -118,7 +118,7 @@ func _new_invite() -> void:
 func _join_invite() -> void:
 	var t := _paste()
 	if t == "":
-		Net.status = "paste the host's invite code first"
+		Net.status = "paste the host's invite in the box, then press JOIN again" if OS.has_feature("web") else "paste the host's invite code first"
 		queue_redraw()
 		return
 	_code_label = "WRITING YOUR ANSWER..."
@@ -131,16 +131,41 @@ func _join_invite() -> void:
 		_build()
 
 
-## The code in the box, or (in the browser, when it's empty or asked) the browser's own paste box,
-## which works on phones where the game can't read the clipboard.
+## The code in the box. In the browser, an empty box (or the PASTE button) opens a real text box
+## over the game, where phones can long-press to paste; its result lands in the field.
 func _paste(force_prompt: bool = false) -> String:
 	var t := _field.text.strip_edges()
 	if t == _code.strip_edges():
 		t = ""  # that's our own code, shown for copying, not something to paste
 	if (t == "" or force_prompt) and OS.has_feature("web"):
-		var got = JavaScriptBridge.eval("window.prompt('Paste the code here') || ''", true)
-		t = str(got).strip_edges()
-	return t
+		_ask_web_paste()
+		return ""
+	return Net.clean_code(t)
+
+
+var _waiting_paste := false
+var _then: Callable
+
+
+func _ask_web_paste(then: Callable = Callable()) -> void:
+	_then = then
+	_waiting_paste = true
+	JavaScriptBridge.eval("window.gitStory && window.gitStory.askPaste()", true)
+
+
+func _poll_web_paste() -> void:
+	if not _waiting_paste:
+		return
+	if bool(JavaScriptBridge.eval("!!(window.gitStory && window.gitStory.open)", true)):
+		return
+	_waiting_paste = false
+	var got := str(JavaScriptBridge.eval("(window.gitStory && window.gitStory.result) || ''", true))
+	got = Net.clean_code(got)
+	if got == "":
+		return
+	_field.text = got
+	Net.status = "code pasted: now press %s" % ("ADD ANSWER" if Net.mode == "host" else "JOIN WITH INVITE")
+	queue_redraw()
 
 
 func _copy() -> void:
@@ -152,7 +177,7 @@ func _copy() -> void:
 	Sfx.play("ok")
 	if OS.has_feature("web"):
 		# Some phone browsers refuse silent copying; show the code in a box they can copy from.
-		JavaScriptBridge.eval("navigator.clipboard && navigator.clipboard.writeText(%s).catch(function(){window.prompt('Copy this code', %s)})" % [JSON.stringify(_code), JSON.stringify(_code)], true)
+		JavaScriptBridge.eval("window.gitStory ? window.gitStory.showCopy(%s) : (navigator.clipboard && navigator.clipboard.writeText(%s))" % [JSON.stringify(_code), JSON.stringify(_code)], true)
 
 
 func _layout() -> void:
@@ -175,6 +200,8 @@ func _layout() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if OS.has_feature("web"):
+		_poll_web_paste()
 	queue_redraw()
 
 

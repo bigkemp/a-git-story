@@ -179,8 +179,36 @@ func _pack(d: Dictionary) -> String:
 	return "GIT:" + Marshalls.raw_to_base64(raw.compress(FileAccess.COMPRESSION_DEFLATE)) + ":%d" % raw.size()
 
 
-func _unpack(text: String) -> Dictionary:
+## A party code as people send it: maybe wrapped in a message or a link, broken across lines,
+## with spaces, or URL-encoded. Returns just "GIT:<base64>:<size>", or the text as it was.
+static func clean_code(text: String) -> String:
 	var t := text.strip_edges()
+	if t.contains("%3A") or t.contains("%2B") or t.contains("%2F"):
+		t = t.uri_decode()
+	var at := t.find("GIT:")
+	if at < 0:
+		return t
+	t = t.substr(at)
+	var out := ""
+	var colons := 0
+	for ch in t:
+		if ch in [" ", "\n", "\r", "\t", "-"]:
+			continue
+		if ch == ":":
+			colons += 1
+			out += ch
+			continue
+		var ok := (ch >= "A" and ch <= "Z") or (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") or ch in ["+", "/", "="]
+		if not ok:
+			if colons >= 2:
+				break
+			continue
+		out += ch
+	return out
+
+
+func _unpack(text: String) -> Dictionary:
+	var t := clean_code(text)
 	if not t.begins_with("GIT:"):
 		return {}
 	var parts := t.split(":")

@@ -125,8 +125,17 @@ var current_level := 1
 
 
 ## A chapter's storybook page first, then the level. 0 is the epilogue, then the level list.
+const SHOW_CUTSCENES := false
+
+
 func play_story(id: int) -> void:
-	if id >= Levels.TRIALS_FROM and not id in [Levels.TRIALS_FROM, Levels.RIDDLES_FROM, Levels.ACADEMY_FROM, Levels.GUILD_FROM]:
+	# No story scenes between chapters (P, 2026-12-07): straight into the level; after the last
+	# chapter, back to the map. The short page blurbs on the map explain each part instead.
+	if id == 0:
+		show_title()
+		(_screen as TitleScreen)._show_levels()
+		return
+	if not SHOW_CUTSCENES:
 		start_level(id)
 		return
 	var c := Cutscene.new()

@@ -127,6 +127,7 @@ func _draw() -> void:
 
 
 const SAY_CPS := 38.0
+var _last_line := ""
 var _clips := {}
 
 
@@ -157,11 +158,17 @@ func _draw_narrator(w: float, idle: bool = false) -> void:
 		# Words follow the voice (word timings when the clip has them).
 		var pos := Sfx.voice_pos()
 		shown = Sfx.chars_at(line, (pos if pos >= 0.0 else _say_t) + 0.15, _clip_of(line))
-	var fade := 0.88 if idle else clampf((_say_len(line) - _say_t) * 3.0, 0.0, 1.0)
+	# No flicker between lines: a spoken line stays solid to its end, and the standing clue only
+	# fades in when it says something different from what was just on screen.
+	var fade := 1.0
 	if idle:
-		# Fade back in gently after a line ends.
-		_idle_t += get_process_delta_time()
-		fade *= clampf(_idle_t * 2.0, 0.0, 1.0)
+		if line != _last_line:
+			_idle_t += get_process_delta_time()
+			fade = clampf(_idle_t * 2.0, 0.0, 1.0)
+			if fade >= 1.0:
+				_last_line = line
+	else:
+		_last_line = line
 	var top := maxf(40.0, _goal_bottom + 4.0)
 	var left := 4.0
 	var right := w - 4.0
@@ -172,10 +179,10 @@ func _draw_narrator(w: float, idle: bool = false) -> void:
 	var rows := _wrap_words(line, max_chars)
 	var a := fade
 	var cx := (left + right) * 0.5
-	var y: float = top + 3.0 + round(sin(_time * 1.6) * 1.0)
+	var y: float = top + 3.0
 	var left_chars := shown
 	var ink := Color(Pal.INK, 0.9 * a)
-	var col := Color(Pal.PAPER if not idle else Pal.ICE, a)
+	var col := Color(Pal.PAPER, a)
 	for r in rows:
 		var part: String = r.substr(0, clampi(left_chars, 0, r.length()))
 		# Centre on the full row so the words don't slide while they type.
