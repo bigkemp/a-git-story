@@ -91,6 +91,20 @@ func _run() -> void:
 		await shot("Z_credits")
 		get_tree().quit()
 		return
+	if only == -8:
+		for i in range(1, 13):
+			Save.record(i, 3, "")
+		main.show_spellbook()
+		await wait(1.2)
+		await shot("Z_spellbook")
+		(main._screen as Spellbook)._turn(1)
+		await wait(1.2)
+		await shot("Z_spellbook2")
+		main.show_title()
+		await wait(1.0)
+		await shot("Z_title5")
+		get_tree().quit()
+		return
 	if only == -5:
 		main.start_level(1)
 		await wait(1.5)

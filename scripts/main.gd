@@ -93,7 +93,14 @@ func show_title() -> void:
 	var t := TitleScreen.new()
 	t.play_level.connect(play_story)
 	t.play_together.connect(show_party)
+	t.open_spellbook.connect(show_spellbook)
 	_swap(t)
+
+
+func show_spellbook() -> void:
+	var b := Spellbook.new()
+	b.back.connect(show_title)
+	_swap(b)
 
 
 ## After the last lesson: everything you learned rolls by.

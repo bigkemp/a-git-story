@@ -5,6 +5,7 @@ extends Control
 
 signal play_level(id: int)
 signal play_together
+signal open_spellbook
 
 var LEVELS: Array = []
 const PARADE := ["git init", "git add .", "git commit", "git push"]
@@ -52,6 +53,11 @@ func _show_title() -> void:
 	party.pressed.connect(func(): play_together.emit())
 	add_child(party)
 	_buttons.append(party)
+	var book := PixelButton.new("SPELLBOOK", Pal.GOLD, 1)
+	book.size = Vector2(110, 16)
+	book.pressed.connect(func(): open_spellbook.emit())
+	add_child(book)
+	_buttons.append(book)
 	var sound := PixelButton.new("SOUND: ON" if not Sfx.muted else "SOUND: OFF", Pal.SKY_BLUE, 1)
 	sound.size = Vector2(110, 16)
 	sound.pressed.connect(func():
@@ -145,13 +151,13 @@ func _layout() -> void:
 			# Thumb-sized keys on phones.
 			_buttons[0].size = Vector2(170, 34)
 			_buttons[0].position = Vector2(round(vp.x * 0.5 - 85), round(vp.y * 0.5 - 10))
-			for i in range(1, 4):
+			for i in range(1, _buttons.size()):
 				_buttons[i].size = Vector2(170, 26)
 				_buttons[i].position = Vector2(round(vp.x * 0.5 - 85), round(vp.y * 0.5 + 2 + i * 32))
 			return
-		_buttons[0].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 18))
-		for i in range(1, 4):
-			_buttons[i].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 30 + i * 20))
+		_buttons[0].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 8))
+		for i in range(1, _buttons.size()):
+			_buttons[i].position = Vector2(round(vp.x * 0.5 - 55), round(vp.y * 0.5 + 18 + i * 19))
 	else:
 		var n := _shown.size()
 		var per_row := mini(n, 6) if not Layout.portrait else 4
@@ -265,7 +271,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.26 - QUIET READER", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.27 - SPELLBOOK", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.
