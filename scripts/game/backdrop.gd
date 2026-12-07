@@ -113,6 +113,7 @@ func _draw() -> void:
 	if mood == "aurora":
 		_aurora(vp, cam)
 	_dragon(vp)
+	_forgetting(vp, cam)
 	# Drifting clouds, very slow.
 	for c in _clouds:
 		var cx: float = fposmod(c[0] + _time * c[3] - cam.x * 0.04, vp.x + 120) - 60
@@ -389,3 +390,17 @@ func _shooting_stars(vp: Vector2) -> void:
 			var g := 1.0 - (age - life) / 0.25
 			draw_rect(Rect2(head.round() - Vector2(2, 0), Vector2(5, 1)), Color(Pal.YELLOW, g))
 			draw_rect(Rect2(head.round() - Vector2(0, 2), Vector2(1, 5)), Color(Pal.YELLOW, g))
+
+
+## The Forgetting: a low grey fog that drifts along the far hills, never quite reaching you.
+func _forgetting(vp: Vector2, cam: Vector2) -> void:
+	var base := vp.y * 0.72
+	for layer in 3:
+		var y := base + layer * 10.0
+		var a := 0.07 + layer * 0.025
+		var speed := 6.0 + layer * 5.0
+		var x := -fposmod(_time * speed + cam.x * (0.1 + layer * 0.05), 48.0) - 48.0
+		while x < vp.x + 48.0:
+			var h := 6.0 + 4.0 * sin(x * 0.07 + _time * 0.6 + layer)
+			draw_rect(Rect2(x, y - h, 48, h * 2.0), Color(Pal.MIST.darkened(0.35), a))
+			x += 24.0

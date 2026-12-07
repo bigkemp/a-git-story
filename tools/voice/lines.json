@@ -1,15 +1,11 @@
 [
  {
-  "key": "1491de0d4ca6",
-  "text": "Prologue. The Forgetting. Long ago, the Realm of Repos kept its history in journals. Every spell, every bridge, every tower was written down. Then came the Forgetting: a grey fog that swallows any work not sealed in ink. Whole kingdoms woke one morning with nothing. I am the Chronicler. From this crystal I watch, and I tell what I see. And today I see you, a young wizard with an empty journal. Learn the old spells, and nothing you make will ever be forgotten again."
- },
- {
   "key": "88cb45c821e1",
   "text": "The narrator is with you."
  },
  {
-  "key": "5409fee2c296",
-  "text": "Chapter 1. The Empty Journal. Every adventure begins with a story. Yours begins in this little valley. But a story nobody writes down is soon forgotten."
+  "key": "b6df2c968aeb",
+  "text": "Chapter 1. The Empty Journal. Every adventure begins with a story. Yours begins in this little valley. But a story nobody writes down is soon forgotten. Far off, the grey fog of the Forgetting drifts along the hills. It only takes what was never written down."
  },
  {
   "key": "53802df1bd3e",
@@ -84,8 +80,8 @@
   "text": "Your story lives in the Sky Library now. Just in time, as it turns out..."
  },
  {
-  "key": "d6e1f2da854a",
-  "text": "Chapter 3. From The Ashes. A spark, a gust, and your camp burned down. The journal with it. But you sent a copy to the Sky Library. Ask for it back."
+  "key": "d97c3d72c700",
+  "text": "Chapter 3. From The Ashes. A spark, a gust, and your camp burned down. The journal with it. But you sent a copy to the Sky Library. Ask for it back. The Forgetting came with the smoke and swallowed every loose page. Only what was sealed and sent above survived."
  },
  {
   "key": "9182c8030456",
@@ -220,8 +216,8 @@
   "text": "Mira cheers. Sam takes notes. The jump spell belongs to everyone now."
  },
  {
-  "key": "eb01d3a6f2b0",
-  "text": "Chapter 5. Two Returning Heroes. Mira and Sam went on side quests of their own, and came back with a ladder and a bridge. Their tales live on their own paths. The main story hasn't heard them yet."
+  "key": "c219ede3b36f",
+  "text": "Chapter 5. Two Returning Heroes. Mira and Sam went on side quests of their own, and came back with a ladder and a bridge. Their tales live on their own paths. The main story hasn't heard them yet. Out on the side paths the fog is thin. Bring their tales home before it thickens."
  },
  {
   "key": "01dbe6a7f78b",
@@ -388,8 +384,8 @@
   "text": "The council approves of you. But even good writers make mistakes..."
  },
  {
-  "key": "61497561705e",
-  "text": "Chapter 8. A Late Night. Late night by the fire. Too late. You slipped the secret map, passwords.txt, into the satchel. And you scribbled over the bridge page. Luckily, nothing is sealed yet."
+  "key": "a536acd8378b",
+  "text": "Chapter 8. A Late Night. Late night by the fire. Too late. You slipped the secret map, passwords.txt, into the satchel. And you scribbled over the bridge page. Luckily, nothing is sealed yet. The fog creeps close to the fire tonight. Loose pages and careless scribbles are exactly what it hungers for."
  },
  {
   "key": "8f0b98e9d5d0",
@@ -452,8 +448,8 @@
   "text": "Shared pages are never torn out, only corrected. Now, about those private ones..."
  },
  {
-  "key": "8a568ac38f45",
-  "text": "Chapter 10. Turning Back Time. You spent two chapters exploring a dead-end canyon. You never sent them to the Library. Nobody else has read them. On private pages, you may turn back time."
+  "key": "a81b0dee1156",
+  "text": "Chapter 10. Turning Back Time. You spent two chapters exploring a dead-end canyon. You never sent them to the Library. Nobody else has read them. On private pages, you may turn back time. Pages that were never sent are only yours. Even the Forgetting can't tell if you undo them."
  },
  {
   "key": "79a75921d1c2",
@@ -504,8 +500,8 @@
   "text": "Listen before you speak. Teams write while you sleep."
  },
  {
-  "key": "eb5e969dac22",
-  "text": "Chapter 12. A Call For Help. Halfway through a page, you hear Sam shout: the ladder on his path is broken! Your page isn't ready to seal. And the journal won't let you leave with loose ink."
+  "key": "f4cea537f487",
+  "text": "Chapter 12. A Call For Help. Halfway through a page, you hear Sam shout: the ladder on his path is broken! Your page isn't ready to seal. And the journal won't let you leave with loose ink. Leave loose ink behind and the fog will have it. Tuck it away safely first."
  },
  {
   "key": "cd823fc14299",
@@ -760,8 +756,8 @@
   "text": "Tests catch curses before they reach the realm. Usually."
  },
  {
-  "key": "3e224182014e",
-  "text": "Chapter 17. The Cursed Release. Usually. Last night v1.1 went through the Portal, and it was cursed. The realm is breaking. No time to find the bug. First, make the realm safe again."
+  "key": "b04e824a4d09",
+  "text": "Chapter 17. The Cursed Release. Usually. Last night v1.1 went through the Portal, and it was cursed. The realm is breaking. No time to find the bug. First, make the realm safe again. The Chronicler's crystal flickers. Somewhere a cursed version is feeding the fog."
  },
  {
   "key": "0e63c295cbef",
@@ -832,8 +828,8 @@
   "text": "Take the good, leave the chaos."
  },
  {
-  "key": "e08003ec5a4e",
-  "text": "Chapter 20. The Hotfix. v2.0 is live and cursed, and this time there's no good version to roll back to. Everything you've learned, in one night: fix it, ship it, save the realm."
+  "key": "73e450676e06",
+  "text": "Chapter 20. The Hotfix. v2.0 is live and cursed, and this time there's no good version to roll back to. Everything you've learned, in one night: fix it, ship it, save the realm. The fog is thicker than ever. One night, one fix, and the whole realm remembers you."
  },
  {
   "key": "b3328cf4c46e",
@@ -1524,11 +1520,11 @@
   "text": "From an empty journal to a realm you can ship to safely. You are a keeper of releases now."
  },
  {
-  "key": "c545de60c04c",
-  "text": "Epilogue. Twenty chapters. One journal, safe in the Sky Library, shipped through the Portal, keeping a whole realm alive. Mira and Sam are already planning the next adventure. But that's another story..."
+  "key": "1491de0d4ca6",
+  "text": "Prologue. The Forgetting. Long ago, the Realm of Repos kept its history in journals. Every spell, every bridge, every tower was written down. Then came the Forgetting: a grey fog that swallows any work not sealed in ink. Whole kingdoms woke one morning with nothing. I am the Chronicler. From this crystal I watch, and I tell what I see. And today I see you, a young wizard with an empty journal. Learn the old spells, and nothing you make will ever be forgotten again."
  },
  {
-  "key": "c545de60c04c",
-  "text": "Epilogue. Twenty chapters. One journal, safe in the Sky Library, shipped through the Portal, keeping a whole realm alive. Mira and Sam are already planning the next adventure. But that's another story..."
+  "key": "4424b08ecaba",
+  "text": "Epilogue. Twenty chapters. One journal, safe in the Sky Library, shipped through the Portal, keeping a whole realm alive. The grey fog rolls back past the hills. Nothing you wrote will ever be forgotten again. Mira and Sam are already planning the next adventure. But that's another story..."
  }
 ]

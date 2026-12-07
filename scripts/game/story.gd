@@ -17,6 +17,7 @@ const LINES := {
 		"intro": [
 			"Every adventure begins with a story. Yours begins in this little valley.",
 			"But a story nobody writes down is soon forgotten.",
+			"Far off, the grey fog of the Forgetting drifts along the hills. It only takes what was never written down.",
 		],
 		"steps": {
 			"init": [
@@ -62,6 +63,7 @@ const LINES := {
 		"intro": [
 			"A spark, a gust, and your camp burned down. The journal with it.",
 			"But you sent a copy to the Sky Library. Ask for it back.",
+			"The Forgetting came with the smoke and swallowed every loose page. Only what was sealed and sent above survived.",
 		],
 		"steps": {
 			"clone": [
@@ -133,6 +135,7 @@ const LINES := {
 		"intro": [
 			"Mira and Sam went on side quests of their own, and came back with a ladder and a bridge.",
 			"Their tales live on their own paths. The main story hasn't heard them yet.",
+			"Out on the side paths the fog is thin. Bring their tales home before it thickens.",
 		],
 		"steps": {
 			"merge:ladder": [
@@ -223,6 +226,7 @@ const LINES := {
 		"intro": [
 			"Late night by the fire. Too late. You slipped the secret map, passwords.txt, into the satchel.",
 			"And you scribbled over the bridge page. Luckily, nothing is sealed yet.",
+			"The fog creeps close to the fire tonight. Loose pages and careless scribbles are exactly what it hungers for.",
 		],
 		"steps": {
 			"unstage": [
@@ -263,6 +267,7 @@ const LINES := {
 		"intro": [
 			"You spent two chapters exploring a dead-end canyon. You never sent them to the Library.",
 			"Nobody else has read them. On private pages, you may turn back time.",
+			"Pages that were never sent are only yours. Even the Forgetting can't tell if you undo them.",
 		],
 		"steps": {
 			"reset": [
@@ -298,6 +303,7 @@ const LINES := {
 		"intro": [
 			"Halfway through a page, you hear Sam shout: the ladder on his path is broken!",
 			"Your page isn't ready to seal. And the journal won't let you leave with loose ink.",
+			"Leave loose ink behind and the fog will have it. Tuck it away safely first.",
 		],
 		"steps": {
 			"stash": [
@@ -402,6 +408,7 @@ const LINES := {
 		"intro": [
 			"Usually. Last night v1.1 went through the Portal, and it was cursed. The realm is breaking.",
 			"No time to find the bug. First, make the realm safe again.",
+			"The Chronicler's crystal flickers. Somewhere a cursed version is feeding the fog.",
 		],
 		"steps": {
 			"rollback": [
@@ -452,6 +459,7 @@ const LINES := {
 		"intro": [
 			"v2.0 is live and cursed, and this time there's no good version to roll back to.",
 			"Everything you've learned, in one night: fix it, ship it, save the realm.",
+			"The fog is thicker than ever. One night, one fix, and the whole realm remembers you.",
 		],
 		"steps": {
 			"switch": ["Start an urgent side path for the fix.", "On the fix path.", "switch -c hotfix."],

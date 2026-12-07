@@ -29,6 +29,7 @@ const PROLOGUE := [
 ]
 const EPILOGUE := [
 	"Twenty chapters. One journal, safe in the Sky Library, shipped through the Portal, keeping a whole realm alive.",
+	"The grey fog rolls back past the hills. Nothing you wrote will ever be forgotten again.",
 	"Mira and Sam are already planning the next adventure. But that's another story...",
 ]
 
