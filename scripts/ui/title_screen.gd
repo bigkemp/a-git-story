@@ -270,6 +270,9 @@ func _draw() -> void:
 	var vp := get_viewport_rect().size
 	if _mode == "title":
 		var bob := round(sin(_time * 1.6) * 2.0)
+		_title_dressing(vp, bob)
+		if Layout.portrait:
+			_title_party(vp)
 		if Layout.portrait:
 			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 3)
 			PixelFont.draw_centered(self, vp.x * 0.5, 76, "20 chapters, 12 trials, 8 riddles", Pal.LILAC, 1, Pal.INK)
@@ -299,7 +302,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.40 - CLOAK AND STAFF", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.41 - BANNERS", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.
@@ -341,3 +344,82 @@ static func _card_lines(name: String, width: int) -> Array:
 		if (out[i] as String).length() > width:
 			out[i] = (out[i] as String).substr(0, width - 1) + "."
 	return out
+
+
+## Behind the title: a soft arcane halo, a hanging banner with gold fringe, rune circles
+## turning slowly, and sparkles that wink on and off around the letters.
+func _title_dressing(vp: Vector2, bob: float) -> void:
+	var portrait := Layout.portrait
+	var cx := vp.x * 0.5
+	var cy := (52.0 if portrait else 56.0) + bob
+	var w := (vp.x - 24.0) if portrait else 300.0
+	for i in 5:
+		var rr := (w * 0.5 + 10.0) - i * (w * 0.08)
+		draw_circle(Vector2(cx, cy), rr * 0.35 + i * 2.0, Color(Pal.PURPLE, 0.03))
+	# Two rune rings turning in opposite directions.
+	for ring in 2:
+		var rad := (46.0 if portrait else 60.0) + ring * 9.0
+		var n := 24 + ring * 8
+		for k in n:
+			var ang := _time * (0.15 if ring == 0 else -0.1) + k * TAU / n
+			var p := Vector2(cx, cy) + Vector2(cos(ang), sin(ang) * 0.42) * rad
+			var a := 0.18 + 0.12 * sin(_time * 2.0 + k)
+			draw_rect(Rect2(p.round(), Vector2(2 if k % 3 == 0 else 1, 1)), Color(Pal.GOLD if ring == 0 else Pal.LILAC, a))
+	# The banner.
+	var bh := 30.0 if portrait else 38.0
+	var banner := Rect2(cx - w * 0.5, cy - bh * 0.5 - 2, w, bh)
+	draw_rect(Rect2(banner.position + Vector2(0, 3), banner.size), Color(Pal.INK, 0.6))
+	draw_rect(banner.grow(1), Pal.INK)
+	draw_rect(banner, Color("3a1a2e"))
+	draw_rect(Rect2(banner.position, Vector2(banner.size.x, 2)), Color("5a2a4a"))
+	draw_rect(Rect2(banner.position.x, banner.end.y - 3, banner.size.x, 1), Pal.GOLD)
+	for i in int(banner.size.x / 4):
+		draw_rect(Rect2(banner.position.x + i * 4 + 1, banner.end.y - 1, 2, 2 + (i % 2)), Pal.shade(Pal.GOLD, 0.2))
+	# Swallowtail ends.
+	for side in [-1, 1]:
+		var ex: float = banner.position.x if side < 0 else banner.end.x
+		var tip := Vector2(ex + side * 12.0, banner.get_center().y)
+		draw_colored_polygon(PackedVector2Array([Vector2(ex, banner.position.y + 4), Vector2(ex + side * 16.0, banner.position.y + 4), tip, Vector2(ex + side * 16.0, banner.end.y + 4), Vector2(ex, banner.end.y + 4)]), Color("2a1222"))
+	# Sparkles around the title.
+	for k in 7:
+		var ph := fmod(_time * 0.6 + k * 0.37, 1.0)
+		if ph < 0.25:
+			var sp := Vector2(banner.position.x + fposmod(k * 53.0 + floor(_time * 0.6 + k * 0.37) * 31.0, banner.size.x), banner.position.y + fposmod(k * 17.0, banner.size.y))
+			var a := sin(ph / 0.25 * PI)
+			draw_rect(Rect2(sp.round() - Vector2(1, 0), Vector2(3, 1)), Color(Pal.WHITE, a))
+			draw_rect(Rect2(sp.round() - Vector2(0, 1), Vector2(1, 3)), Color(Pal.WHITE, a))
+
+
+## Phones have room for the heroes: the wizard on a rock with staff raised, Mira and Sam beside.
+func _title_party(vp: Vector2) -> void:
+	var play_y: float = _buttons[0].position.y if not _buttons.is_empty() else vp.y * 0.5
+	var ground := play_y - 14.0
+	var cx := vp.x * 0.5
+	var k := 3.0
+	# The rock.
+	draw_rect(Rect2(cx - 40, ground - 4, 80, 8), Pal.INK)
+	draw_rect(Rect2(cx - 38, ground - 5, 76, 8), Pal.STONE)
+	draw_rect(Rect2(cx - 36, ground - 5, 72, 2), Pal.STONE_TOP)
+	draw_rect(Rect2(cx - 38, ground - 6, 76, 1), Pal.MOSS)
+	var t := _time
+	var frame := "cheer" if fmod(t, 6.0) < 0.8 else ("idle" if int(t * 1.5) % 2 == 0 else "idle_b")
+	var hero := Sprites.hero(frame)
+	draw_texture_rect(hero, Rect2(cx - 6 * k, ground - 5 - 16 * k, 12 * k, 16 * k), false)
+	# Staff and crystal.
+	var sx := cx + 7 * k
+	var top: float = ground - 5 - 18 * k + round(sin(t * 2.0) * 1.0)
+	draw_rect(Rect2(sx - 1, top + 6, 3, 18 * k - 6), Pal.INK)
+	draw_rect(Rect2(sx, top + 7, 1, 18 * k - 8), Pal.WOOD)
+	var g := 0.5 + 0.5 * sin(t * 3.0)
+	draw_circle(Vector2(sx + 0.5, top + 4), 9, Color(Pal.SKY_BLUE, 0.12 + 0.1 * g))
+	draw_circle(Vector2(sx + 0.5, top + 4), 4.5, Pal.INK)
+	draw_circle(Vector2(sx + 0.5, top + 4), 3.5, Pal.SKY_BLUE.lerp(Pal.WHITE, g * 0.4))
+	draw_rect(Rect2(sx - 1, top + 2, 1, 1), Pal.WHITE)
+	for who in [["MIRA", -1], ["SAM", 1]]:
+		var fx: float = cx + who[1] * 52.0
+		var ft := Sprites.friend(who[0], "idle" if int(t * 1.3 + who[1]) % 2 == 0 else "idle_b")
+		var r := Rect2(fx - 12, ground - 3 - 32, 24, 32)
+		if who[1] > 0:
+			r = Rect2(fx + 12, ground - 3 - 32, -24, 32)
+		draw_texture_rect(ft, r, false)
+		PixelFont.draw_centered(self, fx, ground + 2, who[0], Pal.LILAC if who[0] == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
