@@ -10,6 +10,7 @@ signal menu
 var result := {}
 var _time := 0.0
 var _buttons: Array[PixelButton] = []
+var _popped := 0
 
 
 func _ready() -> void:
@@ -20,7 +21,7 @@ func _ready() -> void:
 		if lv == Levels.STORY:
 			label = "EPILOGUE"
 		elif lv >= Levels.TRIALS_FROM:
-			label = "NEXT TRIAL" if lv < Levels.COUNT else "LEVELS"
+			label = ("NEXT RIDDLE" if lv + 1 >= Levels.RIDDLES_FROM else "NEXT TRIAL") if lv < Levels.COUNT else "LEVELS"
 		var nxt := PixelButton.new(label, Pal.GREEN, 1)
 		nxt.pressed.connect(func(): next.emit())
 		_buttons.append(nxt)
@@ -68,14 +69,35 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, minf(_time * 2.0, 0.72)))
 	var pw := minf(320.0, vp.x - 8.0)
 	var panel := Rect2(round(vp.x * 0.5 - pw * 0.5), round(vp.y * 0.5 - 104), pw, 206)
-	draw_rect(Rect2(panel.position + Vector2(0, 3), panel.size), Pal.INK)
-	draw_rect(panel.grow(1), Pal.INK)
-	draw_rect(panel, Pal.SOIL)
-	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 1)), Pal.STONE_HI)
+	# A leather-bound tome: dark cover, gold trim and corner studs, a parchment strip inside.
+	var rise := maxf(0.0, 1.0 - _time * 4.0) * 30.0
+	panel.position.y += round(rise)
+	draw_rect(Rect2(panel.position + Vector2(0, 4), panel.size), Pal.INK)
+	draw_rect(panel.grow(2), Pal.INK)
+	draw_rect(panel.grow(1), Pal.GOLD.darkened(0.35))
+	draw_rect(panel, Color("3a2418"))
+	draw_rect(panel.grow(-3), Color("4a2e1e"))
+	draw_rect(Rect2(panel.position + Vector2(3, 3), Vector2(panel.size.x - 6, 1)), Color(Pal.GOLD, 0.5))
+	draw_rect(Rect2(panel.position + Vector2(3, panel.size.y - 4), Vector2(panel.size.x - 6, 1)), Color(Pal.GOLD, 0.5))
+	for corner in [panel.position, Vector2(panel.end.x - 6, panel.position.y), Vector2(panel.position.x, panel.end.y - 6), panel.end - Vector2(6, 6)]:
+		draw_rect(Rect2(corner, Vector2(6, 6)), Pal.INK)
+		draw_rect(Rect2(corner + Vector2(1, 1), Vector2(4, 4)), Pal.GOLD)
+		draw_rect(Rect2(corner + Vector2(1, 1), Vector2(2, 1)), Pal.WHITE)
 	var cx := vp.x * 0.5
+	# A red ribbon behind the title, with notched tails.
+	var rb := Rect2(panel.position.x + 14, panel.position.y + 6, panel.size.x - 28, 24)
+	for side in [-1, 1]:
+		var tx := rb.position.x - 10 if side < 0 else rb.end.x - 2
+		draw_rect(Rect2(tx, rb.position.y + 5, 12, rb.size.y), Pal.INK)
+		draw_rect(Rect2(tx + 1, rb.position.y + 6, 10, rb.size.y - 2), Pal.RED.darkened(0.35))
+		var nx := tx if side < 0 else tx + 12
+		draw_colored_polygon(PackedVector2Array([Vector2(nx, rb.position.y + 5), Vector2(nx + 6 * side * -1 + (0 if side < 0 else 0), rb.position.y + 5 + rb.size.y * 0.5), Vector2(nx, rb.end.y + 5)]), Pal.INK)
+	draw_rect(rb.grow(1), Pal.INK)
+	draw_rect(rb, Pal.RED.darkened(0.1))
+	draw_rect(Rect2(rb.position, Vector2(rb.size.x, 2)), Pal.RED.lightened(0.2))
 	var title: String = result.get("title", "PUSHED TO GITHUB!" if result.get("goal_kind", "cloud") == "cloud" else "COMMIT SAVED!")
 	var ts := 2 if PixelFont.width(title, 2) < panel.size.x - 8 else 1
-	PixelFont.draw_title(self, cx, panel.position.y + (10 if ts == 2 else 14), title, Pal.WHITE, Pal.PURPLE if result.get("goal_kind", "cloud") == "cloud" else Pal.ORANGE, ts)
+	PixelFont.draw_title(self, cx, panel.position.y + (10 if ts == 2 else 14), title, Pal.WHITE, Pal.GOLD, ts)
 	# Stars pop in one by one.
 	var stars: int = result.get("stars", 1)
 	for i in 3:
@@ -84,14 +106,31 @@ func _draw() -> void:
 		if s == 0:
 			continue
 		var tex := Sprites.star()
-		var pos := Vector2(cx - 40 + i * 30, panel.position.y + 34)
-		var c := Color.WHITE if i < stars else Color(0.22, 0.2, 0.28)
-		draw_texture_rect(tex, Rect2(pos, Vector2(21, 21)), false, c)
+		var earned := i < stars
+		# Earned stars land big and settle; each one rings and throws sparks.
+		var k := clampf(t / 0.18, 0.0, 1.0)
+		var scale := lerpf(2.0, 1.0, k) if earned else 1.0
+		if earned and k >= 1.0 and t < 0.32:
+			scale = 1.0 + sin((t - 0.18) / 0.14 * PI) * 0.15
+		var sz := 21.0 * scale
+		var center := Vector2(cx - 30 + i * 30, panel.position.y + 44)
+		if earned and _popped <= i:
+			_popped = i + 1
+			Sfx.play("star")
+		if earned and t < 0.7:
+			for sp in 8:
+				var ang := sp * TAU / 8.0 + i
+				var d := t * 70.0
+				draw_rect(Rect2(center + Vector2(cos(ang), sin(ang)) * d, Vector2(2, 2)), Color(Pal.YELLOW, 1.0 - t / 0.7))
+		var c := Color.WHITE if earned else Color(0.22, 0.2, 0.28)
+		draw_texture_rect(tex, Rect2(center - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, c)
 	var y := panel.position.y + 66
+	var lv: int = result.get("level", 1)
+	var kind := "RIDDLE %d" % (lv - Levels.RIDDLES_FROM + 1) if lv >= Levels.RIDDLES_FROM else ("TRIAL %d" % (lv - Levels.TRIALS_FROM + 1) if lv >= Levels.TRIALS_FROM else "CHAPTER %d" % lv)
 	var rows := [
-		["LEVEL", "%d  %s" % [result.get("level", 1), result.get("name", "")], Pal.GOLD],
+		[kind, result.get("name", ""), Pal.GOLD],
 		["TIME", "%d:%02d" % [int(result.get("time", 0.0)) / 60, int(result.get("time", 0.0)) % 60], Pal.PAPER],
-		["COMMANDS", str(result.get("commands", 0)), Pal.PAPER],
+		["COMMANDS", str(result.get("commands", 0)), Pal.PAPER] if int(result.get("budget", 0)) == 0 else ["SPELLS", "%d / %d" % [result.get("spells", 0), result.get("budget", 0)], Pal.GREEN if int(result.get("spells", 0)) <= int(result.get("budget", 0)) else Pal.RED],
 		["ERRORS", str(result.get("errors", 0)), Pal.GREEN if result.get("errors", 0) == 0 else Pal.RED],
 		["COMMITS", str(result.get("commits", 0)), Pal.ORANGE],
 	]
@@ -116,14 +155,21 @@ func _draw() -> void:
 		12: "Stash parks unfinished work without a commit.",
 	}
 	var tip: String = tips.get(result.get("level", 1), "")
-	if result.get("errors", 0) > 0:
-		tip = "Can you do it with no errors for 3 stars?"
+	if tip == "":
+		tip = Story.win(lv)
+	if stars < 3:
+		tip = "Can you earn all three stars?"
 	var max_chars := int((panel.size.x - 8) / PixelFont.ADVANCE)
 	for l in _wrap(tip, max_chars):
 		PixelFont.draw_centered(self, cx, y, l, Pal.YELLOW)
 		y += 10
+	var rule := "3 stars: no errors. 2 stars: 3 or fewer."
+	if int(result.get("budget", 0)) > 0:
+		rule = "3 stars: within %d spells, no errors. Looking (status, log) is free." % int(result.get("budget", 0))
+	elif float(result.get("par", 0.0)) > 0.0:
+		rule = "3 stars: under %d:%02d with no errors." % [int(result.par) / 60, int(result.par) % 60]
 	if stars < 3:
-		for l in _wrap("3 stars: no errors. 2 stars: 3 or fewer.", max_chars):
+		for l in _wrap(rule, max_chars):
 			PixelFont.draw_centered(self, cx, y, l, Color(Pal.DUSK, 0.9))
 			y += 10
 

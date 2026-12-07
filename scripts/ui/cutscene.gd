@@ -140,7 +140,7 @@ static func _wrap(text: String, n: int) -> Array:
 # --- The little scenes -------------------------------------------------------------------------
 
 func _scene(r: Rect2) -> void:
-	var night := chapter in [8, 11, 17, 20]
+	var night := chapter in [8, 11, 17, 20, 21, 33]
 	draw_rect(r, Pal.NIGHT_0 if night else Color("33284c"))
 	draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.45, r.size.x, r.size.y * 0.55), Pal.NIGHT_1 if not night else Color("221a3a"))
 	for i in 14:
@@ -260,6 +260,29 @@ func _scene(r: Rect2) -> void:
 			_friend_at(Vector2(mid - 70, ground), "MIRA")
 			_friend_at(Vector2(mid - 45, ground), "SAM")
 			_hero(Vector2(mid - 10, ground), "", "idle")
+		21, 33:
+			# The dungeon gate: a dark arch, torches either side, steps going down.
+			var gx := mid - 22
+			draw_rect(Rect2(gx - 2, ground - 60, 48, 60), Pal.INK)
+			draw_rect(Rect2(gx, ground - 58, 44, 58), Pal.STONE)
+			for row in 6:
+				for col in 4:
+					draw_rect(Rect2(gx + 1 + col * 11 + (5 if row % 2 else 0), ground - 57 + row * 10, 9, 8), Pal.STONE_LIGHT if (row + col) % 3 else Pal.STONE)
+			draw_rect(Rect2(gx + 10, ground - 38, 24, 38), Pal.VOID)
+			draw_circle(Vector2(gx + 22, ground - 38), 12, Pal.VOID)
+			for st in 4:
+				draw_rect(Rect2(gx + 12 + st * 2, ground - 8 + st * 2, 20 - st * 4, 2), Color(Pal.STONE_LIGHT, 0.5 - st * 0.1))
+			_fire(Vector2(gx - 10, ground - 30), 0.7)
+			_fire(Vector2(gx + 54, ground - 30), 0.7)
+			draw_rect(Rect2(gx - 11, ground - 30, 2, 30), Pal.WOOD_DARK)
+			draw_rect(Rect2(gx + 53, ground - 30, 2, 30), Pal.WOOD_DARK)
+			if chapter == 33:
+				# Riddle runes glow over the arch.
+				for i in 5:
+					var a := 0.4 + 0.6 * absf(sin(_time * 2.0 + i))
+					draw_rect(Rect2(gx + 4 + i * 8, ground - 66, 5, 5), Color(Pal.LILAC, a))
+			_hero(Vector2(mid - 60, ground), "", "idle")
+			_friend_at(Vector2(mid + 60, ground), "MIRA", true)
 		0:
 			_cloud_house(Vector2(mid - 30, r.position.y + 6 + bob), "SKY LIBRARY")
 			_friend_at(Vector2(mid - 40, ground), "MIRA")

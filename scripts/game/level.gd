@@ -998,7 +998,7 @@ func _win() -> void:
 	Save.record(def.id, stars, "done")
 	var result := {
 		"level": def.id, "name": def.name, "goal_kind": def.goal_kind, "title": def.get("win_title", "PUSHED TO GITHUB!" if def.goal_kind == "cloud" else "COMMIT SAVED!"), "stars": stars, "errors": hud.errors,
-		"time": hud.elapsed, "commands": _commands, "commits": repo.commits.size() - _base_commits,
+		"time": hud.elapsed, "commands": _commands, "spells": _spells, "budget": int(def.get("max_cmds", 0)), "par": float(def.get("par", 0.0)), "commits": repo.commits.size() - _base_commits,
 	}
 	get_tree().create_timer(4.2).timeout.connect(func(): finished.emit(result))
 

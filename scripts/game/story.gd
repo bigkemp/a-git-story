@@ -465,10 +465,18 @@ const LINES := {
 		},
 		"win": "From an empty journal to saving a realm. You are a true keeper of the code.",
 	},
+	21: {
+		"chapter": "THE DUNGEON",
+		"intro": [
+			"Below the castle lies a dungeon where every tale you've lived is told again, faster.",
+			"No narrator follows you down there. Only the clock, and your memory.",
+		],
+	},
 	33: {
 		"chapter": "RIDDLE 1 - THE WRONG ROOM",
 		"intro": [
-			"Deep below, the riddles begin. Here only the ending counts, and every spell is counted.",
+			"Deeper still, the riddles wait. Here only the ending counts, and every spell you cast is counted.",
+			"Looking around is free. Changing things is not.",
 		],
 		"steps": {
 			"on:quest": [

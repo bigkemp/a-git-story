@@ -94,7 +94,7 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	if only == -1 or only == -2:
-		for ch in ([1, 4, 6, 12, 0] if only == -2 else [1]):
+		for ch in ([21, 33, 0] if only == -2 else [1]):
 			main.play_story(ch)
 			await wait(6.0)
 			await shot("C%d_cutscene" % ch)
@@ -176,7 +176,7 @@ func _finish(level: Level, name: String) -> void:
 	await shot(name + "_goal")
 	await wait(0.4)
 	await shot(name + "_star")
-	await wait(2.8)
+	await wait(4.6)
 	print("level %d finished: %s" % [level.def.id, level._done])
 	await shot(name + "_results")
 
