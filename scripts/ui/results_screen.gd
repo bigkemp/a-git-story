@@ -21,7 +21,7 @@ func _ready() -> void:
 		if lv == Levels.STORY:
 			label = "EPILOGUE"
 		elif lv >= Levels.TRIALS_FROM:
-			label = ("NEXT LESSON" if lv + 1 >= Levels.ACADEMY_FROM else "NEXT RIDDLE" if lv + 1 >= Levels.RIDDLES_FROM else "NEXT TRIAL") if lv < Levels.COUNT else "LEVELS"
+			label = ("NEXT LESSON" if lv + 1 >= Levels.ACADEMY_FROM else "NEXT RIDDLE" if lv + 1 >= Levels.RIDDLES_FROM else "NEXT TRIAL") if lv < Levels.COUNT else "THE END"
 		var nxt := PixelButton.new(label, Pal.GREEN, 1)
 		nxt.pressed.connect(func(): next.emit())
 		_buttons.append(nxt)

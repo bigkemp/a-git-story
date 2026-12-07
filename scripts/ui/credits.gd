@@ -1,0 +1,99 @@
+class_name Credits
+extends Control
+
+## The end of the whole journey: every spell you learned rolls up the screen like a scroll,
+## the wizard walks home along the bottom, and Mira and Sam follow.
+
+signal done
+
+const LINES := [
+	["A GIT STORY", "title"],
+	["", ""],
+	["THE SPELLS YOU LEARNED", "head"],
+	["git init  -  start a journal", ""],
+	["git add  -  gather pages", ""],
+	["git commit  -  seal them in ink", ""],
+	["git remote add  -  find the Sky Library", ""],
+	["git push  -  send your tale up", ""],
+	["git clone  -  copy a journal from the Library", ""],
+	["git switch -c  -  a side quest", ""],
+	["git merge  -  bring the tale home", ""],
+	["conflicts  -  when two tales disagree", ""],
+	["gh pr create  -  ask the council", ""],
+	["git restore  -  unwrite a careless edit", ""],
+	["git revert  -  undo with an honest page", ""],
+	["git reset  -  unwrite what never left home", ""],
+	["git pull  -  hear the others' tales", ""],
+	["git stash  -  put work aside", ""],
+	["git tag  -  raise a banner", ""],
+	["gh release create  -  herald a version", ""],
+	["gh workflow run deploy  -  open the portal", ""],
+	[".gitignore  -  keep secrets out", ""],
+	["git cherry-pick  -  borrow one page", ""],
+	["staging  -  the test realm first", ""],
+	["gh secret set  -  keys in the vault", ""],
+	["", ""],
+	["MUSIC, ART, STORY AND CODE", "head"],
+	["made with Godot, pixel by pixel", ""],
+	["", ""],
+	["THANK YOU FOR PLAYING", "head"],
+	["Now go write your own story.", ""],
+]
+
+var _t := 0.0
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	Sfx.music("title")
+	var bg := CanvasLayer.new()
+	bg.layer = -10
+	add_child(bg)
+	var backdrop := Backdrop.new()
+	backdrop.drift = 16.0
+	backdrop.mood = "dawn"
+	bg.add_child(backdrop)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if (event is InputEventMouseButton and event.pressed) and _t > 2.0:
+		done.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_accept") or event.is_action_pressed("pause"):
+		done.emit()
+
+
+func _draw() -> void:
+	var vp := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, 0.45))
+	var y := vp.y + 10.0 - _t * 22.0
+	for l in LINES:
+		match l[1]:
+			"title":
+				PixelFont.draw_title(self, vp.x * 0.5, y, l[0], Pal.WHITE, Pal.GOLD, 3 if Layout.portrait else 4)
+				y += 40
+			"head":
+				PixelFont.draw_centered(self, vp.x * 0.5, y, l[0], Pal.GOLD, 1, Pal.INK)
+				y += 16
+			_:
+				PixelFont.draw_centered(self, vp.x * 0.5, y, l[0], Pal.PAPER, 1, Pal.INK)
+				y += 12
+	if y < -20:
+		_t = 0.0
+	# The walk home along the bottom.
+	var ground := vp.y - 8
+	draw_rect(Rect2(0, ground, vp.x, 8), Pal.MOSS)
+	var x := fmod(_t * 30.0, vp.x + 80) - 40
+	var frame := "run_%d" % (int(_t * 10.0) % 4 + 1)
+	draw_texture(Sprites.hero(frame), Vector2(x, ground - 16))
+	draw_texture(Sprites.friend("MIRA", frame), Vector2(x - 20, ground - 16))
+	draw_texture(Sprites.friend("SAM", frame), Vector2(x - 38, ground - 16))
+	if _t > 2.0 and int(_t * 2.0) % 2 == 0:
+		PixelFont.draw_right(self, vp.x - 4, 4, "TAP TO CONTINUE", Pal.YELLOW, 1, Pal.INK)

@@ -79,6 +79,12 @@ func _run() -> void:
 		(main._screen as TitleScreen)._show_levels()
 		await wait(0.4)
 		await shot("02_levels")
+	if only == -6:
+		main.show_credits()
+		await wait(8.0)
+		await shot("Z_credits")
+		get_tree().quit()
+		return
 	if only == -5:
 		main.start_level(1)
 		await wait(1.5)

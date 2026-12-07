@@ -96,6 +96,15 @@ func show_title() -> void:
 	_swap(t)
 
 
+## After the last lesson: everything you learned rolls by.
+func show_credits() -> void:
+	var c := Credits.new()
+	c.done.connect(func():
+		show_title()
+		(_screen as TitleScreen)._show_levels())
+	_swap(c)
+
+
 func show_party() -> void:
 	var p := PartyScreen.new()
 	p.back.connect(func():
@@ -148,8 +157,7 @@ func _on_finished(result: Dictionary) -> void:
 			if current_level < Levels.COUNT:
 				play_story(current_level + 1)
 			else:
-				show_title()
-				(_screen as TitleScreen)._show_levels()
+				show_credits()
 		elif current_level < Levels.STORY:
 			play_story(current_level + 1)
 		else:
