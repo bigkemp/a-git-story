@@ -39,3 +39,16 @@ func record_time(level: int, seconds: float) -> bool:
 	_cfg.set_value("levels", "time_%d" % level, seconds)
 	_cfg.save(PATH)
 	return old > 0.0
+
+
+## Spells (spellbook entries) the player has cast at least once. True the first time.
+func learn(spell: String) -> bool:
+	if _cfg.get_value("spells", spell, false):
+		return false
+	_cfg.set_value("spells", spell, true)
+	_cfg.save(PATH)
+	return true
+
+
+func knows(spell: String) -> bool:
+	return _cfg.get_value("spells", spell, false)

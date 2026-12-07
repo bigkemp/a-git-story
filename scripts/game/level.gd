@@ -656,6 +656,8 @@ func _on_command(line: String) -> void:
 		_shake = 0.15
 		return
 	var result := repo.run(line)
+	if result.ok:
+		_maybe_new_spell(line)
 	if result.clear:
 		terminal.clear()
 	for l in result.lines:
@@ -1209,3 +1211,14 @@ func level_hint() -> String:
 ## A friend online reached a goal (or joined): a ribbon, not a narrator line.
 func _on_friend_said(text: String) -> void:
 	hud.toast(text.to_upper().substr(0, 44), Pal.LILAC, 2.6)
+
+
+## The first time a command works, it is written into the spellbook, with a gold ribbon.
+func _maybe_new_spell(line: String) -> void:
+	var spell := Spellbook.spell_for(line)
+	if spell == "" or not Save.learn(spell):
+		return
+	get_tree().create_timer(0.9).timeout.connect(func():
+		if is_instance_valid(hud):
+			hud.toast("NEW SPELL: %s" % spell.to_upper(), Pal.GOLD, 2.2)
+			Sfx.play("page"))

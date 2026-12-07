@@ -80,7 +80,26 @@ func _turn(dir: int) -> void:
 
 
 static func known(spell: Array) -> bool:
-	return Save.best_stars(int(spell[0])) > 0
+	return Save.best_stars(int(spell[0])) > 0 or Save.knows(spell[1])
+
+
+## Which spellbook entry a command that just worked belongs to, or "".
+static func spell_for(line: String) -> String:
+	var l := line.strip_edges()
+	if ".gitignore" in l:
+		return ".gitignore"
+	if "env=staging" in l:
+		return "-f env=staging"
+	if "version=" in l and "deploy" in l:
+		return "deploy -f version="
+	for s in SPELLS:
+		var name: String = s[1]
+		if not (name.begins_with("git ") or name.begins_with("gh ")):
+			continue
+		var key := name.trim_suffix(" -m").trim_suffix(" -c")
+		if l == key or l.begins_with(key + " "):
+			return name
+	return ""
 
 
 func _layout() -> void:
