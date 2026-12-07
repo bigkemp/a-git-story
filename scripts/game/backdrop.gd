@@ -159,6 +159,8 @@ func _server_city(scroll: float, vp: Vector2, base: float) -> void:
 		var h: int = t[2]
 		var top := base - h
 		draw_rect(Rect2(x, top, w, vp.y - top), wall)
+		draw_rect(Rect2(x, top, 1, vp.y - top), wall.lightened(0.12))
+		draw_rect(Rect2(x + w - 1, top, 1, vp.y - top), wall.darkened(0.2))
 		# Battlements.
 		for i in range(0, w, 4):
 			if (i / 4) % 2 == 0:
@@ -193,6 +195,15 @@ func _hills(scroll: float, vp: Vector2, base: float, amp: float, color: Color, p
 			h += 18
 		var y := round(base - h)
 		draw_rect(Rect2(x, y, 2, vp.y - y), color)
+		# A moonlit rim along the ridge line.
+		draw_rect(Rect2(x, y, 2, 1), color.lightened(0.18))
+		# Pines on the near hills: little stacked triangles.
+		if color == Pal.NIGHT_3 and int(wx / 2.0) % 23 == 0:
+			var th := 8 + int(wx) % 5
+			for k in th:
+				var hw := int((k % 4) + k / 3)
+				draw_rect(Rect2(x + 1 - hw, y - th + k, hw * 2 + 1, 1), color.darkened(0.15))
+			draw_rect(Rect2(x + 1 - 1, y - th - 1, 1, 1), color.lightened(0.1))
 		x += 2
 
 
