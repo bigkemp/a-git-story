@@ -164,6 +164,9 @@ func _run() -> void:
 		var f: Array = lv.def.friends[0]
 		lv.player.position = Vector2(f[1] - 40, lv.player.position.y - 200)
 		await wait(2.0)
+		lv.player.position = Vector2(f[1] - 20, lv.player.position.y)
+		await wait(1.0)
+		await shot("Z_chat")
 		lv.decor.react("ok")
 		await wait(0.3)
 		await shot("Z_react_ok")

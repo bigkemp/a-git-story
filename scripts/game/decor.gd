@@ -102,6 +102,8 @@ func _friend(name: String, x: float) -> void:
 	Gear.draw(self, name, Vector2(x, ground + hop), 1.0, -1 if facing_left else 1, _time)
 	var tag_y := ground - 28 + hop - (8.0 if name == "SAM" else 0.0)
 	PixelFont.draw_centered(self, x, tag_y, name, Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
+	if not reacting and _nearest_friend() == name and absf(level.player.position.x - x) < 44.0 and absf(level.player.position.y - ground) < 40.0:
+		_say_line(name, x, minf(tag_y, ground + hop - 36.0) - 4)
 	if reacting:
 		# A little speech bubble over their head.
 		var mark := "!" if _react == "ok" else "?"
@@ -372,3 +374,47 @@ func _disc(center: Vector2, rad: int, c: Color) -> void:
 	for dy in range(-rad, rad + 1):
 		var half := int(sqrt(float(rad * rad - dy * dy)))
 		draw_rect(Rect2(center.x - half, center.y + dy, half * 2 + 1, 1), c)
+
+
+## What Mira and Sam say when you walk up to them, by chapter, then generic lines.
+const CHAT := {
+	5: {"MIRA": "My ladder tale is on its own path. Bring it home!", "SAM": "The bridge is mine. Merge it too!"},
+	6: {"MIRA": "The bridge is HIGH. I wrote it!", "SAM": "Low! It's low! ...Isn't it?"},
+	7: {"MIRA": "The council reads every proposal.", "SAM": "Fix the typo, then ask them."},
+	8: {"MIRA": "Don't seal the secret map!", "SAM": "That scribble can still be unwritten."},
+	9: {"MIRA": "Others read that page. Don't tear it out.", "SAM": "Write an honest undo instead."},
+	11: {"MIRA": "I added a ladder up there last night!", "SAM": "Hear the Library's news first."},
+	12: {"MIRA": "Sam needs help! Tuck your page away.", "SAM": "HELP! My ladder's broken!"},
+	16: {"MIRA": "The wardens test every spell.", "SAM": "Push again and they'll re-test it."},
+	19: {"MIRA": "Only the bridge fix. Not my chaos!", "SAM": "Borrow one page. Just one."},
+}
+const CHAT_ANY := {"MIRA": "Seal it before the fog comes!", "SAM": "Every page counts, wizard."}
+
+
+func _nearest_friend() -> String:
+	var best := ""
+	var bd := INF
+	for f in level.def.get("friends", []):
+		var d := absf(level.player.position.x - float(f[1]))
+		if d < bd:
+			bd = d
+			best = f[0]
+	return best
+
+
+func _say_line(name: String, x: float, bottom: float) -> void:
+	var sid := int(level.def.get("base_id", level.def.id))
+	var line: String = CHAT.get(sid, {}).get(name, CHAT_ANY[name])
+	if level.next_step() == "":
+		line = "We did it!" if name == "MIRA" else "Onward, to the door!"
+	var rows := Hud._wrap_words(line, 18)
+	var w := 0.0
+	for r in rows:
+		w = maxf(w, PixelFont.width(r))
+	var box := Rect2(round(x - w * 0.5 - 4), bottom - rows.size() * 9 - 6, w + 8, rows.size() * 9 + 4)
+	draw_rect(box.grow(1), Pal.INK)
+	draw_rect(box, Pal.PAPER)
+	draw_rect(Rect2(x - 1, box.end.y, 3, 2), Pal.PAPER)
+	draw_rect(Rect2(x - 1, box.end.y + 2, 1, 1), Pal.INK)
+	for i in rows.size():
+		PixelFont.draw(self, Vector2(box.position.x + 4, box.position.y + 2 + i * 9), rows[i], Pal.SOIL)
