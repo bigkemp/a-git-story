@@ -11,11 +11,22 @@ var chapter := 1
 var _time := 0.0
 var _typed := 0.0
 var _text := ""
+## Subtitles show one paragraph at a time, moving on by themselves or with a tap.
+var _paras: Array = []
+var _para := 0
+var _hold := 0.0
 var _backdrop: Backdrop
 
 const CPS := 42.0
 ## Seconds the big title card holds before it rises and the words begin.
 const TITLE_HOLD := 1.8
+## Before the very first chapter: the world, the curse, and who is telling the tale.
+const PROLOGUE := [
+	"Long ago, the Realm of Repos kept its history in journals. Every spell, every bridge, every tower was written down.",
+	"Then came the Forgetting: a grey fog that swallows any work not sealed in ink. Whole kingdoms woke one morning with nothing.",
+	"I am the Chronicler. From this crystal I watch, and I tell what I see. And today I see you, a young wizard with an empty journal.",
+	"Learn the old spells, and nothing you make will ever be forgotten again.",
+]
 const EPILOGUE := [
 	"Twenty chapters. One journal, safe in the Sky Library, shipped through the Portal, keeping a whole realm alive.",
 	"Mira and Sam are already planning the next adventure. But that's another story...",
@@ -31,12 +42,13 @@ func _ready() -> void:
 	_backdrop = Backdrop.new()
 	_backdrop.drift = 8.0
 	layer.add_child(_backdrop)
-	var lines: Array = EPILOGUE if chapter == 0 else Story.intro(chapter)
-	_text = "\n".join(lines)
+	var lines: Array = PROLOGUE if chapter == -1 else (EPILOGUE if chapter == 0 else Story.intro(chapter))
+	_paras = lines.duplicate()
+	_text = str(_paras[0]) if not _paras.is_empty() else ""
 	Sfx.play("page")
 	Sfx.music("title")
 	Sfx.stop_voice()
-	var title := "Epilogue" if chapter == 0 else Story.chapter(chapter).replace(" - ", ". ").capitalize()
+	var title := "Prologue. The Forgetting" if chapter == -1 else ("Epilogue" if chapter == 0 else Story.chapter(chapter).replace(" - ", ". ").capitalize())
 	Sfx.say(title + ". " + " ".join(lines))
 	# The title card holds the screen first; the narration types in after it.
 	_typed = -TITLE_HOLD * CPS
@@ -49,7 +61,19 @@ func _process(delta: float) -> void:
 	_typed = minf(_typed + delta * CPS, _text.length())
 	if int(_typed) != before and int(_typed) % 3 == 0 and _typed < _text.length():
 		Sfx.play("key", randf_range(1.2, 1.5))
+	if _typed >= _text.length():
+		_hold += delta
+		if _hold > 2.6 and _para < _paras.size() - 1:
+			_next_para()
 	queue_redraw()
+
+
+func _next_para() -> void:
+	_para += 1
+	_text = str(_paras[_para])
+	_typed = 0.0
+	_hold = 0.0
+	Sfx.play("page", 1.3)
 
 
 func _advance() -> void:
@@ -57,6 +81,8 @@ func _advance() -> void:
 		return
 	if _typed < _text.length():
 		_typed = _text.length()
+	elif _para < _paras.size() - 1:
+		_next_para()
 	else:
 		Sfx.play("page")
 		Sfx.stop_voice()
@@ -109,7 +135,7 @@ func _draw() -> void:
 	else:
 		draw_rect(Rect2(0, area.end.y, vp.x, 1), Color(Pal.GOLD, 0.35 * bars))
 	# Title card.
-	var title := "EPILOGUE" if chapter == 0 else Story.chapter(chapter)
+	var title := "PROLOGUE - THE FORGETTING" if chapter == -1 else ("EPILOGUE" if chapter == 0 else Story.chapter(chapter))
 	var head := title.get_slice(" - ", 0)
 	var name := title.get_slice(" - ", 1) if title.contains(" - ") else ""
 	var cx := vp.x * 0.5
@@ -181,11 +207,16 @@ func _draw() -> void:
 			draw_rect(Rect2(x0 + i * pip + 1, py, pip - 3, 5), Pal.INK)
 			draw_rect(Rect2(x0 + i * pip + 2, py + 1, pip - 5, 3), c)
 		PixelFont.draw_centered(self, cx, py - 11, "CHAPTER %d OF %d" % [chapter, Levels.STORY], Pal.DUSK)
-	if _typed >= _text.length() and int(_time * 2.5) % 2 == 0:
-		var prompt := "TAP TO BEGIN" if chapter != 0 else "TAP TO CONTINUE"
+	if _paras.size() > 1 and show_box > 0.0:
+		# Which paragraph of the page this is.
+		for i in _paras.size():
+			var dc := Pal.GOLD if i == _para else (Pal.STONE_LIGHT if i < _para else Pal.STONE)
+			draw_rect(Rect2(box.end.x - 8 - (_paras.size() - 1 - i) * 6, box.end.y - 6, 3, 3), dc)
+	if _typed >= _text.length() and _para == _paras.size() - 1 and int(_time * 2.5) % 2 == 0:
+		var prompt := "TAP TO BEGIN" if chapter > 0 else "TAP TO CONTINUE"
 		PixelFont.draw_centered(self, cx, foot, prompt, Pal.YELLOW, 1, Pal.INK)
-	elif _typed < _text.length() and _time > 1.0:
-		PixelFont.draw_right(self, vp.x - 6, foot, "TAP: SKIP", Color(Pal.DUSK, 0.7))
+	elif _time > 1.0 and not (_typed >= _text.length() and _para == _paras.size() - 1):
+		PixelFont.draw_right(self, vp.x - 6, foot, "TAP: NEXT", Color(Pal.DUSK, 0.7))
 	# Fade in from black.
 	if _time < 0.6:
 		draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, 1.0 - _time / 0.6))
@@ -285,6 +316,34 @@ func _scene(r: Rect2) -> void:
 	var mid := r.position.x + r.size.x * 0.5
 	var bob := round(sin(_time * 3.0) * 1.5)
 	match chapter:
+		-1:
+			# The Chronicler's crystal, huge, and the grey Forgetting rolling in from the right,
+			# eating pages that were never sealed.
+			var orb := Vector2(mid, ground - 40)
+			var pulse := 0.5 + 0.5 * sin(_time * 2.0)
+			draw_circle(orb, 27, Color(Pal.PURPLE, 0.12 + 0.08 * pulse))
+			draw_circle(orb, 21, Pal.INK)
+			draw_circle(orb, 20, Pal.NAVY)
+			draw_circle(orb, 17, Pal.PURPLE.lerp(Pal.SKY_BLUE, pulse))
+			for k in 6:
+				var ang := _time * 1.4 + k * TAU / 6.0
+				draw_rect(Rect2(orb + Vector2(cos(ang), sin(ang) * 0.6) * 11.0, Vector2(2, 2)), Color(Pal.WHITE, 0.7))
+			draw_rect(Rect2(orb + Vector2(-9, -11), Vector2(5, 2)), Color(Pal.WHITE, 0.6))
+			draw_rect(Rect2(orb.x - 14, orb.y + 18, 28, 6), Pal.INK)
+			draw_rect(Rect2(orb.x - 13, orb.y + 18, 26, 5), Pal.WOOD)
+			draw_rect(Rect2(orb.x - 13, orb.y + 18, 26, 1), Pal.GOLD)
+			draw_rect(Rect2(orb.x - 8, orb.y + 23, 16, ground - orb.y - 23), Pal.WOOD_DARK)
+			var edge := r.end.x - 60.0 - sin(_time * 0.8) * 10.0
+			for i in 18:
+				var fy := r.position.y + r.size.y * 0.25 + i * (r.size.y * 0.75 / 18.0)
+				var wob := sin(_time * 1.7 + i * 0.9) * 6.0
+				draw_rect(Rect2(edge + wob, fy, r.end.x - edge - wob, r.size.y * 0.75 / 18.0 + 1), Color(Pal.MIST.darkened(0.5), 0.55))
+			for i in 4:
+				var px := edge - 18 + fposmod(i * 23.0 - _time * 6.0, 60.0)
+				var fade := clampf((px - edge + 20) / 30.0, 0.0, 1.0)
+				_page(Vector2(px, ground - 24 - (i % 2) * 10), false, Color(Pal.STONE_LIGHT, 1.0 - fade))
+			_hero(Vector2(r.position.x + 40, ground), "", "idle")
+			_book(Vector2(r.position.x + 52, ground - 14))
 		1:
 			_hero(Vector2(mid - 30, ground), "", "idle")
 			_book(Vector2(mid + 4, ground - 22 + bob))

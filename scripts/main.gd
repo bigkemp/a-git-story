@@ -129,6 +129,15 @@ func play_story(id: int) -> void:
 	if id >= Levels.TRIALS_FROM and not id in [Levels.TRIALS_FROM, Levels.RIDDLES_FROM, Levels.ACADEMY_FROM]:
 		start_level(id)
 		return
+	if id == 1 and not Save.get_flag("prologue_seen", false):
+		# The very first time: the prologue, then chapter one's page.
+		var pro := Cutscene.new()
+		pro.chapter = -1
+		pro.done.connect(func():
+			Save.set_flag("prologue_seen", true)
+			play_story(1))
+		_swap(pro)
+		return
 	var c := Cutscene.new()
 	c.chapter = id
 	if id == 0:
