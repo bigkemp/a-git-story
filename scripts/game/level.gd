@@ -400,6 +400,17 @@ func _step_check(step: String) -> bool:
 				return repo.tags.has(br) and repo.commit_msg(repo.tags[br]) == parts[2]
 			"rtag":
 				return repo.remote_tags.has(br) and repo.remote_tags[br] == repo.tags.get(br, -1)
+			"neverfile":
+				for c in repo.ancestors(repo.tip(br)):
+					if repo._tree_of(c).has(parts[2]):
+						return false
+				return true
+			"dirty":
+				return repo.working.get(br) != repo.head_tree().get(br) and repo.working.has(br)
+			"tagtip":
+				return repo.tags.has(br) and repo.tags[br] == repo.tip(GitRepo.BRANCH)
+			"live":
+				return repo.deployed == br and repo.deploy_healthy()
 	if step == "clean":
 		return repo._local_changes().is_empty() and repo.untracked_files().is_empty()
 	if step.begins_with("merge:"):

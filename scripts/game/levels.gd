@@ -7,7 +7,7 @@ extends Object
 ##
 ## Piece "on" keys: init, clone, remote, add:<file>. Mover "on" keys: commit, push.
 
-const COUNT := 36
+const COUNT := 40
 ## The deep riddles: logic puzzles where only the result counts, with a spell budget.
 const RIDDLES_FROM := 33
 ## Story chapters 1-20; the dungeon trials 21-32 replay chapters 1-12 against the clock.
@@ -80,6 +80,14 @@ static func get_level(id: int) -> Dictionary:
 			return _right_moment()
 		36:
 			return _council_of_three()
+		37:
+			return _leaked_key()
+		38:
+			return _crossed_paths()
+		39:
+			return _half_page()
+		40:
+			return _broken_realm()
 	if id >= TRIALS_FROM and id < TRIALS_FROM + 12:
 		return _trial(id)
 	return _first_commit()
@@ -313,6 +321,70 @@ static func _council_of_three() -> Dictionary:
 	return _riddle(d, 2, ["TWO GIFTS TAKEN", "NO CHAOS"],
 		{"cherry": "copy the bridge fix: git cherry-pick wild~2", "file:main:lantern.js": "now the lantern: git cherry-pick wild~1",
 			"on:main": "stay on main: git switch main", "nofile:main:wild.js": "main must not hold wild.js. Undo what brought it (git reset --hard HEAD~1 if it was the last pick)"})
+
+
+## Riddle 5: a secret key slipped into a page that never left this computer. Unwrite the page
+## (it isn't in the Library, so that's allowed), hide the key, and seal the spell again.
+static func _leaked_key() -> Dictionary:
+	var d := _chain(37, "THE LEAKED KEY", "NO KEY ANYWHERE IN HISTORY", "unwrite an unpushed commit",
+		[["neverfile:main:.env", "file:main:spell.js"], ["ignore", "synced:main"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED],
+			"local": [{"msg": "a spell and its key", "files": {"spell.js": "power = 7\n", ".env": "DRAGON_KEY=hunter2\n"}}]},
+		{"neverfile": 0, "file": 0, "reset": 0, "add": 0, "commit": 0, "log": 0, "ignore": 1, "synced": 1, "push": 1},
+		["git", "log", "--oneline", "reset", "HEAD~1", "echo", "\".env\"", ">", ".gitignore", "add", ".", "commit", "-m", "\"msg\"", "push"],
+		{"spell.js": Vector2(80, 224), ".env": Vector2(130, 224)}, [Pal.RED, Pal.GOLD], "SAFE VAULT")
+	d["solution"] = [["git log --oneline", "git reset HEAD~1", "echo \".env\" > .gitignore", "git add .", "git commit -m \"the spell\""], ["git push"]]
+	return _riddle(d, 5, ["KEY GONE FROM HISTORY", "SAFE IN THE LIBRARY"],
+		{"neverfile:main:.env": "that commit isn't pushed, so unwrite it and keep the files: git reset HEAD~1. Then echo \".env\" > .gitignore, git add ., git commit -m \"the spell\"",
+			"file:main:spell.js": "seal spell.js again without the key: echo \".env\" > .gitignore, git add ., git commit -m \"the spell\"",
+			"ignore": "make sure .gitignore lists .env: echo \".env\" > .gitignore", "synced:main": "send it up: git push"})
+
+
+## Riddle 6: you and Sam both wrote a page since you last met. Bring both stories together.
+static func _crossed_paths() -> Dictionary:
+	var d := _chain(38, "CROSSED PATHS", "BOTH PAGES, IN THE LIBRARY", "diverged branches",
+		[["file:main:map.js", "file:main:lantern.js"], ["synced:main"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED],
+			"local": [{"msg": "hang a lantern", "files": {"lantern.js": "light = true\n"}}],
+			"remote_ahead": [{"msg": "Sam draws a map", "files": {"map.js": "x = 3\n"}}]},
+		{"file": 0, "pull": 0, "fetch": 0, "merge": 0, "log": 0, "synced": 1, "push": 1},
+		["git", "pull", "push", "status", "log", "--oneline"],
+		{"lantern.js": Vector2(100, 224)}, [Pal.TEAL, Pal.PURPLE], "MEETING HALL")
+	d["solution"] = [["git pull"], ["git push"]]
+	return _riddle(d, 2, ["TWO TALES, ONE BOOK", "THE LIBRARY AGREES"],
+		{"file:main:map.js": "Sam's page is only in the Library. Bring it down and join it to yours: git pull", "file:main:lantern.js": "git pull keeps your lantern too",
+			"synced:main": "now the Library can take yours: git push"})
+
+
+## Riddle 7: one page is half written. Seal only the finished one and send it, leaving the draft.
+static func _half_page() -> Dictionary:
+	var d := _chain(39, "THE HALF-WRITTEN PAGE", "SEND THE FIX, KEEP THE DRAFT", "stage only what's ready",
+		[["file:main:fix.js", "dirty:notes.md"], ["synced:main"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"files": {"README.md": "# hello-world\n", "app.js": "console.log(\"Hello, world!\");\n", "notes.md": "- ideas\n"}}, true)],
+			"after": {"notes.md": "- ideas\n- half a thought about drag", "fix.js": "bridge = 4\n"}},
+		{"file": 0, "dirty": 0, "add": 0, "commit": 0, "restore": 0, "synced": 1, "push": 1},
+		["git", "status", "add", "fix.js", "commit", "-m", "\"msg\"", "push", "diff"],
+		{"notes.md": Vector2(80, 224), "fix.js": Vector2(130, 224)}, [Pal.GREEN, Pal.PURPLE], "SCRIBE'S DESK")
+	d["solution"] = [["git status", "git add fix.js", "git commit -m \"fix the bridge\""], ["git push"]]
+	return _riddle(d, 3, ["ONLY THE FIX", "SENT"],
+		{"file:main:fix.js": "stage just the one file: git add fix.js, then git commit -m \"fix the bridge\"", "dirty:notes.md": "notes.md must stay unsealed. Don't add it (if you did: git restore --staged notes.md before committing)",
+			"synced:main": "git push"})
+
+
+## Riddle 8: the realm burns. Bring back the last good version, then fix forward and ship v2.1.
+static func _broken_realm() -> Dictionary:
+	var d := _chain(40, "THE BROKEN REALM", "SAVE THE REALM, THEN SHIP v2.1", "rollback, revert, release",
+		[["rollback"], ["uncursed:main", "synced:main"], ["tagtip:v2.1", "rtag:v2.1"], ["live:v2.1"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.0"}),
+			{"msg": "the great spell", "files": {"spell.js": "power = CURSE\n"}, "tag": "v2.0", "deployed": true}]},
+		{"rollback": 0, "gh": 0, "release": 3, "workflow": 0, "uncursed": 1, "revert": 1, "synced": 1, "push": 1, "log": 1, "tagtip": 2, "tag": 2, "rtag": 2, "live": 3},
+		["git", "gh", "workflow", "run", "deploy", "-f", "version=v1.0", "revert", "HEAD", "push", "tag", "v2.1", "origin", "release", "create", "version=v2.1"],
+		{"spell.js": Vector2(120, 224)}, [Pal.GREEN, Pal.RED, Pal.GOLD, Pal.SKY_BLUE], "THE REALM")
+	d["solution"] = [["gh workflow run deploy -f version=v1.0"], ["git revert HEAD", "git push"], ["git tag v2.1", "git push origin v2.1"], ["gh release create v2.1", "gh workflow run deploy -f version=v2.1"]]
+	return _riddle(d, 7, ["THE REALM BREATHES", "CURSE UNWRITTEN", "v2.1 RAISED", "v2.1 LIVE"],
+		{"rollback": "put the last good version back live: gh workflow run deploy -f version=v1.0", "uncursed:main": "undo the cursed page with a new one: git revert HEAD",
+			"synced:main": "git push", "tagtip:v2.1": "git tag v2.1", "rtag:v2.1": "git push origin v2.1",
+			"live:v2.1": "gh release create v2.1, then gh workflow run deploy -f version=v2.1"})
 
 
 static func _island(x: float, y: float, w: float) -> Rect2:

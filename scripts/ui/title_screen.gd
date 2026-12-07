@@ -77,7 +77,7 @@ func _show_title() -> void:
 
 
 ## The chapter list comes in pages: the story, the shipping chapters, and the dungeon trials.
-const PAGES := [["THE STORY", 1, 12], ["SHIPPING", 13, 20], ["THE DUNGEON", 21, 32], ["THE DEEP RIDDLES", 33, 36]]
+const PAGES := [["THE STORY", 1, 12], ["SHIPPING", 13, 20], ["THE DUNGEON", 21, 32], ["THE DEEP RIDDLES", 33, 40]]
 var _page := 0
 var _shown: Array = []
 
@@ -213,7 +213,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, vp.x * 0.5, 86, "written in git commands", Pal.LILAC, 1, Pal.INK)
 		else:
 			PixelFont.draw_title(self, vp.x * 0.5, 40 + bob, "A GIT STORY", Pal.WHITE, Pal.GOLD, 4)
-			PixelFont.draw_centered(self, vp.x * 0.5, 82, "20 chapters, 12 dungeon trials and 4 riddles, written in git", Pal.LILAC, 1, Pal.INK)
+			PixelFont.draw_centered(self, vp.x * 0.5, 82, "20 chapters, 12 dungeon trials and 8 riddles, written in git", Pal.LILAC, 1, Pal.INK)
 		# Tiny commit graph under the title.
 		var colors := [Pal.GREEN, Pal.YELLOW, Pal.ORANGE, Pal.PURPLE]
 		for i in 4:
@@ -236,7 +236,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 	if _mode == "title" or Layout.portrait:
 		_draw_parade(vp)
-	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.11 - RIDDLES", Pal.YELLOW, 1, Pal.INK)
+	PixelFont.draw_right(self, vp.x - 4, 4, "VERSION 0.12 - DEEP RIDDLES", Pal.YELLOW, 1, Pal.INK)
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.

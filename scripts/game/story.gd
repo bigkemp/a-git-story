@@ -532,6 +532,62 @@ const LINES := {
 		},
 		"win": "The council is pleased. You have solved every riddle of the deep.",
 	},
+	37: {
+		"chapter": "RIDDLE 5 - THE LEAKED KEY",
+		"intro": ["A dragon key slipped into your last page. That page never left this valley... yet."],
+		"steps": {
+			"neverfile:main:.env": [
+				"No page in all your history may hold the key. The last page hasn't flown to the Library, so you may unwrite it, keeping its ink on the desk.",
+				"The page is unwritten. Its words lie loose on your desk.",
+				"Move main back one commit but keep the files: reset (not --hard).",
+			],
+			"file:main:spell.js": ["Seal the spell again, but tell the journal never to look at the key.", "The spell is sealed, the key hidden.", "Write .env into .gitignore, then add and commit."],
+			"ignore": ["The journal must know to ignore the key forever.", "The key is invisible to the journal.", ".gitignore must list .env."],
+			"synced:main": ["Now the Library may have the spell.", "Safe in the Library.", "Push."],
+		},
+		"win": "A secret caught before it flew. The best kind of mistake.",
+	},
+	38: {
+		"chapter": "RIDDLE 6 - CROSSED PATHS",
+		"intro": ["You wrote a page here. Sam wrote one up in the Library. Neither has seen the other's."],
+		"steps": {
+			"file:main:map.js": [
+				"The Library won't take your page until you've read Sam's. Bring Sam's tale down and weave it into yours.",
+				"Both tales are woven together.",
+				"Fetch and merge in one move: pull.",
+			],
+			"file:main:lantern.js": ["Your lantern must stay.", "The lantern still glows.", "Pulling keeps your commit."],
+			"synced:main": ["Now send the woven tale up.", "The Library agrees.", "Push."],
+		},
+		"win": "Two paths crossed, and the story grew from both.",
+	},
+	39: {
+		"chapter": "RIDDLE 7 - THE HALF-WRITTEN PAGE",
+		"intro": ["The bridge fix is ready. Your notes are half a thought. Only one is fit to send."],
+		"steps": {
+			"file:main:fix.js": [
+				"Gather only the finished page into the satchel, and seal it.",
+				"Only the fix is sealed.",
+				"Stage one file by name, then commit.",
+			],
+			"dirty:notes.md": ["Your half-written notes must stay unsealed, still on your desk.", "The draft waits for another day.", "Don't stage notes.md."],
+			"synced:main": ["Send the fix up.", "Sent, and the draft stays home.", "Push."],
+		},
+		"win": "Send what's ready, keep what isn't. A scribe's best habit.",
+	},
+	40: {
+		"chapter": "RIDDLE 8 - THE BROKEN REALM",
+		"intro": ["v2.0 is live, and cursed. The realm burns. v1.0 still waits in the Library."],
+		"steps": {
+			"rollback": ["First, stop the fire: put the last good version back in the realm.", "v1.0 is live. The realm breathes.", "Run the deploy workflow with version=v1.0."],
+			"uncursed:main": ["Now unwrite the cursed page, with a new honest page.", "The curse is undone.", "Revert HEAD."],
+			"synced:main": ["Let the Library hear of it.", "The Library agrees.", "Push."],
+			"tagtip:v2.1": ["Raise a new banner, v2.1, where you stand.", "v2.1 flies.", "Tag v2.1."],
+			"rtag:v2.1": ["Send the banner up.", "Everyone sees v2.1.", "Push the tag."],
+			"live:v2.1": ["Herald it, and send it to the realm.", "v2.1 is live and healthy.", "Release create v2.1, then deploy version=v2.1."],
+		},
+		"win": "Every riddle of the deep, solved. The realm is safe, and so is your history.",
+	},
 }
 
 
