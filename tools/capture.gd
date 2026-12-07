@@ -111,6 +111,9 @@ func _run() -> void:
 		(main._screen as Level)._toggle_pause()
 		await wait(0.5)
 		await shot("Z_pause")
+		(main._screen as Level)._pause_layer.get_child(0).spellbook.emit()
+		await wait(1.0)
+		await shot("Z_pause_book")
 		get_tree().quit()
 		return
 	if only == -4:

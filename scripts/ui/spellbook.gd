@@ -36,6 +36,8 @@ const SPELLS := [
 	[43, "gh secret set", "Keys in the vault", "Stores a secret the workflow can read."],
 ]
 
+## Opened over a paused level: no backdrop of its own, a darker veil instead.
+var overlay := false
 var _page := 0
 var _t := 0.0
 var _buttons: Array[PixelButton] = []
@@ -43,13 +45,15 @@ var _buttons: Array[PixelButton] = []
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var bg := CanvasLayer.new()
-	bg.layer = -10
-	add_child(bg)
-	var backdrop := Backdrop.new()
-	backdrop.drift = 8.0
-	backdrop.mood = "dawn"
-	bg.add_child(backdrop)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if not overlay:
+		var bg := CanvasLayer.new()
+		bg.layer = -10
+		add_child(bg)
+		var backdrop := Backdrop.new()
+		backdrop.drift = 8.0
+		backdrop.mood = "dawn"
+		bg.add_child(backdrop)
 	for spec in [["<", Pal.GOLD, -1], ["BACK", Pal.ORANGE, 0], [">", Pal.GOLD, 1]]:
 		var b := PixelButton.new(spec[0], spec[1], 1)
 		var dir: int = spec[2]
@@ -132,7 +136,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var vp := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, 0.35))
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, 0.8 if overlay else 0.35))
 	# The open book.
 	var bottom := _buttons[0].position.y - 6.0
 	var book := Rect2(8, 30, vp.x - 16, bottom - 30)

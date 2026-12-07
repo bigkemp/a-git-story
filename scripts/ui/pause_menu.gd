@@ -4,6 +4,7 @@ extends Control
 signal resume
 signal restart
 signal quit
+signal spellbook
 
 var _buttons: Array[PixelButton] = []
 
@@ -38,7 +39,9 @@ func _ready() -> void:
 		buzz.text = "BUZZ: ON" if Sfx.haptics else "BUZZ: OFF"
 		Sfx.buzz(30)
 		buzz.queue_redraw())
-	var extras: Array = [voice, sound]
+	var book := PixelButton.new("SPELLBOOK", Pal.GOLD, 1)
+	book.pressed.connect(func(): spellbook.emit())
+	var extras: Array = [voice, sound, book]
 	if DisplayServer.is_touchscreen_available():
 		extras.push_front(buzz)
 	for b in extras:
@@ -61,7 +64,7 @@ func _layout() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause"):
+	if visible and event.is_action_pressed("pause"):
 		resume.emit()
 		get_viewport().set_input_as_handled()
 

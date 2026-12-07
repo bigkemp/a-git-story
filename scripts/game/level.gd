@@ -1097,6 +1097,14 @@ func _toggle_pause() -> void:
 	menu.resume.connect(_toggle_pause)
 	menu.restart.connect(func(): get_tree().paused = false; request_restart.emit())
 	menu.quit.connect(func(): get_tree().paused = false; request_menu.emit())
+	menu.spellbook.connect(func():
+		var book := Spellbook.new()
+		book.overlay = true
+		menu.visible = false
+		_pause_layer.add_child(book)
+		book.back.connect(func():
+			book.queue_free()
+			menu.visible = true))
 
 
 func show_terminal_prompt() -> bool:
