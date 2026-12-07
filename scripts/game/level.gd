@@ -19,6 +19,7 @@ var camera: Camera2D
 var terminal: Terminal
 var hud: Hud
 var _best_ghost: BestGhost
+var decor: Decor
 var touch: TouchControls
 var fx: Fx
 var pieces := {}
@@ -86,7 +87,7 @@ func _ready() -> void:
 	backdrop.mood = "dawn" if def.get("academy", false) else "" if ch <= 4 else ("aurora" if ch <= 8 else ("storm" if ch <= 12 else ("dawn" if ch <= 16 else "ember")))
 	bg_layer.add_child(backdrop)
 
-	var decor := Decor.new()
+	decor = Decor.new()
 	decor.level = self
 	add_child(decor)
 
@@ -675,6 +676,7 @@ func _on_command(line: String) -> void:
 		_shake = 0.3
 		fx.fizzle(player.position + Vector2(0, -18))
 		Sfx.buzz(70)
+		decor.react("error")
 		player.flash()
 		if hud.errors == 3 or hud.errors == 6:
 			terminal.print_line(level_hint(), "hint")
@@ -685,6 +687,7 @@ func _on_command(line: String) -> void:
 		var kind: String = result.builds[0].get("kind", "")
 		fx.cast(player.position, Pal.COMMAND.get(kind, Pal.LILAC))
 		Sfx.buzz(25)
+		decor.react("ok")
 	for b in result.builds:
 		_apply_build(b)
 	_refresh_world(true)

@@ -7,10 +7,19 @@ extends Node2D
 
 var level: Level
 var _time := 0.0
+## Companions react to the wizard's spells: "ok" (a cheer and a "!") or "error" (a "?").
+var _react := ""
+var _react_t := 0.0
+
+
+func react(kind: String) -> void:
+	_react = kind
+	_react_t = 1.4
 
 
 func _process(delta: float) -> void:
 	_time += delta
+	_react_t = maxf(0.0, _react_t - delta)
 	queue_redraw()
 
 
@@ -80,13 +89,26 @@ func _friend(name: String, x: float) -> void:
 		if x >= r.position.x and x <= r.end.x:
 			ground = r.position.y
 	var happy := level.next_step() == ""
-	var pose := "cheer" if happy and int(_time * 3.0 + x) % 2 == 0 else ("idle" if int(_time * 1.5 + x) % 2 == 0 else "idle_b")
+	var lag := 0.15 if name == "SAM" else 0.0
+	var reacting := _react_t > lag
+	var pose := "cheer" if (happy or (reacting and _react == "ok")) and int(_time * 3.0 + x) % 2 == 0 else ("idle" if int(_time * 1.5 + x) % 2 == 0 else "idle_b")
 	var hop: float = -round(absf(sin(_time * 6.0 + x)) * 3.0) if happy else 0.0
+	if reacting and _react == "ok" and _react_t > 0.9:
+		hop = -round(sin((1.4 - _react_t) / 0.5 * PI) * 5.0)
 	var tex := Sprites.friend(name, pose)
 	var facing_left := level.player.position.x < x
 	var spot := Rect2(Vector2(x + 6, ground - 16 + hop), Vector2(-12, 16)) if facing_left else Rect2(Vector2(x - 6, ground - 16 + hop), Vector2(12, 16))
 	draw_texture_rect(tex, spot, false)
-	PixelFont.draw_centered(self, x, ground - 28 + hop - (8.0 if name == "SAM" else 0.0), name, Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
+	var tag_y := ground - 28 + hop - (8.0 if name == "SAM" else 0.0)
+	PixelFont.draw_centered(self, x, tag_y, name, Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
+	if reacting:
+		# A little speech bubble over their head.
+		var mark := "!" if _react == "ok" else "?"
+		var b := Rect2(x - 4, tag_y - 13, 9, 10)
+		draw_rect(b.grow(1), Pal.INK)
+		draw_rect(b, Pal.PAPER)
+		draw_rect(Rect2(x - 1, b.end.y, 3, 2), Pal.PAPER)
+		PixelFont.draw_centered(self, x + 1, b.position.y + 2, mark, Pal.ORANGE if _react == "ok" else Pal.NAVY)
 	def = def
 
 

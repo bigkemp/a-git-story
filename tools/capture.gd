@@ -91,6 +91,22 @@ func _run() -> void:
 		await shot("Z_credits")
 		get_tree().quit()
 		return
+	if only == -9:
+		main.start_level(5)
+		await wait(1.0)
+		var lv: Level = main._screen
+		var f: Array = lv.def.friends[0]
+		lv.player.position = Vector2(f[1] - 40, lv.player.position.y - 200)
+		await wait(2.0)
+		lv.decor.react("ok")
+		await wait(0.3)
+		await shot("Z_react_ok")
+		await wait(1.5)
+		lv.decor.react("error")
+		await wait(0.4)
+		await shot("Z_react_err")
+		get_tree().quit()
+		return
 	if only == -8:
 		for i in range(1, 13):
 			Save.record(i, 3, "")
