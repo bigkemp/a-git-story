@@ -530,6 +530,7 @@ func _friend_at(feet: Vector2, who: String, flip: bool = false) -> void:
 	var tex := Sprites.friend(who, pose)
 	var rect := Rect2(feet + Vector2(12, -32), Vector2(-24, 32)) if flip else Rect2(feet + Vector2(-12, -32), Vector2(24, 32))
 	draw_texture_rect(tex, rect, false)
+	Gear.draw(self, who, feet, 2.0, -1 if flip else 1, _time)
 	PixelFont.draw_centered(self, feet.x, feet.y + 4, who, Pal.LILAC if who == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
 
 
