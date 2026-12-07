@@ -20,7 +20,7 @@ const { chromium } = require("/opt/node-tools/node_modules/playwright-core");
   await T(120, H * 0.5 + 7);          // PLAY
   await page.waitForTimeout(1500);
   await T(31, 98);                      // chapter 1
-  for (let i = 0; i < 5; i++) { await page.waitForTimeout(1500); await T(120, H * 0.8); }
+  for (let i = 0; i < 12; i++) { await page.waitForTimeout(900); await T(120, H * 0.8); }
   await page.waitForTimeout(2500);
   await page.screenshot({ path: "/tmp/smoke/p1_level.png" });
   await hold(40, 500);                 // walk right to the >_ post
