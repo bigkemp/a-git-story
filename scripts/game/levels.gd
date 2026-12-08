@@ -617,7 +617,7 @@ static func _branch_out() -> Dictionary:
 		"commit_off": "main",
 		"goal_island": 3, "goal_x": 776.0, "goal_kind": "vault", "vault_label": "TEAM CAMP",
 		"friends": [["MIRA", 700.0], ["SAM", 736.0]],
-		"signs": [[Vector2(150, 224), "SIDE QUEST ^"], [Vector2(672, 224), "MAIN ROAD"]],
+		"signs": [[Vector2(132, 224), "SIDE QUEST"], [Vector2(672, 224), "MAIN ROAD"]],
 		"main_road": [176.0, 656.0, 224.0],
 		"repo_chain": Vector2(668, 160),
 		"branch_board": Vector2(8, 100),

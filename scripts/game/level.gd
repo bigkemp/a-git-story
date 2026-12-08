@@ -598,7 +598,35 @@ func stand_rect(i: int) -> Rect2:
 func _on_landed() -> void:
 	for r in _islands:
 		if absf(player.position.y - r.position.y) < 2.0 and player.position.x > r.position.x and player.position.x < r.end.x:
+			if _beyond_next_post(r):
+				# Jumped ahead past the post you still need: don't respawn here, or a fall would keep
+				# putting you on the far side with no way back.
+				if _ahead_warned != r:
+					_ahead_warned = r
+					hud.toast("TOO FAR! THE >_ POST IS BEHIND YOU", Pal.YELLOW, 2.2)
+				return
 			_checkpoint = Vector2(clampf(player.position.x, r.position.x + 8, r.end.x - 8), r.position.y)
+
+
+var _ahead_warned := Rect2()
+
+
+## True when island r lies past the ground of the post where the next command must be typed.
+func _beyond_next_post(r: Rect2) -> bool:
+	var st := next_station()
+	if st < 0 or st >= _stands.size():
+		return false
+	var post: Rect2 = stand_rect(st)
+	return r.position.x > post.end.x + 1.0
+
+
+## The steps typed at station i, in order, each [step, done].
+func station_steps(i: int) -> Array:
+	var out: Array = []
+	for s in def.steps:
+		if def.stations.get(s.get_slice(":", 0), -2) == i:
+			out.append([s, _step_done(s)])
+	return out
 
 
 func _respawn() -> void:

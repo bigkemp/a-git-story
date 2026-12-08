@@ -240,6 +240,38 @@ func _url_sign(at: Vector2) -> void:
 	PixelFont.draw(self, board.position + Vector2(6, 14), url, Pal.WHITE)
 
 
+## When a post needs more than one spell, a row of rune pips over the stone shows how many and which
+## are done: filled for cast, a pulsing ring for the one to cast now, dim for the ones after.
+func _step_pips(station: int, at: Vector2, _arrow_up: bool) -> void:
+	var steps: Array = level.station_steps(station)
+	if steps.size() < 2:
+		return
+	# A small column of rune pips hanging just right of the stone, over the gap (always clear air):
+	# top to bottom in casting order.
+	var n := steps.size()
+	var x0: float = round(at.x + 11)
+	var y0: float = at.y - 25
+	draw_rect(Rect2(x0 - 2, y0 - 2, 9, n * 7 + 3), Color(Pal.INK, 0.75))
+	draw_rect(Rect2(x0 - 2, y0 - 2, 9, 1), Pal.shade(Pal.GOLD, 0.2))
+	var current := true
+	for i in n:
+		var done: bool = steps[i][1]
+		var p := Rect2(x0, y0 + i * 7, 5, 5)
+		if done:
+			draw_rect(p, Pal.GREEN)
+			draw_rect(Rect2(p.position, Vector2(5, 1)), Pal.light(Pal.GREEN, 0.4))
+		elif current:
+			current = false
+			var a := 0.55 + 0.45 * sin(_time * 5.0)
+			draw_rect(p, Pal.DARK)
+			draw_rect(Rect2(p.position, Vector2(5, 1)), Color(Pal.YELLOW, a))
+			draw_rect(Rect2(p.position.x, p.end.y - 1, 5, 1), Color(Pal.YELLOW, a))
+			draw_rect(Rect2(p.position, Vector2(1, 5)), Color(Pal.YELLOW, a))
+			draw_rect(Rect2(p.end.x - 1, p.position.y, 1, 5), Color(Pal.YELLOW, a))
+		else:
+			draw_rect(p, Pal.STONE_HI)
+
+
 ## The >_ post: a weathered rune headstone. An arched slab with a carved border on a stone footing,
 ## moss at its foot, a crack, and the >_ rune cut into its face, glowing green from inside.
 func _tombstone(at: Vector2, pulse: float) -> void:
@@ -369,6 +401,7 @@ func _station_marker() -> void:
 		var front := sin(a) > 0.0
 		draw_rect(Rect2(p.round(), Vector2(1 if i % 2 else 2, 1)), Color(Pal.GREEN, (0.75 if front else 0.3) * (0.6 + 0.4 * pulse)))
 	_tombstone(at, pulse)
+	_step_pips(next, at, not (level._station_here() >= next or absf(level.player.position.x - at.x) < 40.0))
 	var screen := Rect2(at.x - 8, at.y - 26, 18, 13)
 	# Motes of light rising off it.
 	for i in 3:

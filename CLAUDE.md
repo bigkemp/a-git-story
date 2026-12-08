@@ -66,6 +66,10 @@ portrait**, so check every UI change in both desktop and portrait.
   (posts centred, or one near each end when wide). Cable pieces draw as rope bridges.
 - `PixelFont` text cache rotates generations and redraws everything; dropping textures used to leave
   white boxes on buttons that hadn't redrawn (SHARE on results).
+- Respawn point (`level._on_landed`) never moves to an island past the next >_ post
+  (`_beyond_next_post`), so jumping ahead can't soft-lock you; a toast says the post is behind.
+- Posts with 2-3 spells show a pip column right of the stone (`decor._step_pips`, `level.station_steps`).
+  Capture -18 = ch4 skip-ahead + fall check.
 - `player.wait_release`: after the terminal closes, held movement keys are ignored until let go.
 
 ## Multiplayer

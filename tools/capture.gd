@@ -74,6 +74,23 @@ func type_keys(level: Level, line: String) -> void:
 
 func _run() -> void:
 	Level.strikes_off = only != -16
+	if only == -18:
+		# Soft-lock check: jump ahead to the goal island before the work is done, then fall.
+		main.start_level(4)
+		await wait(3.4)
+		var lv: Level = main._screen
+		await shot("S1_pips_start")
+		lv.player.position = Vector2(700, 224)
+		lv._on_landed()
+		await wait(0.5)
+		print("checkpoint after skipping ahead: ", lv._checkpoint)
+		await shot("S2_too_far")
+		lv.player.position = Vector2(600, 300)
+		await wait(0.6)
+		print("respawned at: ", lv.player.position)
+		await shot("S3_respawned")
+		get_tree().quit()
+		return
 	if only == -17:
 		# Chapter 4 from the map, then Escape twice (report: starts at the post, walks off and dies).
 		main.start_level(4)
