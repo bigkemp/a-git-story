@@ -240,7 +240,70 @@ func _url_sign(at: Vector2) -> void:
 	PixelFont.draw(self, board.position + Vector2(6, 14), url, Pal.WHITE)
 
 
-## The >_ post: a carved wooden lectern on a stone plinth with the spell book lying open on it,
+## The >_ post: a weathered rune headstone. An arched slab with a carved border on a stone footing,
+## moss at its foot, a crack, and the >_ rune cut into its face, glowing green from inside.
+func _tombstone(at: Vector2, pulse: float) -> void:
+	var x: float = roundf(at.x)
+	var g := at.y
+	# Footing slab.
+	var foot := Rect2(x - 9, g - 3, 19, 3)
+	draw_rect(foot.grow(1), Pal.INK)
+	draw_rect(foot, Pal.STONE_HI)
+	draw_rect(Rect2(foot.position, Vector2(foot.size.x, 1)), Pal.STONE_TOP)
+	# The slab: 15 wide, 21 tall, its top a rounded arch. Rows are [inset, width] from the top.
+	var w := 15
+	var h := 21
+	var left := x - 7
+	var top := g - 3 - h
+	var arch := [5, 3, 2, 1, 1, 0]
+	var lit := Color("6a625a")
+	var face := Color("57504a")
+	var shade := Color("3e3833")
+	for row in h:
+		var inset: int = arch[row] if row < arch.size() else 0
+		var y := top + row
+		# Ink outline around each row, then the stone with a lit left side and a shaded right side.
+		draw_rect(Rect2(left + inset - 1, y - (1 if row == 0 else 0), w - inset * 2 + 2, 1 + (1 if row == 0 else 0)), Pal.INK)
+		draw_rect(Rect2(left + inset, y, w - inset * 2, 1), face)
+		draw_rect(Rect2(left + inset, y, 2, 1), lit)
+		draw_rect(Rect2(left + w - inset - 3, y, 3, 1), shade)
+	draw_rect(Rect2(left + 5, top, w - 10, 1), Color("7a726a"))
+	# Carved border inset two pixels, following the arch.
+	var bc := Color("443e39")
+	for row in range(2, h - 2):
+		var inset2: int = (arch[row] if row < arch.size() else 0) + 2
+		if row == 2 or (row < arch.size() + 2 and inset2 > (arch[row - 1] if row - 1 < arch.size() else 0) + 2):
+			draw_rect(Rect2(left + inset2, top + row, w - inset2 * 2, 1), bc)
+		draw_rect(Rect2(left + inset2, top + row, 1, 1), bc)
+		draw_rect(Rect2(left + w - inset2 - 1, top + row, 1, 1), Color("6a625a"))
+	draw_rect(Rect2(left + 2, top + h - 3, w - 4, 1), Color("6a625a"))
+	# The glowing rune: a soft bloom, then ">" and a blinking "_" cut into the face.
+	var rune := Color(Pal.GREEN, 0.75 + 0.25 * pulse)
+	var cx := left + 4
+	var cy := top + 6
+	draw_rect(Rect2(cx - 1, cy - 1, 9, 9), Color(Pal.GREEN, 0.10 + 0.08 * pulse))
+	for i in 3:
+		draw_rect(Rect2(cx + i, cy + i, 1, 1), rune)
+		draw_rect(Rect2(cx + i, cy + 4 - i, 1, 1), rune)
+	if int(_time * 2.0) % 2 == 0:
+		draw_rect(Rect2(cx + 4, cy + 5, 4, 1), rune)
+	# Two short carved lines under the rune, like an epitaph worn smooth.
+	draw_rect(Rect2(left + 4, top + 14, 7, 1), bc)
+	draw_rect(Rect2(left + 5, top + 16, 5, 1), bc)
+	# A crack from the shoulder and a chipped corner.
+	draw_rect(Rect2(left + w - 4, top + 3, 1, 2), Pal.INK)
+	draw_rect(Rect2(left + w - 5, top + 5, 1, 2), Pal.INK)
+	draw_rect(Rect2(left + w - 4, top + 7, 1, 1), Pal.INK)
+	draw_rect(Rect2(left + w - 2, g - 6, 1, 2), shade)
+	# Moss and grass at its foot.
+	draw_rect(Rect2(left, g - 5, 4, 2), Pal.MOSS_DARK)
+	draw_rect(Rect2(left, g - 7, 2, 2), Pal.MOSS)
+	draw_rect(Rect2(left + w - 4, g - 4, 3, 1), Pal.MOSS_DARK)
+	draw_rect(Rect2(left - 2, g - 3, 1, 3), Pal.LEAF)
+	draw_rect(Rect2(left + w + 1, g - 4, 1, 4), Pal.MOSS)
+
+
+## (Unused since P preferred the tombstone.) A carved wooden lectern on a stone plinth with the spell book lying open on it,
 ## its pages glowing with a ">_" rune. Words typed here become spells.
 func _lectern(at: Vector2, pulse: float) -> void:
 	var x := at.x
@@ -305,7 +368,7 @@ func _station_marker() -> void:
 		var p := Vector2(at.x + 0.5 + cos(a) * 15.0, at.y - 4.0 + sin(a) * 3.0)
 		var front := sin(a) > 0.0
 		draw_rect(Rect2(p.round(), Vector2(1 if i % 2 else 2, 1)), Color(Pal.GREEN, (0.75 if front else 0.3) * (0.6 + 0.4 * pulse)))
-	_lectern(at, pulse)
+	_tombstone(at, pulse)
 	var screen := Rect2(at.x - 8, at.y - 26, 18, 13)
 	# Motes of light rising off it.
 	for i in 3:

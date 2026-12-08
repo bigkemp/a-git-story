@@ -62,7 +62,7 @@ portrait**, so check every UI change in both desktop and portrait.
 
 - Terminal = parchment scroll that unrolls between two wooden rods (`terminal._draw_parchment/_draw_rod`);
   output inks are dark (`KIND_COLORS`), words appear once it's fully open.
-- >_ post = lectern with an open spellbook (`decor._lectern`); all signs share `decor._board_sign`
+- >_ post = arched rune tombstone (`decor._tombstone`; P preferred it to the v0.83 lectern, still in `decor._lectern` unused); all signs share `decor._board_sign`
   (posts centred, or one near each end when wide). Cable pieces draw as rope bridges.
 - `PixelFont` text cache rotates generations and redraws everything; dropping textures used to leave
   white boxes on buttons that hadn't redrawn (SHARE on results).
