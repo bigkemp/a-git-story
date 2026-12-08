@@ -162,10 +162,24 @@ static func draw_title(item: CanvasItem, center_x: float, top_y: float, text: St
 	item.draw_texture_rect_region(tex, Rect2(at, Vector2(tex.get_width(), split)), Rect2(0, 0, tex.get_width(), split), top)
 
 
+static var _old_masks := {}
+
+
+static func _redraw_all(node: Node) -> void:
+	if node is CanvasItem:
+		(node as CanvasItem).queue_redraw()
+	for c in node.get_children():
+		_redraw_all(c)
+
+
 static func _mask(text: String, scale: int) -> ImageTexture:
 	var key := "%s|%d" % [text, scale]
 	var texture: ImageTexture = _masks.get(key)
 	if texture != null:
+		return texture
+	texture = _old_masks.get(key)
+	if texture != null:
+		_masks[key] = texture
 		return texture
 	var image := Image.create(maxi(width(text, scale), 1), GLYPH_H * scale, false, Image.FORMAT_RGBA8)
 	var x := 0
@@ -179,6 +193,12 @@ static func _mask(text: String, scale: int) -> ImageTexture:
 		x += ADVANCE * scale
 	texture = ImageTexture.create_from_image(image)
 	if _masks.size() >= MASK_LIMIT:
-		_masks.clear()
+		# Dropping a texture that a still-standing button drew with leaves a white box where its
+		# label was (seen on SHARE). Keep the old set alive one more round and redraw everything.
+		_old_masks = _masks
+		_masks = {}
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree and tree.root:
+			_redraw_all.call_deferred(tree.root)
 	_masks[key] = texture
 	return texture

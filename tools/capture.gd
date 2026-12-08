@@ -74,6 +74,28 @@ func type_keys(level: Level, line: String) -> void:
 
 func _run() -> void:
 	Level.strikes_off = only != -16
+	if only == -17:
+		# Chapter 4 from the map, then Escape twice (report: starts at the post, walks off and dies).
+		main.start_level(4)
+		for i in 8:
+			await wait(0.5)
+			var lv: Level = main._screen
+			print("t=%.1f pos=%s dead=%s strikes=%s term=%s" % [i * 0.5, lv.player.position, lv._dead, lv.strikes, lv.terminal.is_open])
+		await shot("E1_ch4_start")
+		for k in 2:
+			for pressed in [true, false]:
+				var e := InputEventKey.new()
+				e.keycode = KEY_ESCAPE
+				e.physical_keycode = KEY_ESCAPE
+				e.pressed = pressed
+				Input.parse_input_event(e)
+				await get_tree().process_frame
+			await wait(1.0)
+			var lv2: Level = main._screen
+			print("esc %d pos=%s dead=%s strikes=%s paused=%s" % [k, lv2.player.position, lv2._dead, lv2.strikes, get_tree().paused])
+			await shot("E%d_after_esc" % (k + 2))
+		get_tree().quit()
+		return
 	if only == -16:
 		# Three strikes: hearts break, blame strikes, the chapter rewinds. Then co-op and race.
 		var level := await _start(1)
@@ -486,6 +508,8 @@ func _level_3() -> void:
 	await cmd(level, "git init")
 	await cmd(level, "git clone " + GitRepo.REMOTE_URL)
 	await close(level)
+	await _walk_to(level, 360.0)
+	await shot("L3_a2_rope_bridge")
 	await _walk_to(level, 470.0)
 	await cmd(level, "git add .")
 	await close(level)

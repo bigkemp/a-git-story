@@ -19,6 +19,9 @@ const COYOTE := 0.09
 const BUFFER := 0.12
 
 var controls_enabled := true
+## After the terminal closes (or a chapter starts) a key still held from before doesn't walk you
+## off the ledge: movement waits until every direction key has been let go once.
+var wait_release := true
 var facing := 1
 ## The pose drawn this frame, shared with friends online.
 var pose_name := "idle"
@@ -82,6 +85,10 @@ func _physics_process(delta: float) -> void:
 	var jump_held := false
 	if controls_enabled:
 		dir = Input.get_axis("move_left", "move_right")
+		if wait_release:
+			if absf(dir) < 0.01 and not Input.is_action_pressed("jump"):
+				wait_release = false
+			dir = 0.0
 		jump_pressed = Input.is_action_just_pressed("jump")
 		jump_held = Input.is_action_pressed("jump")
 	if is_on_floor():

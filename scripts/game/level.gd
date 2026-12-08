@@ -678,6 +678,7 @@ func _on_terminal_opened() -> void:
 
 
 func _on_terminal_closed() -> void:
+	player.wait_release = true
 	if touch and not terminal.docked:
 		touch.set_moving_visible(true)
 

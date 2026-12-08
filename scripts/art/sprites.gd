@@ -151,6 +151,68 @@ static func star() -> Texture2D:
 	return _cached("star", STAR, STAR_COLORS)
 
 
+## A big polished star for the results tome, baked at an exact pixel size: a rounded five-point
+## shape with an ink outline, warm gold faces lit from the top left, a darker lower rim and a glint.
+## Unearned stars are an empty socket.
+static func big_star(px: int, earned: bool) -> Texture2D:
+	var key := "bigstar%d%s" % [px, "e" if earned else "o"]
+	if _cache.has(key):
+		return _cache[key]
+	var img := Image.create(px, px, false, Image.FORMAT_RGBA8)
+	var c := Vector2(px * 0.5, px * 0.53)
+	var ro := px * 0.5 - 1.0
+	var ri := ro * 0.48
+	var pts := PackedVector2Array()
+	for i in 10:
+		var ang := -PI * 0.5 + i * PI / 5.0
+		var r := ro if i % 2 == 0 else ri
+		pts.append(c + Vector2(cos(ang), sin(ang)) * r)
+	var inside := func(x: int, y: int) -> bool:
+		return Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), pts)
+	var fill := {}
+	for y in px:
+		for x in px:
+			if inside.call(x, y):
+				fill[Vector2i(x, y)] = true
+	for y in px:
+		for x in px:
+			var p := Vector2i(x, y)
+			if fill.has(p):
+				# Shade by direction from the centre: light upper-left, deep lower-right, plus a rim.
+				var d := (Vector2(x + 0.5, y + 0.5) - c) / ro
+				var edge := not (fill.has(p + Vector2i(1, 0)) and fill.has(p + Vector2i(-1, 0)) and fill.has(p + Vector2i(0, 1)) and fill.has(p + Vector2i(0, -1)))
+				var col: Color
+				if earned:
+					var lit := -d.x * 0.5 - d.y * 0.7
+					col = Color("f2c24e")
+					if lit > 0.25:
+						col = Color("ffe08a")
+					elif lit < -0.35:
+						col = Color("d18a2c")
+					if edge and (d.y > 0.0 or d.x > 0.3):
+						col = Color("a85f1e")
+					elif edge:
+						col = Color("ffeeb0")
+				else:
+					col = Color("2a2130") if not edge else Color("4a3c52")
+					if edge and d.y < -0.2:
+						col = Color("1a141e")
+				img.set_pixelv(p, col)
+			else:
+				for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					if fill.has(p + o):
+						img.set_pixelv(p, Color("140c10"))
+						break
+	if earned:
+		# A small four-point glint on the upper-left arm.
+		var g := Vector2i(int(c.x - ro * 0.18), int(c.y - ro * 0.42))
+		for o in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if fill.has(g + o):
+				img.set_pixelv(g + o, Color("fffbe8"))
+	_cache[key] = ImageTexture.create_from_image(img)
+	return _cache[key]
+
+
 static func lock() -> Texture2D:
 	return _cached("lock", LOCK, LOCK_COLORS)
 

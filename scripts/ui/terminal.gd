@@ -14,10 +14,14 @@ const TOUCH_PANEL_H := 162
 const LINE_H := 9
 const PROMPT := "you@laptop:~/hello-world$ "
 const MAX_HISTORY := 200
+## Inks on the parchment.
 const KIND_COLORS := {
-	"out": Color("d9c9a8"), "err": Color("e24a4a"), "hint": Color("f0c14a"), "story": Color("c9b6ff"),
-	"ok": Color("3ecf8e"), "cmd": Color("f2f2f2"), "title": Color("c9b6ff"),
+	"out": Color("4a3020"), "err": Color("a8281e"), "hint": Color("8a5200"), "story": Color("5a3a8a"),
+	"ok": Color("1f6e42"), "cmd": Color("1a120c"), "title": Color("5a3a8a"),
 }
+const PARCH := Color("ead6a8")
+const PARCH_DARK := Color("c9a874")
+const INK_TEXT := Color("1a120c")
 const CHIPS := ["git", "init", "clone", "remote", "add", "commit", "push", "status", "origin", "main", "-u", "-m", ".", "URL", "\"msg\"", "hint"]
 
 var is_open := false
@@ -340,40 +344,35 @@ func _draw() -> void:
 	var w := size.x
 	var ph := float(panel_height())
 	var eased := 1.0 - pow(1.0 - _slide, 3.0)
+	# A scroll unrolling upward: the bottom rod stays at the foot of the screen, the top rod rises
+	# and the parchment unfurls behind it. The words are inked once it's fully open.
 	var top := round(size.y - ph * eased)
-	var panel := Rect2(4, top, w - 8, ph)
-	# A wood-and-brass frame around a dark screen with faint scanlines.
-	draw_rect(panel.grow(3), Pal.INK)
-	draw_rect(panel.grow(2), Pal.WOOD_DARK)
-	draw_rect(Rect2(panel.position - Vector2(2, 2), Vector2(panel.size.x + 4, 1)), Pal.WOOD)
-	draw_rect(panel.grow(1), Pal.INK)
-	draw_rect(panel, Color(Pal.VOID, 0.97))
-	var sl := panel.position.y + 12
-	while sl < panel.end.y:
-		draw_rect(Rect2(panel.position.x, sl, panel.size.x, 1), Color(Pal.NIGHT_0, 0.35))
-		sl += 3
-	# Title bar.
+	var panel := Rect2(4, top, w - 8, size.y - top)
+	_draw_parchment(panel)
+	_draw_rod(top - 3, w)
+	_draw_rod(size.y - 3, w)
+	if eased < 0.97:
+		_chip_rects.clear()
+		_close_rect = Rect2()
+		_clear_rect = Rect2()
+		return
+	panel = Rect2(4, top + 4, w - 8, size.y - top - 8)
+	# Title band: a ribbon of red leather with three wax seals and the scroll's name in gold.
 	var bar := Rect2(panel.position, Vector2(panel.size.x, 11))
-	# Leather spine of the spell scroll, with three gem studs and a gold rule.
-	draw_rect(bar, Color("3a1a2e"))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x, 1)), Color("5a2a4a"))
-	draw_rect(Rect2(bar.position + Vector2(0, bar.size.y), Vector2(bar.size.x, 1)), Pal.GOLD)
+	draw_rect(Rect2(bar.position.x + 10, bar.position.y, bar.size.x - 20, bar.size.y), Color("6a2028"))
+	draw_rect(Rect2(bar.position.x + 10, bar.position.y, bar.size.x - 20, 1), Color("8a3038"))
+	draw_rect(Rect2(bar.position.x + 10, bar.end.y - 1, bar.size.x - 20, 1), Color("3a1018"))
 	for i in 3:
-		var c: Color = [Pal.RED, Pal.YELLOW, Pal.GREEN][i]
-		var gp := bar.position + Vector2(6 + i * 8, 5)
-		draw_rect(Rect2(gp - Vector2(2, 2), Vector2(5, 5)), Pal.INK)
-		draw_rect(Rect2(gp - Vector2(1, 1), Vector2(3, 3)), c)
+		var c: Color = [Color("c0302a"), Color("d89a2a"), Color("2a8a5a")][i]
+		var gp := bar.position + Vector2(16 + i * 9, 5)
+		draw_rect(Rect2(gp - Vector2(3, 2), Vector2(7, 5)), Pal.INK)
+		draw_rect(Rect2(gp - Vector2(2, 3), Vector2(5, 7)), Pal.INK)
+		draw_rect(Rect2(gp - Vector2(2, 2), Vector2(5, 5)), c)
 		draw_rect(Rect2(gp - Vector2(1, 1), Vector2(1, 1)), Pal.light(c, 0.5))
 	var heading := "SPELL SCROLL  ~/hello-world"
 	if PixelFont.width(heading) > w - 150:
 		heading = "SPELL SCROLL"
-	PixelFont.draw_centered(self, w * 0.5, bar.position.y + 2, heading, Pal.GOLD)
-	# Gold corner brackets on the frame.
-	var outer := panel.grow(2)
-	for c2 in [outer.position, Vector2(outer.end.x - 6, outer.position.y), Vector2(outer.position.x, outer.end.y - 6), outer.end - Vector2(6, 6)]:
-		draw_rect(Rect2(c2, Vector2(6, 6)), Pal.INK)
-		draw_rect(Rect2(c2 + Vector2(1, 1), Vector2(4, 4)), Pal.shade(Pal.GOLD, 0.15))
-		draw_rect(Rect2(c2 + Vector2(2, 2), Vector2(2, 2)), Pal.light(Pal.GOLD, 0.3))
+	PixelFont.draw_centered(self, w * 0.5, bar.position.y + 2, heading, Pal.GOLD, 1, Pal.INK)
 	# A CLEAR button, so hints and old output can be wiped without typing.
 	if touch_mode:
 		var cw := 44.0 if docked else 70.0
@@ -384,7 +383,7 @@ func _draw() -> void:
 		PixelFont.draw_centered(self, _clear_rect.get_center().x, _clear_rect.position.y + (2 if docked else 4), "CLEAR", Pal.WHITE, 1 if docked else 2)
 	else:
 		_clear_rect = Rect2(bar.end.x - 108, bar.position.y, 72, 11)
-		PixelFont.draw_right(self, bar.end.x - 38, bar.position.y + 2, "CTRL+L clear", Pal.DUSK)
+		PixelFont.draw_right(self, bar.end.x - 38, bar.position.y + 2, "CTRL+L clear", Color("f0d8b0"))
 	if docked:
 		_close_rect = Rect2()
 	elif touch_mode:
@@ -401,7 +400,7 @@ func _draw() -> void:
 		for i in 5:
 			draw_rect(Rect2(xb.position.x + 3 + i, xb.position.y + 2 + i, 1, 1), Pal.WHITE)
 			draw_rect(Rect2(xb.position.x + 7 - i, xb.position.y + 2 + i, 1, 1), Pal.WHITE)
-		PixelFont.draw_right(self, xb.position.x - 4, bar.position.y + 2, "ESC", Pal.DUSK)
+		PixelFont.draw_right(self, xb.position.x - 4, bar.position.y + 2, "ESC", Color("f0d8b0"))
 		_close_rect = Rect2(bar.end.x - 34, bar.position.y - 4, 38, 19)
 	# Layout from the bottom up: chips, input line, output.
 	var bottom := panel.end.y - 3
@@ -433,10 +432,57 @@ func _draw() -> void:
 	_draw_output(panel, bar, input_y)
 
 
+## The parchment: warm vellum with darker, slightly ragged edges and a few old stains.
+func _draw_parchment(r: Rect2) -> void:
+	draw_rect(Rect2(r.position + Vector2(2, 3), r.size), Color(Pal.INK, 0.45))
+	draw_rect(r.grow_individual(1, 0, 1, 0), Pal.INK)
+	draw_rect(r, PARCH)
+	# Ragged sides: small bites out of each edge, fixed down the sheet.
+	var y := r.position.y
+	var bottom := r.end.y
+	var k := 0
+	var ry := size.y
+	while ry > r.position.y:
+		var bite := posmod(k * 7 + 3, 5)
+		var yy := maxf(ry - 6, r.position.y)
+		draw_rect(Rect2(r.position.x, yy, 2 + (1 if bite > 2 else 0), ry - yy), PARCH_DARK)
+		draw_rect(Rect2(r.end.x - 2 - (1 if bite < 2 else 0), yy, 3, ry - yy), PARCH_DARK)
+		if bite == 4:
+			draw_rect(Rect2(r.position.x, yy + 2, 1, 2), Pal.INK)
+		ry -= 6
+		k += 1
+	# Shading in from the edges.
+	draw_rect(Rect2(r.position.x + 3, y, 3, bottom - y), Color(PARCH_DARK, 0.45))
+	draw_rect(Rect2(r.end.x - 6, y, 3, bottom - y), Color(PARCH_DARK, 0.45))
+	# Stains, anchored to the bottom so they don't swim while it unrolls.
+	for st in [[0.22, 40.0, 14.0], [0.7, 90.0, 10.0], [0.45, 130.0, 18.0]]:
+		var sy: float = size.y - st[1]
+		if sy > y + 6:
+			var sx: float = r.position.x + r.size.x * st[0]
+			draw_rect(Rect2(sx, sy, st[2], 3), Color("d8be8a"))
+			draw_rect(Rect2(sx + 2, sy - 1, st[2] - 4, 5), Color(Color("d8be8a"), 0.6))
+
+
+## A wooden roller with gold end knobs, running the width of the screen.
+func _draw_rod(y: float, w: float) -> void:
+	draw_rect(Rect2(0, y - 1, w, 8), Pal.INK)
+	draw_rect(Rect2(1, y, w - 2, 6), Pal.WOOD_DARK)
+	draw_rect(Rect2(1, y + 1, w - 2, 2), Pal.WOOD)
+	draw_rect(Rect2(1, y + 1, w - 2, 1), Pal.light(Pal.WOOD, 0.3))
+	for kx in [0.0, w - 7.0]:
+		draw_rect(Rect2(kx, y - 2, 7, 10), Pal.INK)
+		draw_rect(Rect2(kx + 1, y - 1, 5, 8), Pal.shade(Pal.GOLD, 0.2))
+		draw_rect(Rect2(kx + 1, y - 1, 5, 2), Pal.light(Pal.GOLD, 0.25))
+		draw_rect(Rect2(kx + 2, y, 1, 1), Color("fff3c0"))
+
+
 func _draw_input(panel: Rect2, input_y: float, sc: int, lh: float) -> void:
-	draw_rect(Rect2(panel.position.x + 2, input_y - 2 * sc, panel.size.x - 4, lh + 3 * sc), Pal.DARK)
+	var row := Rect2(panel.position.x + 4, input_y - 2 * sc, panel.size.x - 8, lh + 3 * sc)
+	draw_rect(row, Color("dcc290"))
+	draw_rect(Rect2(row.position, Vector2(row.size.x, 1)), PARCH_DARK)
+	draw_rect(Rect2(row.position.x, row.end.y - 1, row.size.x, 1), Color("f4e4c0"))
 	var prompt := "$ "
-	PixelFont.draw(self, Vector2(panel.position.x + 6, input_y), prompt, Pal.GREEN, sc)
+	PixelFont.draw(self, Vector2(panel.position.x + 6, input_y), prompt, Color("1f6e42"), sc)
 	var max_chars := int((panel.size.x - 24) / (PixelFont.ADVANCE * sc)) - 2
 	var shown := _line.text
 	var caret := _line.caret_column
@@ -445,14 +491,14 @@ func _draw_input(panel: Rect2, input_y: float, sc: int, lh: float) -> void:
 		first = maxi(0, caret - max_chars)
 		shown = shown.substr(first, max_chars)
 	var tx := panel.position.x + 6 + PixelFont.width(prompt, sc) + PixelFont.GAP * sc
-	PixelFont.draw(self, Vector2(tx, input_y), shown, Pal.WHITE, sc)
+	PixelFont.draw(self, Vector2(tx, input_y), shown, INK_TEXT, sc)
 	if is_open and int(_time * 2.5) % 2 == 0:
 		var cx := tx + (caret - first) * PixelFont.ADVANCE * sc
-		draw_rect(Rect2(cx, input_y - 1, 5 * sc, 9 * sc), Color(Pal.GREEN, 0.8))
+		draw_rect(Rect2(cx, input_y - 1, 5 * sc, 9 * sc), Color(Color("1f6e42"), 0.7))
 	if shown.is_empty() and not is_open:
 		pass
 	elif _line.text.is_empty():
-		PixelFont.draw(self, Vector2(tx + 8, input_y), "type a command" if not touch_mode else "tap the words below", Color(Pal.DUSK, 0.6), sc)
+		PixelFont.draw(self, Vector2(tx + 8, input_y), "type a command" if not touch_mode else "tap the words below", Color("8a7458"), sc)
 
 
 func _draw_output(panel: Rect2, bar: Rect2, input_y: float) -> void:
@@ -467,10 +513,10 @@ func _draw_output(panel: Rect2, bar: Rect2, input_y: float) -> void:
 				if sx + sw > panel.end.x - 4 and sx > panel.position.x + 5:
 					sx = panel.position.x + 5
 					sy += LINE_H
-				PixelFont.draw(self, Vector2(sx, sy), seg[0], seg[1])
+				PixelFont.draw(self, Vector2(sx, sy), seg[0], (seg[1] as Color).darkened(0.55))
 				sx += sw + PixelFont.ADVANCE
 			sy += LINE_H
-		draw_rect(Rect2(panel.position.x + 2, sy, panel.size.x - 4, 1), Pal.STONE_HI)
+		draw_rect(Rect2(panel.position.x + 4, sy, panel.size.x - 8, 1), PARCH_DARK)
 		out_top = sy + 4
 	var y := input_y - 4 - LINE_H
 	var i2 := lines.size() - 1

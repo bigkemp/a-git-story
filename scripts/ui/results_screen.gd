@@ -262,14 +262,15 @@ func _draw() -> void:
 		var t := _time - 0.4 - i * 0.25
 		if t <= 0.0:
 			continue
-		var tex := Sprites.star()
 		var earned := i < stars
+		var base := 23 if i == 1 else 19
+		var tex := Sprites.big_star(base, earned)
 		var k := clampf(t / 0.18, 0.0, 1.0)
 		var sc := lerpf(2.0, 1.0, k) if earned else 1.0
 		if earned and k >= 1.0 and t < 0.32:
 			sc = 1.0 + sin((t - 0.18) / 0.14 * PI) * 0.15
-		var sz := (21.0 if i == 1 else 17.0) * sc
-		var center := Vector2(cx - 26 + i * 26, sy - (3.0 if i == 1 else 0.0))
+		var sz := round(base * sc)
+		var center := Vector2(round(cx - 27 + i * 27), round(sy - (3.0 if i == 1 else 0.0)))
 		if earned and _popped <= i:
 			_popped = i + 1
 			Sfx.play("star")
@@ -278,8 +279,10 @@ func _draw() -> void:
 				var ang := sp * TAU / 8.0 + i
 				var d := t * 70.0
 				draw_rect(Rect2(center + Vector2(cos(ang), sin(ang)) * d, Vector2(2, 2)), Color(Pal.YELLOW, 1.0 - t / 0.7))
-		var c := Color.WHITE if earned else Color(0.22, 0.2, 0.28)
-		draw_texture_rect(tex, Rect2(center - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, c)
+		if earned:
+			# A soft warm glow behind an earned star.
+			draw_circle(center, base * 0.6, Color(Pal.YELLOW, 0.06))
+		draw_texture_rect(tex, Rect2((center - Vector2(sz, sz) * 0.5).round(), Vector2(sz, sz)), false)
 	# Which page this was: "CHAPTER 1 - FIRST COMMIT".
 	var lv: int = result.get("level", 1)
 	var kind := "GIT + AI %d" % (lv - Levels.GUILD_FROM + 1) if lv >= Levels.GUILD_FROM else "ACADEMY %d" % (lv - Levels.ACADEMY_FROM + 1) if lv >= Levels.ACADEMY_FROM else "RIDDLE %d" % (lv - Levels.RIDDLES_FROM + 1) if lv >= Levels.RIDDLES_FROM else ("TRIAL %d" % (lv - Levels.TRIALS_FROM + 1) if lv >= Levels.TRIALS_FROM else "CHAPTER %d" % lv)

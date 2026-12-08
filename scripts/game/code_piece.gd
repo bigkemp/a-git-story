@@ -180,6 +180,9 @@ func _draw_block(r: Rect2, index: int, t: float) -> void:
 	# A little glyph per block so it reads as code: brackets, dots, a cursor.
 	var g := index % 4
 	var gp := inner.position + Vector2(3, 4)
+	if style == "cable":
+		_draw_rope_span(r, index, t)
+		return
 	if inner.size.y >= 7:
 		var dark := Pal.shade(c, 0.6)
 		match g:
@@ -196,8 +199,38 @@ func _draw_block(r: Rect2, index: int, t: float) -> void:
 	# Fresh blocks flash white.
 	if t < 0.25:
 		draw_rect(r, Color(1, 1, 1, (0.25 - t) * 3.0))
-	if style == "cable" and inner.size.y > 0:
-		draw_rect(Rect2(r.position.x, r.position.y - 10, 1, 10), Pal.INK)
+
+
+## A rope bridge: wooden planks in the piece's colour, posts at each block, and a sagging rope rail.
+func _draw_rope_span(r: Rect2, index: int, t: float) -> void:
+	var inner := r.grow(-1)
+	# Plank seams and pegs, so the deck reads as boards, not glass.
+	var seam := Pal.shade(color, 0.55)
+	var x := inner.position.x + 3
+	while x < inner.end.x - 1:
+		draw_rect(Rect2(x, inner.position.y + 1, 1, inner.size.y - 1), seam)
+		x += 4
+	draw_rect(Rect2(inner.position.x, inner.end.y - 1, inner.size.x, 1), Pal.shade(color, 0.6))
+	var top := r.position.y - 11
+	var last := index == _blocks.size() - 1
+	for px in ([r.position.x, r.end.x - 2] if last else [r.position.x]):
+		draw_rect(Rect2(px - 1, top - 1, 4, 13), Pal.INK)
+		draw_rect(Rect2(px, top, 2, 11), Pal.WOOD)
+		draw_rect(Rect2(px, top, 1, 11), Pal.light(Pal.WOOD, 0.3))
+		draw_rect(Rect2(px - 1, top - 2, 4, 2), Pal.GOLD)
+	if t < 0.25:
+		draw_rect(r, Color(1, 1, 1, (0.25 - t) * 3.0))
+	# Rope from this post to the next, sagging in the middle; it follows once the block lands.
+	if t < 0.2:
+		return
+	var w := r.size.x
+	for i in int(w):
+		var sag := round(sin(PI * float(i) / w) * 3.0)
+		draw_rect(Rect2(r.position.x + i, top + 1 + sag, 1, 1), Pal.WOOD_DARK)
+		draw_rect(Rect2(r.position.x + i, top + 2 + sag, 1, 1), Pal.INK)
+		if i % 5 == 2:
+			# Hanger threads down to the deck.
+			draw_rect(Rect2(r.position.x + i, top + 3 + sag, 1, r.position.y - top - 3 - sag), Color(Pal.WOOD_DARK, 0.7))
 
 
 func _draw_layer_ghost() -> void:

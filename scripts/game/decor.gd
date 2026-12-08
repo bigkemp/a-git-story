@@ -83,16 +83,48 @@ func _main_road(r: Array) -> void:
 	PixelFont.draw_centered(self, (r[0] + r[1]) * 0.5, y + 6, "main", Color(Pal.GREEN, 0.5))
 
 
-## A wooden arrow signpost.
+## A wooden signpost: its board centred over the spot.
 func _signpost(at: Vector2, text: String) -> void:
-	var w := PixelFont.width(text) + 8
-	draw_rect(Rect2(at.x - 1, at.y - 34, 3, 34), Pal.INK)
-	draw_rect(Rect2(at.x, at.y - 34, 1, 34), Pal.WOOD_DARK)
-	var board := Rect2(at.x - w * 0.5, at.y - 44, w, 11)
+	var w := PixelFont.width(text) + 12
+	_board_sign(Rect2(round(at.x - w * 0.5), at.y - 46, w, 14), at.y, text)
+
+
+## One look for every sign: a planked board with a bevel, iron nails and carved letters, standing on
+## posts that always sit the same way under it (one in the middle, or one near each end when wide).
+func _board_sign(board: Rect2, ground: float, text: String) -> void:
+	var posts: Array = [board.position.x + 7, board.end.x - 9] if board.size.x > 56 else [round(board.position.x + board.size.x * 0.5) - 1]
+	for px in posts:
+		var post := Rect2(px, board.end.y, 3, ground - board.end.y)
+		draw_rect(post.grow(1), Pal.INK)
+		draw_rect(post, Pal.WOOD_DARK)
+		draw_rect(Rect2(post.position, Vector2(1, post.size.y)), Pal.WOOD)
+		draw_rect(Rect2(post.position.x, post.position.y, 3, 2), Pal.shade(Pal.WOOD_DARK, 0.3))
+		# A tuft of grass at its foot.
+		draw_rect(Rect2(px - 2, ground - 2, 1, 2), Pal.LEAF)
+		draw_rect(Rect2(px + 4, ground - 3, 1, 3), Pal.MOSS)
+	# Drop shadow, ink rim, planks.
+	draw_rect(Rect2(board.position + Vector2(1, 2), board.size), Color(Pal.INK, 0.5))
 	draw_rect(board.grow(1), Pal.INK)
 	draw_rect(board, Pal.WOOD)
-	draw_rect(Rect2(board.position, Vector2(board.size.x, 1)), Pal.GOLD)
-	PixelFont.draw(self, board.position + Vector2(4, 2), text, Pal.SOIL)
+	var mid: float = board.position.y + floor(board.size.y * 0.5)
+	draw_rect(Rect2(board.position.x, mid, board.size.x, 1), Pal.WOOD_DARK)
+	draw_rect(Rect2(board.position.x, board.position.y, board.size.x, 1), Pal.light(Pal.WOOD, 0.3))
+	draw_rect(Rect2(board.position.x, mid + 1, board.size.x, 1), Pal.light(Pal.WOOD, 0.12))
+	draw_rect(Rect2(board.position.x, board.end.y - 1, board.size.x, 1), Pal.shade(Pal.WOOD, 0.3))
+	draw_rect(Rect2(board.end.x - 1, board.position.y, 1, board.size.y), Pal.shade(Pal.WOOD, 0.25))
+	# Wood grain streaks, fixed per board.
+	var h := int(board.position.x * 7.0 + board.size.x) 
+	for i in int(board.size.x / 14.0):
+		var gx: float = board.position.x + 4 + posmod(h * (i + 3) * 37, int(board.size.x) - 10)
+		var gy: float = board.position.y + (3 if i % 2 == 0 else board.size.y - 4)
+		draw_rect(Rect2(gx, gy, 4 + posmod(h + i * 5, 5), 1), Pal.shade(Pal.WOOD, 0.12))
+	# Nails.
+	for n in [Vector2(board.position.x + 2, board.position.y + 2), Vector2(board.end.x - 3, board.position.y + 2), Vector2(board.position.x + 2, board.end.y - 3), Vector2(board.end.x - 3, board.end.y - 3)]:
+		draw_rect(Rect2(n, Vector2(1, 1)), Pal.STONE_LIGHT)
+	# Carved letters: a light lip under dark grooves.
+	var tp := Vector2(round(board.position.x + (board.size.x - PixelFont.width(text)) * 0.5), board.position.y + round((board.size.y - 7) * 0.5))
+	PixelFont.draw(self, tp + Vector2(0, 1), text, Pal.light(Pal.WOOD, 0.35))
+	PixelFont.draw(self, tp, text, Pal.SOIL)
 
 
 ## A companion waiting at camp: idle until the level's work is done, then cheering.
@@ -189,14 +221,7 @@ func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
 
 
 func _sign(at: Vector2, text: String) -> void:
-	var w := PixelFont.width(text) + 8
-	draw_rect(Rect2(at.x + 6, at.y - 34, 2, 34), Pal.INK)
-	draw_rect(Rect2(at.x + 6, at.y - 34, 1, 34), Pal.WOOD_DARK)
-	var board := Rect2(at.x - 2, at.y - 46, w, 13)
-	draw_rect(board.grow(1), Pal.INK)
-	draw_rect(board, Pal.WOOD)
-	draw_rect(Rect2(board.position, Vector2(board.size.x, 1)), Pal.GOLD)
-	PixelFont.draw(self, board.position + Vector2(4, 3), text, Pal.SOIL)
+	_board_sign(Rect2(at.x - 2, at.y - 46, PixelFont.width(text) + 12, 14), at.y, text)
 
 
 ## A hanging board with the GitHub repository's address, so the player can read and copy it.
@@ -215,6 +240,56 @@ func _url_sign(at: Vector2) -> void:
 	PixelFont.draw(self, board.position + Vector2(6, 14), url, Pal.WHITE)
 
 
+## The >_ post: a carved wooden lectern on a stone plinth with the spell book lying open on it,
+## its pages glowing with a ">_" rune. Words typed here become spells.
+func _lectern(at: Vector2, pulse: float) -> void:
+	var x := at.x
+	var g := at.y
+	# Plinth.
+	var plinth := Rect2(x - 7, g - 4, 15, 4)
+	draw_rect(plinth.grow(1), Pal.INK)
+	draw_rect(plinth, Pal.STONE_HI)
+	draw_rect(Rect2(plinth.position, Vector2(plinth.size.x, 1)), Pal.STONE_TOP)
+	draw_rect(Rect2(plinth.position.x + 1, plinth.end.y - 1, 4, 1), Pal.MOSS_DARK)
+	# Carved pillar with a ring.
+	var col := Rect2(x - 2, g - 16, 5, 12)
+	draw_rect(col.grow(1), Pal.INK)
+	draw_rect(col, Pal.WOOD_DARK)
+	draw_rect(Rect2(col.position, Vector2(2, col.size.y)), Pal.WOOD)
+	draw_rect(Rect2(col.position.x - 1, col.position.y + 5, 7, 2), Pal.INK)
+	draw_rect(Rect2(col.position.x - 1, col.position.y + 5, 7, 1), Pal.GOLD)
+	# Slanted desk: a wide wedge, higher at the back.
+	for i in 4:
+		var row := Rect2(x - 10 + i, g - 18 - i, 21 - i, 1)
+		draw_rect(row.grow_individual(1, 0, 1, 0), Pal.INK)
+		draw_rect(row, Pal.WOOD if i < 3 else Pal.light(Pal.WOOD, 0.25))
+	draw_rect(Rect2(x - 11, g - 17, 23, 1), Pal.INK)
+	# The open book: two pages with a spine, lying on the desk.
+	var book := Rect2(x - 9, g - 27, 19, 7)
+	draw_rect(Rect2(book.position.x - 1, book.end.y, book.size.x + 2, 1), Pal.RUST)
+	draw_rect(book.grow(1), Pal.INK)
+	draw_rect(book, Pal.PAPER)
+	draw_rect(Rect2(book.position.x, book.position.y, book.size.x, 1), Color("fff3d6"))
+	draw_rect(Rect2(x, book.position.y, 1, book.size.y), Pal.PAPER_SHADE.darkened(0.25))
+	draw_rect(Rect2(book.position.x, book.end.y - 1, book.size.x, 1), Pal.PAPER_SHADE)
+	# Faint lines on the left page, the glowing rune on the right.
+	for ly in [2, 4]:
+		draw_rect(Rect2(book.position.x + 2, book.position.y + ly, 6, 1), Color("c9b48a"))
+	var rune := Color(Pal.GREEN, 0.7 + 0.3 * pulse)
+	var rx := x + 2
+	var ry := book.position.y + 1
+	draw_rect(Rect2(rx, ry, 1, 1), rune)
+	draw_rect(Rect2(rx + 1, ry + 1, 1, 1), rune)
+	draw_rect(Rect2(rx + 2, ry + 2, 1, 1), rune)
+	draw_rect(Rect2(rx + 1, ry + 3, 1, 1), rune)
+	draw_rect(Rect2(rx, ry + 4, 1, 1), rune)
+	if int(_time * 2.0) % 2 == 0:
+		draw_rect(Rect2(rx + 4, ry + 4, 3, 1), rune)
+	# Light spilling up off the page.
+	draw_rect(Rect2(x - 7, book.position.y - 3, 15, 3), Color(Pal.GREEN, 0.07 + 0.08 * pulse))
+	draw_rect(Rect2(x - 4, book.position.y - 6, 9, 3), Color(Pal.GREEN, 0.04 + 0.05 * pulse))
+
+
 ## A little terminal post at the edge of the gap the next command builds, with a glowing screen,
 ## and a bouncing arrow over it while the player still has to walk there.
 func _station_marker() -> void:
@@ -223,37 +298,15 @@ func _station_marker() -> void:
 		return
 	var r: Rect2 = level.stand_rect(next)
 	var at := Vector2(r.end.x - 9, r.position.y)
-	# A rune stone: the place where words have power.
-	var stone := Rect2(at.x - 7, at.y - 22, 15, 22)
 	var pulse := 0.5 + 0.5 * sin(_time * 3.0)
-	draw_rect(stone.grow(5), Color(Pal.GREEN, 0.04 + 0.05 * pulse))
-	draw_rect(stone.grow(2), Color(Pal.GREEN, 0.06 + 0.07 * pulse))
 	# A summoning ring on the ground, its runes turning slowly.
 	for i in 14:
 		var a := _time * 0.8 + TAU * float(i) / 14.0
 		var p := Vector2(at.x + 0.5 + cos(a) * 15.0, at.y - 4.0 + sin(a) * 3.0)
 		var front := sin(a) > 0.0
 		draw_rect(Rect2(p.round(), Vector2(1 if i % 2 else 2, 1)), Color(Pal.GREEN, (0.75 if front else 0.3) * (0.6 + 0.4 * pulse)))
-	draw_rect(stone.grow(1), Pal.INK)
-	draw_rect(stone, Pal.STONE_LIGHT)
-	# Moss creeping up the stone's foot and a crack across its face.
-	draw_rect(Rect2(stone.position.x, stone.end.y - 3, 5, 3), Pal.MOSS_DARK)
-	draw_rect(Rect2(stone.position.x, stone.end.y - 5, 2, 2), Pal.MOSS)
-	draw_rect(Rect2(stone.end.x - 4, stone.end.y - 2, 3, 2), Pal.MOSS_DARK)
-	draw_rect(Rect2(stone.end.x - 5, stone.position.y + 3, 1, 3), Pal.STONE_HI)
-	draw_rect(Rect2(stone.end.x - 4, stone.position.y + 6, 1, 2), Pal.STONE_HI)
-	draw_rect(Rect2(stone.position.x, stone.position.y, 1, stone.size.y), Pal.STONE_TOP)
-	draw_rect(Rect2(stone.end.x - 2, stone.position.y + 1, 2, stone.size.y - 1), Pal.STONE_HI)
-	# Rounded top.
-	draw_rect(Rect2(stone.position.x - 1, stone.position.y - 1, 2, 2), Color(0, 0, 0, 0))
-	draw_rect(Rect2(stone.position.x + 2, stone.position.y - 3, stone.size.x - 4, 3), Pal.INK)
-	draw_rect(Rect2(stone.position.x + 3, stone.position.y - 2, stone.size.x - 6, 2), Pal.STONE_LIGHT)
+	_lectern(at, pulse)
 	var screen := Rect2(at.x - 8, at.y - 26, 18, 13)
-	var rune := Color(Pal.GREEN, 0.6 + 0.4 * pulse)
-	PixelFont.draw(self, Vector2(stone.position.x + 2, stone.position.y + 5), ">", rune)
-	if int(_time * 2.0) % 2 == 0:
-		draw_rect(Rect2(stone.position.x + 8, stone.position.y + 11, 4, 1), rune)
-	draw_rect(Rect2(stone.position.x + 3, stone.position.y + 16, 9, 1), Color(Pal.GREEN, 0.3))
 	# Motes of light rising off it.
 	for i in 3:
 		var k := fposmod(_time * 0.6 + i * 0.33, 1.0)
