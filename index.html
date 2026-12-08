@@ -205,10 +205,10 @@ html, body { margin: 0; padding: 0; height: 100%; background: #120e28; color: #e
 	// The engine and game data ship as base64 text (the host serves only plain web file types and
 	// caps files at 32 MB); the engine is also gzipped. Download with progress, then unpack.
 	const realFetch = window.fetch.bind(window);
-	const SIZES = { 'index.wasm.txt': 13445732, 'index.pck.txt': 26659884 }, GOT = {};
+	const SIZES = { 'index.wasm.txt': 13445732, 'index.pck.txt': 26669400 }, GOT = {};
 	let UNPACKED = 0;
 	async function unpack(name, gz, type, label) {
-		const r = await realFetch(name + '?v=1796669054', { cache: 'no-store' });
+		const r = await realFetch(name + '?v=1796715255', { cache: 'no-store' });
 		if (!r.ok) { throw new Error(name + ': HTTP ' + r.status); }
 		const reader = r.body.getReader(), chunks = [];
 		for (;;) {
@@ -484,7 +484,7 @@ window.gitStoryRoom = {state: 'none', joined: false, err: '', why: '', backend: 
 <script src="index.js"></script>
 <script>
 {
-	const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":19994912,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":20002048,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 	const engine = new Engine(GODOT_CONFIG);
 	const missing = Engine.getMissingFeatures({ threads: false });
 	if (missing.length) {
