@@ -764,3 +764,19 @@ static func clue(level: int, step: String) -> String:
 
 static func win(level: int) -> String:
 	return LINES.get(level, {}).get("win", "")
+
+
+## Every line the narrator speaks in this chapter, in the order they come (step nudges and
+## dones, then the win). The web build fetches these clips when the chapter starts.
+static func spoken(level: int) -> Array:
+	var out: Array = []
+	var steps: Dictionary = LINES.get(level, {}).get("steps", {})
+	for st in steps:
+		for i in 2:
+			var t := str(steps[st][i])
+			if t != "" and not t in out:
+				out.append(t)
+	var w := win(level)
+	if w != "":
+		out.append(w)
+	return out

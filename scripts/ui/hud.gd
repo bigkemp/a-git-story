@@ -100,12 +100,18 @@ func _process(delta: float) -> void:
 	_time += delta
 	_toast_t -= delta
 	if not _say.is_empty():
-		if _say_t == 0.0:
-			Sfx.say(_say[0])
-		_say_t += delta
-		if _say_t > _say_len(_say[0]):
-			_say.pop_front()
-			_say_t = 0.0
+		# On the web a clip may still be downloading: hold the line back a moment for it.
+		if _say_t == 0.0 and _clip_wait < 1.5 and Sfx.clip_pending(_say[0]):
+			_clip_wait += delta
+		else:
+			if _say_t == 0.0:
+				_clips.erase(_say[0])
+				_clip_wait = 0.0
+				Sfx.say(_say[0])
+			_say_t += delta
+			if _say_t > _say_len(_say[0]):
+				_say.pop_front()
+				_say_t = 0.0
 	_intro -= delta
 	for i in 3:
 		if _break[i] >= 0.0:
@@ -192,6 +198,7 @@ func _draw() -> void:
 const SAY_CPS := 38.0
 var _last_line := ""
 var _clips := {}
+var _clip_wait := 0.0
 
 
 func _clip_of(line: String) -> float:

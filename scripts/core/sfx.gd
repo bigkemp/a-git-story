@@ -56,6 +56,7 @@ func _ready() -> void:
 	_music.volume_db = MUSIC_DB
 	add_child(_music)
 	_pick_voice()
+	_remote_setup()
 
 
 ## Loops one of the music tracks: "title", "level" or "dungeon".
@@ -114,18 +115,20 @@ var _narrator: AudioStreamPlayer
 func say(text: String) -> void:
 	if muted or not voice_on or text.is_empty():
 		return
-	var clip := "res://assets/voice/%s.mp3" % voice_key(text)
-	if ResourceLoader.exists(clip):
+	var stream := _clip_stream(text)
+	if stream:
 		if _narrator == null:
 			_narrator = AudioStreamPlayer.new()
 			_narrator.volume_db = VOICE_DB
 			add_child(_narrator)
 		stop_voice()
-		_narrator.stream = load(clip)
+		_narrator.stream = stream
 		_narrator.play()
 		_voice_start = Time.get_ticks_usec()
 		_voice_len = _narrator.stream.get_length()
 		return
+	if _remote_keys.has(voice_key(text)) and not _failed.has(voice_key(text)):
+		return   # its clip is still on the way: the words show without a voice, not a robot one
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		return
 	if _voice_id == "":
@@ -139,11 +142,108 @@ func say(text: String) -> void:
 func clip_length(text: String) -> float:
 	if muted or not voice_on or text.is_empty():
 		return 0.0
-	var clip := "res://assets/voice/%s.mp3" % voice_key(text)
-	if not ResourceLoader.exists(clip):
-		return 0.0
-	var s: AudioStream = load(clip)
+	var s := _clip_stream(text)
 	return s.get_length() if s else 0.0
+
+
+## The recorded clip for a line: from the game data (desktop builds), or fetched from the web
+## server (the web build leaves the clips out of its first download). Null if there is none yet.
+func _clip_stream(text: String) -> AudioStream:
+	var key := voice_key(text)
+	var clip := "res://assets/voice/%s.mp3" % key
+	if ResourceLoader.exists(clip):
+		return load(clip)
+	return _remote.get(key)
+
+
+# --- Narrator clips over the web -------------------------------------------------------------
+# The web build ships without assets/voice/*.mp3 (about 18 MB). Each clip sits next to the page
+# as voice/<key>.mp3; assets/voice/clips.txt lists which lines have one. A chapter's clips are
+# fetched when it starts (Sfx.prefetch), a few at a time, and kept for the session.
+const REMOTE_SLOTS := 4
+var _remote := {}          # key -> AudioStreamMP3
+var _remote_keys := {}     # keys that have a clip on the server
+var _remote_base := ""
+var _queue: Array = []     # keys waiting to be fetched, front first
+var _busy := {}            # key -> true while fetching
+var _failed := {}
+var _slots: Array[HTTPRequest] = []
+
+
+func _remote_setup() -> void:
+	if not OS.has_feature("web") or not FileAccess.file_exists("res://assets/voice/clips.txt"):
+		return
+	for k in FileAccess.get_file_as_string("res://assets/voice/clips.txt").split("\n", false):
+		var key := k.strip_edges()
+		if key != "" and not ResourceLoader.exists("res://assets/voice/%s.mp3" % key):
+			_remote_keys[key] = true
+	if _remote_keys.is_empty():
+		return
+	var href := str(JavaScriptBridge.eval("document.baseURI", true))
+	_remote_base = href.get_slice("?", 0).get_slice("#", 0).get_base_dir() + "/voice/"
+	for i in REMOTE_SLOTS:
+		var h := HTTPRequest.new()
+		h.timeout = 20.0
+		add_child(h)
+		h.request_completed.connect(_on_fetched.bind(h))
+		_slots.append(h)
+	prefetch(["The narrator is with you."])
+
+
+## Fetch these lines' clips soon. With front = true they jump the queue (the chapter just started).
+func prefetch(lines: Array, front: bool = false) -> void:
+	if _slots.is_empty():
+		return
+	var keys: Array = []
+	for t in lines:
+		var key := voice_key(str(t))
+		if _remote_keys.has(key) and not _remote.has(key) and not _busy.has(key) and not _failed.has(key):
+			keys.append(key)
+	for key in keys:
+		_queue.erase(key)
+	_queue = (keys + _queue) if front else (_queue + keys)
+	_pump()
+
+
+## True while this line's clip is on its way (worth holding the line back for a moment).
+func clip_pending(text: String) -> bool:
+	if _slots.is_empty():
+		return false
+	var key := voice_key(text)
+	if not _remote_keys.has(key) or _remote.has(key) or _failed.has(key):
+		return false
+	if not _busy.has(key):
+		prefetch([text], true)
+	return true
+
+
+func _pump() -> void:
+	for h in _slots:
+		if _queue.is_empty():
+			return
+		if h.has_meta("key"):
+			continue
+		var key: String = _queue.pop_front()
+		_busy[key] = true
+		h.set_meta("key", key)
+		var err := h.request(_remote_base + key + ".mp3")
+		if err != OK:
+			h.remove_meta("key")
+			_busy.erase(key)
+			_failed[key] = true
+
+
+func _on_fetched(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, h: HTTPRequest) -> void:
+	var key: String = h.get_meta("key", "")
+	h.remove_meta("key")
+	_busy.erase(key)
+	if result == HTTPRequest.RESULT_SUCCESS and code == 200 and body.size() > 0:
+		var s := AudioStreamMP3.new()
+		s.data = body
+		_remote[key] = s
+	else:
+		_failed[key] = true
+	_pump.call_deferred()
 
 
 ## How many characters of this line have been spoken t seconds into its clip. Uses word timings
