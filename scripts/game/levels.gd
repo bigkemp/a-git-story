@@ -608,7 +608,7 @@ static func _branch_out() -> Dictionary:
 		"setup": {"initialized": true, "history": [FIRST], "after": {"jump.js": "player.jump(2);\n"}},
 		"pieces": [
 			{"id": "branch", "on": "branch", "while": {"head_not": "main"}, "rects": [Rect2(176, 208, 24, 8), Rect2(200, 192, 24, 8), Rect2(224, 176, 24, 8), Rect2(248, 160, 24, 8)], "color": Pal.TEAL, "style": "steps", "label": "side quest", "layer": "the side quest path"},
-			{"id": "jump.js", "on": "add:jump.js", "while": {"head_not": "main"}, "rects": [Rect2(400, 136, 24, 8), Rect2(424, 128, 24, 8), Rect2(448, 120, 16, 8)], "color": Pal.YELLOW, "style": "steps", "label": "jump.js"},
+			{"id": "jump.js", "on": "commit", "while": {"head_not": "main"}, "rects": [Rect2(400, 136, 24, 8), Rect2(424, 128, 24, 8), Rect2(448, 120, 16, 8)], "color": Pal.ORANGE, "style": "steps", "label": "git commit"},
 			{"id": "merge", "while": {"head": "main", "file": "jump.js"}, "rects": [Rect2(544, 128, 24, 8), Rect2(568, 144, 24, 8), Rect2(592, 160, 24, 8), Rect2(616, 176, 24, 8), Rect2(640, 192, 16, 8)], "color": Pal.BLUE, "style": "steps", "label": "back to camp", "layer": "where the quest is merged"},
 		],
 		"movers": [],
@@ -657,6 +657,8 @@ static func _merge() -> Dictionary:
 		"stations": {"merge": 0, "switch": 0, "checkout": 0},
 		"steps": ["merge:ladder", "merge:bridge"],
 		"goal_island": 2, "goal_x": 610.0, "goal_kind": "vault", "vault_label": "RELEASE",
+		# Each waits by their own work until their branch is merged into main, then follows you.
+		"friends": [["MIRA", 136.0, "ladder"], ["SAM", 198.0, "bridge"]],
 		"repo_chain": Vector2(200, 60),
 		"branch_board": Vector2(8, 100),
 		"chips": ["git", "merge", "ladder", "bridge", "switch", "main", "branch", "log", "--oneline", "status", "hint"],
@@ -668,7 +670,7 @@ static func _merge() -> Dictionary:
 		"welcome": [
 			["A GIT STORY  -  Level 5: Merge", "title"],
 			["", "out"],
-			["Two teammates each finished a branch: 'ladder' and 'bridge'.", "out"],
+			["Mira and Sam each came back from a side quest: branches 'ladder' and 'bridge'.", "out"],
 			["You only see a branch's work while you're on it. Try git switch ladder.", "out"],
 			["Goal: bring both into main, so the ladder and the bridge are there together.", "out"],
 			["git merge <branch> brings a branch into the one you're on.", "hint"],

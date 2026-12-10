@@ -34,6 +34,7 @@ var _file_bridges := {}
 ## Branches the player has switched to (for steps like "visit:ladder").
 var _visited := {}
 var _checkpoint := Vector2.ZERO
+var _pit_t := 0.0
 ## Three strikes: wrong spells this life. Lose three and blame strikes the wizard down.
 const MAX_STRIKES := 3
 var strikes := 0
@@ -121,6 +122,17 @@ func _ready() -> void:
 		cs.position = cloud.get_center()
 		cloud_body.add_child(cs)
 		add_child(cloud_body)
+
+	# Invisible walls at both ends of the world, so you can't walk off the edge of the map.
+	for wall_x in [-16.0, float(def.world_w)]:
+		var wall := StaticBody2D.new()
+		var ws := CollisionShape2D.new()
+		var wr := RectangleShape2D.new()
+		wr.size = Vector2(16, 2000)
+		ws.shape = wr
+		ws.position = Vector2(wall_x + 8.0, 0)
+		wall.add_child(ws)
+		add_child(wall)
 
 	fx = Fx.new()
 	for p in def.pieces:
@@ -390,6 +402,15 @@ func _physics_process(delta: float) -> void:
 		camera.offset.x = 0.0
 	if player.position.y > FALL_Y:
 		_respawn()
+	# Standing on something too far below the ground you came from to jump back up (chapter 6's
+	# lowered bridge): after a moment, back to the last ground instead of a soft-lock.
+	if player.is_on_floor() and player.position.y > _checkpoint.y + 44.0 and _over_file_bridge():
+		_pit_t += delta
+		if _pit_t > 1.2:
+			_pit_t = 0.0
+			_respawn()
+	else:
+		_pit_t = 0.0
 	if not _done and next_step() == "" and player.is_on_floor() and _at_goal():
 		_win()
 
@@ -587,7 +608,24 @@ func next_station() -> int:
 	var s := next_step()
 	if s == "":
 		return -1
-	return def.stations.get(s.get_slice(":", 0), -1)
+	return station_of_step(s)
+
+
+## The >_ post a step is cast at. Steps the level doesn't place (a conflict to fix, a file to
+## unstage) are cast at the same post as the step before them, or the first post: without one
+## there was no post and no terminal at all (chapter 6 got stuck at its start).
+func station_of_step(s: String) -> int:
+	var key := s.get_slice(":", 0)
+	if def.stations.has(key):
+		return int(def.stations[key])
+	var steps: Array = def.get("steps", [])
+	var i := steps.find(s)
+	while i > 0:
+		i -= 1
+		var k := str(steps[i]).get_slice(":", 0)
+		if def.stations.has(k):
+			return int(def.stations[k])
+	return 0
 
 
 ## The ground of station i: an island, or a branch cloud after the islands.
@@ -624,9 +662,16 @@ func _beyond_next_post(r: Rect2) -> bool:
 func station_steps(i: int) -> Array:
 	var out: Array = []
 	for s in def.steps:
-		if def.stations.get(s.get_slice(":", 0), -2) == i:
+		if station_of_step(s) == i:
 			out.append([s, _step_done(s)])
 	return out
+
+
+func _over_file_bridge() -> bool:
+	for fb in def.get("file_bridges", []):
+		if player.position.x > float(fb.x) and player.position.x < float(fb.x) + float(fb.w):
+			return true
+	return false
 
 
 func _respawn() -> void:
@@ -859,6 +904,10 @@ func _apply_build(b: Dictionary) -> void:
 							first2 = pieces[p.id]
 			if first2:
 				_step("add", first2, "STAGED!", Pal.YELLOW)
+			else:
+				# Staged, but nothing is built until it's sealed (chapter 4: the steps come with the commit).
+				hud.toast("STAGED!", Pal.YELLOW)
+				Sfx.play("ok")
 			return
 		"commit", "push":
 			var any := false
@@ -868,6 +917,13 @@ func _apply_build(b: Dictionary) -> void:
 					var tag := GitRepo.short_hash(b.get("id", 0)) if b.kind == "commit" else ""
 					mover.build(m.label, tag)
 					_step(b.kind, mover, "COMMITTED!" if b.kind == "commit" else "PUSHED!", m.color)
+					any = true
+			# Path pieces a commit or push lays down (chapter 4's steps up to the jump spell).
+			for p in def.pieces:
+				if p.get("on", "") == b.kind and not pieces[p.id].built:
+					pieces[p.id].build(p.label)
+					if not any:
+						_step(b.kind, pieces[p.id], "COMMITTED!" if b.kind == "commit" else "PUSHED!", p.color)
 					any = true
 			if not any:
 				hud.toast("COMMITTED!" if b.kind == "commit" else "PUSHED!", Pal.ORANGE if b.kind == "commit" else Pal.PURPLE)
@@ -1221,7 +1277,7 @@ func show_terminal_prompt() -> bool:
 ## The next thing to try in this level, worded as a nudge.
 func level_hint() -> String:
 	var step := next_step()
-	var station: int = def.stations.get(step.get_slice(":", 0), -1)
+	var station: int = station_of_step(step) if step != "" else -1
 	var walk := " (walk to the >_ post first)" if station > _station_here() else ""
 	if def.get("hint_cmds", {}).has(step):
 		return "hint: " + def.hint_cmds[step] + walk

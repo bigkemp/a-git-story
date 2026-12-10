@@ -19,6 +19,7 @@ func react(kind: String) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_record_trail()
 	_react_t = maxf(0.0, _react_t - delta)
 	queue_redraw()
 
@@ -66,8 +67,12 @@ func _draw() -> void:
 	else:
 		_vault(level.islands()[def.goal_island], def.goal_x, level.next_step() == "", def.get("vault_label", "LOCAL REPO"))
 	_goal_star()
+	_followers.clear()
 	for f in def.get("friends", []):
-		_friend(f[0], f[1])
+		if f.size() > 2:
+			_companion(f[0], f[1], f[2])
+		else:
+			_friend(f[0], f[1])
 	if def.get("guild", false):
 		_familiar_spark()
 
@@ -561,7 +566,7 @@ func _disc(center: Vector2, rad: int, c: Color) -> void:
 
 ## What Mira and Sam say when you walk up to them, by chapter, then generic lines.
 const CHAT := {
-	5: {"MIRA": "My ladder tale is on its own path. Bring it home!", "SAM": "The bridge is mine. Merge it too!"},
+	5: {"MIRA": "My ladder's still only on my path. Merge it in!", "SAM": "My bridge is on my own path too."},
 	6: {"MIRA": "The bridge is HIGH. I wrote it!", "SAM": "Low! It's low! ...Isn't it?"},
 	7: {"MIRA": "The council reads every proposal.", "SAM": "Fix the typo, then ask them."},
 	8: {"MIRA": "Don't seal the secret map!", "SAM": "That scribble can still be unwritten."},
@@ -624,3 +629,84 @@ func _familiar_spark() -> void:
 	_fam = want if _fam == Vector2.ZERO else _fam.lerp(want, 0.08)
 	var at := _fam.round()
 	Sprites.draw_char(self, "FAM", "f%d" % (int(_time * 6.0) % 4), at + Vector2(0, 8), level.player.facing < 0)
+
+
+
+# --- Companions on their own branch (chapter 5) ----------------------------------------------
+# A friend listed as [name, x, branch] waits faded beside their own work, tagged with their branch,
+# until that branch is merged into main. Then they light up, join you, and follow your steps.
+const TRAIL_STEP := 4.0    # trail points are this far apart, however fast frames come
+const FOLLOW_GAP := 6       # trail points between one follower and the next (about 24 px)
+var _trail: Array[Vector2] = []
+var _joined := {}           # name -> order they joined in
+var _followers: Array = []
+
+
+func _record_trail() -> void:
+	if level == null or level.player == null:
+		return
+	var p := level.player.position
+	if _trail.is_empty() or p.distance_to(_trail[_trail.size() - 1]) > 64.0:
+		_trail = [p]   # a respawn or a lift jump: start the trail afresh
+		return
+	var last := _trail[_trail.size() - 1]
+	while p.distance_to(last) >= TRAIL_STEP:
+		last = last.move_toward(p, TRAIL_STEP)
+		_trail.append(last)
+	while _trail.size() > FOLLOW_GAP * 4 + 2:
+		_trail.pop_front()
+
+
+func merged_in(branch: String) -> bool:
+	var repo: GitRepo = level.repo
+	return repo.branches.has(branch) and repo.branches.has("main") and repo.is_ancestor(repo.tip(branch), repo.tip("main"))
+
+
+func _companion(name: String, x: float, branch: String) -> void:
+	var col := Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE
+	if not merged_in(branch):
+		_joined.erase(name)
+		var ground := 0.0
+		for r in level.islands():
+			if x >= r.position.x and x <= r.end.x:
+				ground = r.position.y
+		# Still on their own path: faded, a little apart from your story, tagged with the branch.
+		var pose := "idle0" if int(_time * 1.5 + x) % 2 == 0 else "idle3"
+		Sprites.draw_char(self, name, pose, Vector2(x, ground), level.player.position.x < x, 1.0, Color(1, 1, 1, 0.5))
+		# Name, and under it the branch their story is on.
+		var ty := ground - 44.0
+		var tw := maxf(PixelFont.width(name), PixelFont.width(branch))
+		draw_rect(Rect2(round(x - tw * 0.5) - 2, ty - 1, tw + 4, 18), Color(Pal.INK, 0.65))
+		PixelFont.draw_centered(self, x, ty, name, Color(col, 0.85), 1, Pal.INK)
+		PixelFont.draw_centered(self, x, ty + 9, branch, Color(Pal.GREEN, 0.85), 1, Pal.INK)
+		if _nearest_friend() == name and absf(level.player.position.x - x) < 44.0 and absf(level.player.position.y - ground) < 40.0:
+			_say_line(name, x, ty - 4)
+		return
+	if not _joined.has(name):
+		# Their story just became part of yours: a burst of light, and they fall in behind you.
+		_joined[name] = _joined.size()
+		level.fx.burst(Vector2(x, level.player.position.y - 12), col, 24)
+		level.hud.toast("%s JOINS YOU!" % name, col)
+	var order: int = _joined[name]
+	var i := _trail.size() - 1 - FOLLOW_GAP * (order + 1)
+	var at: Vector2 = _trail[maxi(i, 0)] if not _trail.is_empty() else level.player.position
+	var prev: Vector2 = _trail[maxi(i - 2, 0)] if _trail.size() > 2 else at
+	var moving := at.distance_to(level.player.position) > 12.0 and i >= 0
+	if not moving:
+		# Caught up: stand a step behind you instead of on top of you.
+		at = level.player.position + Vector2(-14.0 * (order + 1) * level.player.facing, 0)
+		prev = at
+	var happy := level.next_step() == ""
+	var pose := "idle0" if int(_time * 1.5 + order) % 2 == 0 else "idle3"
+	if moving and at.y < prev.y - 0.5:
+		pose = "jump1"
+	elif moving:
+		pose = "run%d" % (int(_time * 11.0 + order * 2) % 6)
+	elif happy and int(_time * 3.0 + order) % 2 == 0:
+		pose = "cheer"
+	var left := (at.x < prev.x) if moving else level.player.facing < 0
+	Sprites.draw_char(self, name, pose, at.round(), left)
+	var tw2 := PixelFont.width(name)
+	var ty2 := at.y - 30.0 - 8.0 * order
+	draw_rect(Rect2(round(at.x - tw2 * 0.5) - 2, ty2 - 1, tw2 + 4, 9), Color(Pal.INK, 0.5))
+	PixelFont.draw_centered(self, at.x, ty2, name, col, 1, Pal.INK)

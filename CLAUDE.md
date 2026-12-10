@@ -72,6 +72,19 @@ portrait**, so check every UI change in both desktop and portrait.
   Capture -18 = ch4 skip-ahead + fall check.
 - `player.wait_release`: after the terminal closes, held movement keys are ignored until let go.
 
+## Playtest fixes (v0.87)
+
+- Every step needs a >_ post: `level.station_of_step` falls back to the previous step's post (ch6's
+  conflict steps had none, so there was no terminal at all). Capture -19 walks to the first post of
+  ch6/8/12/18 and drops onto ch6's low bridge (`_over_file_bridge` pit check respawns you).
+- Invisible walls at x=0 and x=world_w in every level.
+- Ch4: the steps to jump.js are `"on": "commit"` pieces (level `_apply_build` builds pieces for
+  commit/push too); `git add` alone only toasts STAGED.
+- `GitRepo._merge_direction_hint`: merging from the wrong side ("git merge quest" while on quest,
+  "git merge main" from a side branch) says which way merge goes.
+- Ch5: friends listed as [name, x, branch] (`decor._companion`) wait faded with their branch name
+  until it's merged into main, then join and follow your trail (`_trail`, spaced 4 px).
+
 ## Multiplayer
 
 - Up to 10 players, Race (everyone plays their own copy, rivals as coloured shadows) or Co-op
@@ -92,7 +105,7 @@ portrait**, so check every UI change in both desktop and portrait.
   Clip for a line: `assets/voice/<md5(text)[:12]>.mp3` (64 kbps mono) + optional word timings
   `<key>.json` (estimate with `tools/voice/timing.py <mp3> "<text>" <key>`). No clip = device TTS.
 - `tools/voice/lines.json` = all lines (regenerate: `$G --headless --path . -s tools/voice/dump_lines.gd`).
-  `tools/voice/missing.json` = the 59 lines with no clip yet (mostly GIT + AI chapters 45-48 and
+  `tools/voice/missing.json` = the 65 lines with no clip yet (mostly GIT + AI chapters 45-48 and
   "The narrator is with you."). Changing any narrator text orphans its clip.
 - `tools/voice/check_clips.py` transcribes every clip (pocketsphinx) to catch clips holding the
   wrong words. ASR is noisy on short lines; look for a neighbour line's words.
@@ -114,6 +127,6 @@ portrait**, so check every UI change in both desktop and portrait.
 ## Open items
 
 - Two real phones on different networks haven't been tested together on the MQTT relay yet.
-- 59 narrator lines need ElevenLabs clips (`tools/voice/missing.json`).
+- 65 narrator lines need ElevenLabs clips (`tools/voice/missing.json`).
 - SHARE and haptics untested on a real phone.
 - Dungeon trials still award 3 stars for beating a par time (owner said time doesn't matter; ask).

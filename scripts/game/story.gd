@@ -139,14 +139,14 @@ const LINES := {
 		],
 		"steps": {
 			"merge:ladder": [
-				"Bring Mira's ladder tale into the main story.",
-				"The ladder joins the main story.",
-				"Merge the ladder branch into main.",
+				"While you chased the jump spell, Mira and Sam went on quests of their own. Mira came back with a ladder, Sam with a bridge, but both tales still live on their own paths. Bring Mira's ladder into the main story first.",
+				"Mira's tale is part of the main story now. Her ladder stands, and Mira joins you.",
+				"Mira's quest is the ladder branch. Standing on main, merge ladder.",
 			],
 			"merge:bridge": [
-				"And now Sam's bridge tale.",
-				"Two side stories, one main story. Nothing was lost.",
-				"Merge the bridge branch into main.",
+				"Sam's bridge is still only in Sam's tale. Bring that story home too.",
+				"Sam joins you too. Two friends' adventures, one main story, and nothing was lost.",
+				"Sam's quest is the bridge branch. Standing on main, merge bridge.",
 			],
 		},
 		"win": "The camp grows. More travellers will mean more stories... and more arguments.",

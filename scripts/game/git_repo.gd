@@ -1559,6 +1559,7 @@ func _merge(args: Array) -> bool:
 	if positional.is_empty():
 		_say("fatal: No remote for the current branch.", "err")
 		_say("hint: name the branch to bring in: git merge <branch>", "hint")
+		_merge_direction_hint(head)
 		return false
 	if merging():
 		_say("error: Merging is not possible because you have unmerged files.", "err")
@@ -1586,6 +1587,7 @@ func _merge_id(theirs_id: int, name: String, no_ff: bool, merge_msg: String) -> 
 	var ours_id := tip(head)
 	if is_ancestor(theirs_id, ours_id):
 		_say("Already up to date.")
+		_merge_direction_hint(name)
 		return true
 	var ours := head_tree()
 	var theirs := _tree_of(theirs_id)
@@ -2401,3 +2403,25 @@ func _diff_args(args: Array) -> bool:
 	if branches.has(b_rev) and not b_rev in reviewed:
 		reviewed.append(b_rev)
 	return true
+
+
+## Merging pulls another branch INTO the one you stand on. When someone tries it from the branch
+## that has the work (chapter 4: "git merge sidequest" while on sidequest), say which way it goes.
+func _merge_direction_hint(name: String) -> void:
+	if not branches.has(head):
+		return
+	if name != head:
+		# "git merge main" from the side branch: main has nothing new for it.
+		if branches.has(name) and tip(name) != tip(head) and is_ancestor(tip(name), tip(head)):
+			_say("hint: %s has nothing new for %s. A merge brings the named branch into the one you're on." % [name, head], "hint")
+			_say("hint: to bring %s into %s instead: git switch %s, then git merge %s" % [head, name, name, head], "hint")
+		return
+	var target := ""
+	for b in (["main"] + branches.keys()):
+		if b != head and branches.has(b) and not is_ancestor(tip(head), tip(b)):
+			target = b
+			break
+	if target == "":
+		return
+	_say("hint: you're on %s. A merge brings another branch into the one you're on." % head, "hint")
+	_say("hint: to bring %s into %s, go there first: git switch %s, then git merge %s" % [head, target, target, head], "hint")

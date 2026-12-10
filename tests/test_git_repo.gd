@@ -18,6 +18,7 @@ func _init() -> void:
 	_pull_request()
 	_undo()
 	_deploy_academy()
+	_merge_direction()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -232,3 +233,17 @@ func _deploy_academy() -> void:
 	expect(r.ok and d.staging == "v1.1" and d.deployed == "v1.0", "staging takes it, production untouched")
 	expect(not d.run("gh workflow run deploy -f version=v1.1 -f env=production").ok, "a cursed staging version can't be promoted")
 	expect(not d.run("gh workflow run deploy -f version=v1 -f env=moon").ok, "unknown environment")
+
+
+func _merge_direction() -> void:
+	var g := GitRepo.new()
+	g.setup({"initialized": true, "history": [FIRSTC], "after": {"jump.js": "x\n"}})
+	g.run("git switch -c quest")
+	g.run("git add jump.js")
+	g.run("git commit -m \"j\"")
+	var said := func(r: Dictionary) -> String: return " ".join(r.lines.map(func(l): return str(l[0])))
+	expect("git switch main" in said.call(g.run("git merge quest")), "merging a branch into itself says to switch first")
+	expect("git switch main" in said.call(g.run("git merge main")), "merging main into the side branch says which way merge goes")
+	expect("git switch main" in said.call(g.run("git merge")), "bare merge on a side branch says to switch first")
+	g.run("git switch main")
+	expect(not "hint" in said.call(g.run("git merge quest")), "the right merge gets no direction hint")
