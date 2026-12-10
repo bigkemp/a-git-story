@@ -746,6 +746,7 @@ func _try_open_terminal() -> void:
 
 func _on_terminal_opened() -> void:
 	_terminal_seen = true
+	player.beam()
 	if touch and not terminal.docked:
 		touch.set_moving_visible(false)
 

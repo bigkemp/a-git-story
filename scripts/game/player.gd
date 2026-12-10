@@ -203,6 +203,14 @@ func _animate(delta: float, on_floor: bool) -> void:
 	sprite.flip_h = facing < 0
 	var feet := Sprites.char_feet("hero")
 	sprite.offset = Vector2(-(Sprites.char_size("hero").x - feet.x) if facing < 0 else -feet.x, -feet.y)
+	_beam = maxf(0.0, _beam - delta)
+	var tip_w := global_position + sprite.position + Vector2(STAFF_TIP.x * facing, STAFF_TIP.y)
+	if not on_floor and absf(velocity.y) > 40.0:
+		_trail.push_front(tip_w)
+	elif not _trail.is_empty():
+		_trail.pop_back()
+	if _trail.size() > 6:
+		_trail.resize(6)
 	_squash = move_toward(_squash, 0.0, delta * 6.0)
 	# Stretch a little while rising or dropping fast.
 	var stretch := 0.0 if on_floor else clampf(absf(velocity.y) / MAX_FALL, 0.0, 1.0) * 0.08
@@ -240,6 +248,14 @@ func _draw() -> void:
 			for dy in range(-rad, rad + 1):
 				var half := int(sqrt(float(rad * rad - dy * dy)))
 				draw_rect(Rect2(round(tip.x) - half, round(tip.y) + dy, half * 2 + 1, 1), Color(Color("38bdf8"), 0.035 + 0.02 * g))
+		# The crystal's light trails behind it through a jump.
+		for i in range(1, _trail.size()):
+			var q := to_local(_trail[i])
+			var ta := 0.35 * (1.0 - float(i) / _trail.size())
+			draw_rect(Rect2(q.round() - Vector2(1, 1), Vector2(3, 3)), Color(Color("38bdf8"), ta))
+			draw_rect(Rect2(q.round(), Vector2(1, 1)), Color(Color("e0f6ff"), ta))
+		if _beam > 0.0:
+			_draw_beam(tip)
 		if _shadow_on and _shadow_y < 40.0:
 			var lw := 22.0
 			draw_rect(Rect2(-lw * 0.5 + facing * 4.0, round(_shadow_y) - 1, lw, 1), Color(Color("38bdf8"), 0.12 * (1.0 - _shadow_y / 40.0)))
@@ -268,8 +284,45 @@ func cast() -> void:
 	_cheer = maxf(_cheer, 0.45)
 
 
+var _beam := 0.0
+var _trail: Array = []  # recent world positions of the staff crystal while airborne
+
+
+## Opening the terminal: the staff goes up and a rune beam shoots from the crystal to the scroll.
+func beam() -> void:
+	_beam = 0.75
+	cast()
+
+
 func stop() -> void:
 	velocity = Vector2.ZERO
+
+
+## A beam of light from the crystal down to where the terminal opens, with rune squares running
+## along it, fading out.
+func _draw_beam(tip: Vector2) -> void:
+	var vr := get_viewport_rect().size
+	var bottom := Layout.game_h(vr.y) if Layout.portrait else vr.y
+	var screen := get_global_transform_with_canvas().origin
+	var target := to_local(get_canvas_transform().affine_inverse() * Vector2(screen.x + facing * 30.0, bottom))
+	var a := clampf(_beam / 0.3, 0.0, 1.0)
+	var grow := clampf((0.75 - _beam) / 0.15, 0.0, 1.0)
+	var end := tip.lerp(target, grow)
+	var d := end - tip
+	var n := int(d.length() / 2.0)
+	for i in n:
+		var p := tip + d * (float(i) / maxf(1.0, n))
+		draw_rect(Rect2(p.round() - Vector2(1, 0), Vector2(3, 1)), Color(Color("38bdf8"), 0.25 * a))
+		draw_rect(Rect2(p.round(), Vector2(1, 1)), Color(Color("e0f6ff"), 0.7 * a))
+	for k in 4:
+		var u := fposmod(Time.get_ticks_msec() / 350.0 + k * 0.25, 1.0) * grow
+		var rp := tip + (target - tip) * u
+		draw_rect(Rect2(rp.round() - Vector2(2, 2), Vector2(5, 5)), Color(Color("38bdf8"), 0.5 * a))
+		draw_rect(Rect2(rp.round() - Vector2(1, 1), Vector2(3, 3)), Color(Color("0e3a52"), a))
+		draw_rect(Rect2(rp.round(), Vector2(1, 1)), Color(Color("e0f6ff"), a))
+	# A flare on the crystal.
+	draw_rect(Rect2(tip.round() - Vector2(4, 0), Vector2(9, 1)), Color(Color("e0f6ff"), 0.6 * a))
+	draw_rect(Rect2(tip.round() - Vector2(0, 4), Vector2(1, 9)), Color(Color("e0f6ff"), 0.6 * a))
 
 
 ## Where the staff's crystal sits relative to the feet, facing right.

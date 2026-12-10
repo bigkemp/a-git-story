@@ -144,7 +144,9 @@ func _draw() -> void:
 		draw_rect(Rect2(round(cx + 4), round(cy + 4), cw - 8, 1), Color(Pal.NIGHT_0, 0.4))
 	# Far hills, then a ridge of server towers with blinking lights, then the near hills.
 	_hills(cam.x * 0.15, vp, vp.y - 96, 30, Pal.NIGHT_4, 97)
+	_haze(vp.y - 92, 22, 0.16)
 	_server_city(cam.x * 0.22, vp, vp.y - 74)
+	_haze(vp.y - 70, 18, 0.2)
 	_hills(cam.x * 0.3, vp, vp.y - 66, 22, Pal.NIGHT_3, 61)
 	# Fireflies over the near hills.
 	for f in _flies:
@@ -164,6 +166,15 @@ func _draw() -> void:
 	draw_rect(Rect2(0, vp.y - 40, vp.x, 40), Color(Pal.NIGHT_3, 0.9))
 	draw_rect(Rect2(0, vp.y - 20, vp.x, 20), Color(Pal.VOID, 0.9))
 	draw_rect(Rect2(0, vp.y, vp.x, 4000), Pal.VOID)
+
+
+## A soft band of blue atmospheric haze between two depth planes, thickest at its bottom, so the
+## far layers sink back and the playable stone in front pops.
+func _haze(top: float, h: int, a: float) -> void:
+	var w := get_viewport_rect().size.x
+	for i in h:
+		var k := float(i) / h
+		draw_rect(Rect2(0, round(top + i), w, 1), Color(Color("5a6aa8"), a * k * k))
 
 
 ## A far ridge of castles: towers with battlements, lit windows that flicker, and flags.

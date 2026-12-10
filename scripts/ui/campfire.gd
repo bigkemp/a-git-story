@@ -43,9 +43,11 @@ func _draw() -> void:
 	_draw_castle(l.castle)
 	_draw_origin(l.castle)
 	_draw_push()
+	_draw_mist(l)
 	_draw_party(l, true)
 	_draw_fire(l.fire)
 	_draw_party(l, false)
+	_draw_pines(l)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -91,8 +93,7 @@ func _bake(l: Dictionary) -> void:
 		img.fill_rect(Rect2i(x, int(ground), 1, 1 + (1 if (x * 7) % 3 == 0 else 0)), Color("1f2a3e"))
 		if x % 3 == 0 and (x * 13) % 7 < 3:
 			img.set_pixel(x, int(ground) - 1, Color("2c3b4e"))
-	for tr in l.trees:
-		_pine(img, int(tr[0]), int(ground) + 2, int(tr[1]), Color("0c0920") if tr[1] > 40 else Color("150f30"))
+	# The big foreground pines are drawn live so they can sway (see _draw_pines).
 	# The road from the camp up to the castle gate.
 	var f: Vector2 = l.fire
 	var k := 1.0 if not Layout.portrait else 0.4
@@ -425,6 +426,38 @@ func _pine(img: Image, cx: int, base: int, h: int, col: Color) -> void:
 
 
 # --- Living parts ---------------------------------------------------------------------------------
+
+## The tall pines at the edges bend in the wind: each row of needles shifts a little more the
+## higher it is, with a slow gust running through them one after another.
+func _draw_pines(l: Dictionary) -> void:
+	var base := int(l.ground) + 2
+	for k in l.trees.size():
+		var tr: Array = l.trees[k]
+		var h := int(tr[1])
+		var cx := int(tr[0])
+		var col := Color("0c0920") if h > 40 else Color("150f30")
+		var gust := sin(_t * 0.9 + k * 0.8) * 0.6 + sin(_t * 2.3 + k) * 0.25
+		for j in h:
+			var t := float(j) / h
+			var hw := int(round((1.0 - t) * h * 0.34 * (1.0 - 0.35 * ((j % 5) / 5.0))))
+			var sway := round(gust * t * t * 3.0)
+			draw_rect(Rect2(cx - hw + sway, base - j, 2 * hw + 1, 1), col)
+			# A faint rim of moonlight on the right edge of every few rows.
+			if j % 5 == 1 and hw > 1:
+				draw_rect(Rect2(cx + hw + sway, base - j, 1, 1), Color("2a2350"))
+
+
+## Thin bands of mist drift between the mountain ridges and along the valley floor.
+func _draw_mist(l: Dictionary) -> void:
+	var w: float = l.W
+	var rows := [[l.hor + 8.0, 0.10, 9.0], [l.hor + 20.0, 0.08, -6.0], [l.ground - 18.0, 0.07, 5.0]]
+	for r in rows:
+		var y: float = r[0]
+		for i in 6:
+			var len := 40.0 + (i * 23) % 50
+			var x := fposmod(i * 97.0 + _t * float(r[2]), w + len * 2.0) - len
+			draw_rect(Rect2(round(x), y + (i % 3), len, 2), Color(Color("b8b0e8"), float(r[1])))
+			draw_rect(Rect2(round(x + len * 0.15), y + (i % 3) - 1, len * 0.6, 1), Color(Color("b8b0e8"), float(r[1]) * 0.6))
 
 func _draw_stars(l: Dictionary) -> void:
 	for s in _stars:
