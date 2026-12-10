@@ -146,14 +146,20 @@ func _draw() -> void:
 		if style == "steps":
 			pos = Vector2(rects[0].position.x, rects[0].end.y + 4)
 		# Keep the whole label on screen, sliding it along its bridge.
-		var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+		# The view in this piece's own coordinates (pieces can sit under a moved parent).
+		var vw := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+		var local := get_global_transform().affine_inverse()
+		var view := Rect2(local * vw.position, Vector2.ZERO).expand(local * vw.end)
 		var span := Rect2(rects[0].position, Vector2(rects[rects.size() - 1].end.x - rects[0].position.x, 8))
 		if span.position.x < view.end.x and span.end.x > view.position.x:
-			# Slide within both the screen and the bridge itself.
-			var lo := maxf(view.position.x + 4.0, span.position.x - w * 0.5)
-			var hi := minf(view.end.x - w - 4.0, span.end.x - w * 0.5)
+			# Slide within both the screen and the bridge itself; the brass frame reaches 6 px out.
+			var lo := maxf(view.position.x + 7.0, span.position.x - w * 0.5)
+			var hi := minf(view.end.x - w - 7.0, span.end.x - w * 0.5)
 			if lo <= hi:
 				pos.x = round(clampf(pos.x, lo, hi))
+			else:
+				# Wider than the close-up view: at least its first words stay readable.
+				pos.x = round(view.position.x + 7.0)
 		var k2 := clampf((_time - _build_start - 0.3) / 0.3, 0.0, 1.0)
 		if chained and k2 > 0.0:
 			_draw_chains(k2)

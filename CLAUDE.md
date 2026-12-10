@@ -147,3 +147,8 @@ portrait**, so check every UI change in both desktop and portrait.
 - 65 narrator lines need ElevenLabs clips (`tools/voice/missing.json`).
 - SHARE and haptics untested on a real phone.
 - Dungeon trials still award 3 stars for beating a par time (owner said time doesn't matter; ask).
+- v0.90 polish pass: file names, the hanging GitHub address sign and bridge plaques slide to stay on screen
+  (`decor._doc_x` row packing on clamped x, `_url_sign` two lines in portrait, `CodePiece` label clamp in local
+  coords, left-aligned when wider than the close-up), git panel kept under the narrator on phones, hall name boards
+  grow to fit, `Levels.CHAIN_WINS` results titles for 13-20, "main" flag moved off the GitHub house,
+  untaught commands (rebase/rm/mv/show) no longer promise "a later level".
