@@ -39,8 +39,9 @@ func _draw() -> void:
 	draw_texture(_bg, Vector2.ZERO)
 	_draw_stars(l)
 	_draw_moon(l.moon, 9)
+	_draw_clouds(l)
 	_draw_castle(l.castle)
-	PixelFont.draw_outlined(self, Vector2(l.castle.x - PixelFont.width("origin") * 0.5, l.castle.y - 58 + round(sin(_t / 0.6))), "origin", Color("7fe3c0"))
+	_draw_origin(l.castle)
 	_draw_push()
 	_draw_party(l, true)
 	_draw_fire(l.fire)
@@ -480,21 +481,102 @@ func _draw_castle(c: Vector2) -> void:
 	_glow(c + Vector2(0, 6), 30, Color("ffc878"), 0.022, 3)
 
 
-## Commits along the road light up gold as a push travels up to origin.
+## Thin pixel clouds drifting slowly across the sky, passing in front of the moon.
+func _draw_clouds(l: Dictionary) -> void:
+	var w: float = l.W
+	for i in 4:
+		var y: float = [22.0, 38.0, 54.0, 30.0][i] + (l.moon.y - 42.0)
+		var len := 34 + (i * 13) % 24
+		var x := fposmod(i * 131.0 + _t * (3.0 + i * 1.2), w + len * 2.0) - len
+		var col := Color("4a3a78", 0.55) if i % 2 == 0 else Color("5a4a88", 0.45)
+		draw_rect(Rect2(round(x), y, len, 2), col)
+		draw_rect(Rect2(round(x + len * 0.2), y - 2, len * 0.5, 2), col)
+		draw_rect(Rect2(round(x + len * 0.25), y - 2, len * 0.4, 1), Color(Color("8d84c8"), 0.35))
+		draw_rect(Rect2(round(x - 6), y + 2, len * 0.6, 1), Color(col, col.a * 0.6))
+
+
+## The origin sigil: a small runestone banner floating over the spire, glowing arcane cyan, with
+## rune sparks circling it and a faint beam down to the tower.
+func _draw_origin(c: Vector2) -> void:
+	var bob := round(sin(_t / 0.6))
+	var tw := PixelFont.width("origin")
+	var r := Rect2(round(c.x - tw * 0.5 - 7), c.y - 62 + bob, tw + 14, 13)
+	var pulse := 0.5 + 0.5 * sin(_t * 2.2)
+	# Beam to the spire.
+	for i in 6:
+		draw_rect(Rect2(c.x + 6, r.end.y + 1 + i * 2, 1, 1), Color(Color("38bdf8"), 0.5 - i * 0.07))
+	_glow(r.get_center(), 18, Color("38bdf8"), 0.05 + 0.03 * pulse, 3)
+	draw_rect(r.grow(1), Color("0d0a20"))
+	draw_rect(r, Color("1e1640"))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color("c9a25a"))
+	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Color("7a5a30"))
+	draw_rect(Rect2(r.position.x, r.position.y, 1, r.size.y), Color("a8843e"))
+	draw_rect(Rect2(r.end.x - 1, r.position.y, 1, r.size.y), Color("7a5a30"))
+	# Little pointed caps at each end, like a carved tablet.
+	for side in [-1, 1]:
+		var ex: float = r.position.x - 1 if side < 0 else r.end.x
+		draw_rect(Rect2(ex + (side * 1 if side > 0 else -1), r.position.y + 3, 1, r.size.y - 6), Color("c9a25a"))
+		draw_rect(Rect2(ex + (side * 2 if side > 0 else -2), r.position.y + 5, 1, r.size.y - 10), Color("c9a25a"))
+	PixelFont.draw(self, Vector2(r.position.x + 7, r.position.y + 3), "origin", Color("38bdf8").lerp(Color("e0f6ff"), 0.3 * pulse))
+	# Rune sparks orbiting the tablet.
+	for k in 6:
+		var ang := _t * 0.9 + k * TAU / 6.0
+		var p := r.get_center() + Vector2(cos(ang) * (r.size.x * 0.5 + 8), sin(ang) * 9.0)
+		var a := 0.35 + 0.35 * sin(_t * 3.0 + k)
+		if sin(ang) < 0.0:
+			a *= 0.5
+		draw_rect(Rect2(p.round(), Vector2(1, 1)), Color(Color("7fe3f8"), a))
+
+
+## How far along the story the player is, 0..1 (chapters won out of the story chapters).
+func _progress() -> float:
+	var won := 0
+	for i in range(1, Levels.STORY + 1):
+		if Save.best_stars(i) > 0:
+			won += 1
+	return won / float(Levels.STORY)
+
+
+## The road is a path of carved stepping stones, one per commit. Stones you have reached glow warm
+## gold with fireflies drifting over them, the next one pulses cyan, and the ones ahead are dim
+## stone. A spark of light runs from the camp up to where you are.
 func _draw_push() -> void:
 	if _road.is_empty():
 		return
 	var n := _road.size()
-	var p := fmod(_t, 4.2) / 3.2
+	var idx: Array = []
 	var i := 6
 	while i < n - 4:
-		var at := _road[i].round()
-		var done := p * n > i and p <= 1.0
-		draw_rect(Rect2(at - Vector2(2, 2), Vector2(5, 5)), Color("140c1e"))
-		draw_rect(Rect2(at - Vector2(1, 1), Vector2(3, 3)), Color("ffd76a") if done else Color("5fe3c8"))
+		idx.append(i)
 		i += 13
-	if p <= 1.0:
-		var h := _road[mini(n - 1, int(p * n))]
+	var reached := int(round(_progress() * (idx.size() - 1)))
+	for j in idx.size():
+		var at := _road[idx[j]].round()
+		var done := j < reached
+		var current := j == reached
+		if done:
+			_glow(at, 5, Color("ffc060"), 0.08, 2)
+		elif current:
+			_glow(at, 7 + round(sin(_t * 4.0)), Color("38bdf8"), 0.12 + 0.06 * sin(_t * 4.0), 3)
+		# The stone: an ink outline, a slab face and a lit top.
+		draw_rect(Rect2(at + Vector2(-3, -1), Vector2(7, 4)), Color("140c1e"))
+		draw_rect(Rect2(at + Vector2(-2, -2), Vector2(5, 6)), Color("140c1e"))
+		var face := Color("e0a040") if done else Color("38bdf8") if current else Color("4a4268")
+		var top := Color("ffe08a") if done else Color("c8f0ff") if current else Color("6a6290")
+		draw_rect(Rect2(at + Vector2(-2, -1), Vector2(5, 3)), face)
+		draw_rect(Rect2(at + Vector2(-1, -1), Vector2(3, 1)), top)
+		draw_rect(Rect2(at + Vector2(-2, 1), Vector2(5, 1)), face.darkened(0.3))
+		if done:
+			for fk in 2:
+				var ph := _t * 0.7 + j * 1.3 + fk * 2.1
+				var fp := at + Vector2(sin(ph * 1.3) * 5.0, -4.0 - fposmod(ph * 3.0, 8.0))
+				var a := 0.6 * (0.5 + 0.5 * sin(ph * 4.0))
+				draw_rect(Rect2(fp.round(), Vector2.ONE), Color(Color("fff2a0"), a))
+	# A spark runs up the lit path to the current stone.
+	var goal: int = idx[mini(reached, idx.size() - 1)]
+	var p := fmod(_t, 3.4) / 2.4
+	if p <= 1.0 and goal > 0:
+		var h := _road[mini(n - 1, int(p * goal))]
 		_glow(h, 6, Color("ffd76a"), 0.18, 2)
 		draw_rect(Rect2(h.round() - Vector2(1, 1), Vector2(2, 2)), Color("fff6d0"))
 

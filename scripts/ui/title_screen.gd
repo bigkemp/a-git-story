@@ -73,11 +73,16 @@ func _show_title() -> void:
 		var ch := Story.chapter(next) if next <= Levels.STORY else ""
 		play.flat_sub = ("ch %d" % next) if next <= Levels.STORY else ("#%d" % next)
 		if ch != "":
-			# Short enough to stay clear of the castle: cut at a word, not mid-word.
-			var sub := ch.to_lower().replace("chapter ", "ch ")
-			while sub.length() > 24 and sub.contains(" "):
-				sub = sub.substr(0, sub.rfind(" "))
-			play.flat_sub = sub.trim_suffix(" -")
+			# The whole chapter name, wrapped onto at most two lines inside a small framed card.
+			var title := ch.to_lower()
+			var num := title.get_slice(" - ", 0).replace("chapter ", "ch ")
+			var rest := title.get_slice(" - ", 1) if title.contains(" - ") else ""
+			var rows := Hud._wrap_words(rest, 22 if Layout.portrait else 16) if rest != "" else []
+			if rows.size() > 2:
+				rows = [rows[0], " ".join(rows.slice(1))]
+			play.flat_sub = num + (": " + rows[0] if rows.size() > 0 else "")
+			if rows.size() > 1:
+				play.flat_sub += "\n" + rows[1]
 	else:
 		play.pressed.connect(_show_levels)
 	add_child(play)
@@ -163,7 +168,8 @@ func _show_levels() -> void:
 		elif n >= Levels.TRIALS_FROM:
 			tint = Pal.RUST if n % 2 == 0 else Pal.STONE_LIGHT
 		var b := PixelButton.new("", tint, 1)
-		b.size = Vector2(62, 92)
+		b.size = Vector2(62, 88)
+		b.card = true
 		b.disabled = not is_unlocked(n)
 		b.pressed.connect(func(): play_level.emit(n))
 		b.extra_draw = func(btn): _draw_card(btn, l)
@@ -236,17 +242,17 @@ func _layout_inner() -> void:
 			var b := _buttons[i]
 			if Layout.portrait:
 				var lh := 26.0 if i > 0 else 34.0
-				b.size = Vector2(200, lh if b.flat_sub == "" else 30)
+				b.size = Vector2(200, lh if b.flat_sub == "" else b.flat_height() + 4)
 				var y := 368.0 * sy - 6.0
 				for j in i:
-					y += 26.0 if _buttons[j].flat_sub == "" else 34.0
+					y += 26.0 if _buttons[j].flat_sub == "" else _buttons[j].flat_height() + 8
 				b.position = Vector2(round(vp.x * 0.5 - 100), round(y))
 			else:
-				b.size = Vector2(230, 16 if b.flat_sub == "" else 24)
+				b.size = Vector2(230, 16 if b.flat_sub == "" else b.flat_height())
 				b.flat_left = true
 				var y := 106.0 * sy + i * 18
 				if i > 0 and _buttons[0].flat_sub != "":
-					y += 8.0
+					y += _buttons[0].flat_height() - 16 + 6
 				b.position = Vector2(24, round(y))
 		var sb := _buttons[menu]
 		var vb := _buttons[menu + 1]
@@ -264,10 +270,10 @@ func _layout_inner() -> void:
 		for i in n:
 			var col := i % per_row
 			var row := i / per_row
-			_buttons[i].size = Vector2(cw, 92)
-			_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + col * (cw + gap)), top + row * 96)
+			_buttons[i].size = Vector2(cw, 88)
+			_buttons[i].position = Vector2(round(vp.x * 0.5 - total * 0.5 + col * (cw + gap)), top + row * 92)
 		var rows := (n + per_row - 1) / per_row
-		var by := top + rows * 96 + 18
+		var by := top + rows * 92 + 22
 		if Layout.portrait:
 			# Thumb-sized: BACK in the middle, page arrows either side.
 			_buttons[n].size = Vector2(80, 26)
@@ -282,44 +288,205 @@ func _layout_inner() -> void:
 		_buttons[n + 2].position = Vector2(round(vp.x * 0.5 + 40), by)
 
 
+## Each chapter is a quest notice pinned to the tavern board: torn parchment, a coloured ribbon,
+## the number pressed into a wax seal, the name in brown ink and the stars earned. Locked ones
+## are older, darker sheets tied shut with a cord and a padlock.
 func _draw_card(b: PixelButton, l: Array) -> void:
 	var id: int = l[0]
-	var cx := b.size.x * 0.5
+	var w := b.size.x
+	var cx := round(w * 0.5)
 	var trial := id >= Levels.TRIALS_FROM
 	var guild := id >= Levels.GUILD_FROM
 	var academy := id >= Levels.ACADEMY_FROM and not guild
 	var riddle := id >= Levels.RIDDLES_FROM and not academy
-	PixelFont.draw_centered(b, cx, 4, "GIT + AI" if guild else "ACADEMY" if academy else "RIDDLE" if riddle else "TRIAL" if trial else "CHAPTER", Color(Pal.WHITE, 0.6) if not b.disabled else Pal.STONE_LIGHT)
-	PixelFont.draw_centered(b, cx, 13, str(id - Levels.GUILD_FROM + 1 if guild else id - Levels.ACADEMY_FROM + 1 if academy else id - Levels.RIDDLES_FROM + 1 if riddle else id - Levels.TRIALS_FROM + 1 if trial else id), Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 3, Pal.INK)
+	var locked := b.disabled
+	var lit := b.is_lit()
+	var tint: Color = b.accent
+	var lift := -2.0 if lit and not b.is_down() else 0.0
+	var o := Vector2(0, lift)
+	var paper := Color("e9d8b0") if not locked else Color("8a7a62")
+	var paper_lo := Color("cdb68a") if not locked else Color("6c5e4a")
+	var ink := Color("3b2716") if not locked else Color("3a2f24")
+	var sheet := Rect2(Vector2(2, 5) + o, Vector2(w - 4, b.size.y - 8))
+	# A soft shadow on the board, longer when the notice is lifted.
+	b.draw_rect(Rect2(sheet.position + Vector2(2, 3 - lift), sheet.size), Color(0, 0, 0, 0.35))
+	if lit:
+		b.draw_rect(sheet.grow(2), Color(Pal.GOLD, 0.35 + 0.15 * sin(_time * 5.0)))
+		b.draw_rect(sheet.grow(1), Pal.GOLD)
+	else:
+		b.draw_rect(sheet.grow(1), Color("1a110a"))
+	# Parchment in bands, darker toward the bottom, with a torn lower edge.
+	var bands := 6
+	for i in bands:
+		var y0: float = sheet.position.y + floor(sheet.size.y * i / bands)
+		var y1: float = sheet.position.y + floor(sheet.size.y * (i + 1) / bands)
+		b.draw_rect(Rect2(sheet.position.x, y0, sheet.size.x, y1 - y0), paper.lerp(paper_lo, i / float(bands - 1)))
+	for x in range(int(sheet.position.x), int(sheet.end.x), 3):
+		var d := (x * 7 + id * 3) % 3
+		if d > 0:
+			b.draw_rect(Rect2(x, sheet.end.y - d + 1, 3, d), Color("1a110a") if not lit else Pal.GOLD)
+	# Edge wear and a few fibres.
+	b.draw_rect(Rect2(sheet.position.x, sheet.position.y, 1, sheet.size.y - 3), Color(paper_lo, 0.9))
+	b.draw_rect(Rect2(sheet.end.x - 1, sheet.position.y, 1, sheet.size.y - 3), Color(paper_lo.darkened(0.2), 0.9))
+	for k in 5:
+		var fx := sheet.position.x + 3 + fposmod(id * 13.0 + k * 17.0, sheet.size.x - 6)
+		var fy := sheet.position.y + 22 + fposmod(id * 7.0 + k * 23.0, sheet.size.y - 30)
+		b.draw_rect(Rect2(round(fx), round(fy), 2, 1), Color(paper_lo.darkened(0.15), 0.6))
+	# The ribbon across the top, in the chapter's colour (faded on locked sheets).
+	var rib := tint if not locked else tint.lerp(Color("5a4a3a"), 0.7)
+	var rr := Rect2(sheet.position.x - 2, sheet.position.y + 4, sheet.size.x + 4, 9)
+	b.draw_rect(rr.grow(1), Color("1a110a"))
+	b.draw_rect(rr, Pal.shade(rib, 0.35))
+	b.draw_rect(Rect2(rr.position, Vector2(rr.size.x, 1)), Pal.light(rib, 0.1))
+	b.draw_rect(Rect2(rr.position.x, rr.end.y - 1, rr.size.x, 1), Pal.shade(rib, 0.55))
+	var kind := "GIT+AI" if guild else "ACADEMY" if academy else "RIDDLE" if riddle else "TRIAL" if trial else "CHAPTER"
+	PixelFont.draw_centered(b, cx, rr.position.y + 1, kind, Color("fff4dc") if not locked else Color("b8a890"), 1, Color(0, 0, 0, 0.5))
+	# The pin that holds it to the board.
+	var pin := Vector2(cx - 1, 1 + lift)
+	b.draw_rect(Rect2(pin + Vector2(-1, 0), Vector2(5, 5)), Color("1a110a"))
+	b.draw_rect(Rect2(pin + Vector2(0, 1), Vector2(3, 3)), Pal.RUST if not locked else Pal.STONE_LIGHT)
+	b.draw_rect(Rect2(pin + Vector2(0, 1), Vector2(1, 1)), Color("ffb58a") if not locked else Pal.STONE_TOP)
+	# The wax seal with the number pressed into it.
+	var num := str(id - Levels.GUILD_FROM + 1 if guild else id - Levels.ACADEMY_FROM + 1 if academy else id - Levels.RIDDLES_FROM + 1 if riddle else id - Levels.TRIALS_FROM + 1 if trial else id)
+	var sc := Vector2(cx, sheet.position.y + 28)
+	var wax := tint if not locked else Color("5a4636")
+	_wax_seal(b, sc, 12.0, wax, locked)
+	PixelFont.draw_centered(b, sc.x + 1, sc.y - 7, num, Color(0, 0, 0, 0.45), 2)
+	PixelFont.draw_centered(b, sc.x, sc.y - 8, num, Color("fff4dc") if not locked else Color("a89880"), 2)
 	# The name in at most two short lines: trials show their chapter's name, "THE" is dropped.
 	var name: String = l[1]
 	if trial and not riddle and not academy:
 		name = Levels.get_level(id - Levels.TRIALS_FROM + 1).name
-	# A small gold rule between the number and the name.
-	var ink := Color(Pal.GOLD, 0.7) if not b.disabled else Color(Pal.STONE_LIGHT, 0.5)
-	b.draw_rect(Rect2(cx - 11, 35, 8, 1), ink)
-	b.draw_rect(Rect2(cx + 3, 35, 8, 1), ink)
-	b.draw_rect(Rect2(cx - 1, 34, 2, 3), ink)
-	# The chapter to play next wears a gold corner ribbon.
-	if not b.disabled and id == next_chapter() and Save.best_stars(id) == 0:
-		var w := b.size.x
-		b.draw_colored_polygon(PackedVector2Array([Vector2(w - 18, 0), Vector2(w, 0), Vector2(w, 18)]), Pal.GOLD)
-		b.draw_line(Vector2(w - 18, 0), Vector2(w, 18), Pal.INK)
-		PixelFont.draw(b, Vector2(w - 8, 2), "!", Pal.INK)
-	var lines := _card_lines(name, int(b.size.x / PixelFont.ADVANCE) - 1)
+	var lines := _card_lines(name, int(sheet.size.x / PixelFont.ADVANCE))
+	var ny := sheet.position.y + 44
 	for i in lines.size():
-		PixelFont.draw_centered(b, cx, 38 + i * 10, lines[i], Pal.WHITE if not b.disabled else Pal.STONE_LIGHT, 1, Pal.INK)
-	if b.disabled:
-		b.draw_texture(Sprites.lock(), Vector2(cx - 3, 64))
-		PixelFont.draw_centered(b, cx, 76, "SOON" if id > Levels.COUNT else "LOCKED", Pal.STONE_LIGHT)
+		PixelFont.draw_centered(b, cx, ny + i * 9, lines[i], ink)
+	var fy2 := sheet.position.y + 61
+	if locked:
+		# A cord tied across the sheet with a padlock on the knot.
+		var cy := sheet.position.y + 28
+		for x in range(int(sheet.position.x - 1), int(sheet.end.x + 1)):
+			var yy: float = cy + round((x - cx) * 0.55)
+			if yy > sheet.position.y + 14 and yy < sheet.position.y + 41:
+				b.draw_rect(Rect2(x, yy, 1, 2), Color("2a1e14"))
+				b.draw_rect(Rect2(x, yy, 1, 1), Color("8a6a40") if x % 3 else Color("6a5030"))
+		var lk := Vector2(cx - 5, fy2 - 2)
+		b.draw_rect(Rect2(lk + Vector2(2, -4), Vector2(7, 6)), Color("1a110a"))
+		b.draw_rect(Rect2(lk + Vector2(3, -3), Vector2(5, 4)), Color("6a6a74"))
+		b.draw_rect(Rect2(lk + Vector2(4, -2), Vector2(3, 3)), Color("1a110a"))
+		b.draw_rect(Rect2(lk + Vector2(0, 0), Vector2(11, 9)), Color("1a110a"))
+		b.draw_rect(Rect2(lk + Vector2(1, 1), Vector2(9, 7)), Color("b08a3a"))
+		b.draw_rect(Rect2(lk + Vector2(1, 1), Vector2(9, 2)), Color("e0b15a"))
+		b.draw_rect(Rect2(lk + Vector2(5, 4), Vector2(1, 3)), Color("1a110a"))
+		PixelFont.draw_centered(b, cx, fy2 + 10, "SOON" if id > Levels.COUNT else "LOCKED", Color("3a2f24"))
 	else:
+		# Little ink rule, then the stars earned.
+		b.draw_rect(Rect2(cx - 12, fy2 - 3, 24, 1), Color(ink, 0.35))
+		b.draw_rect(Rect2(cx - 1, fy2 - 4, 2, 3), Color(ink, 0.5))
 		var stars := Save.best_stars(id)
+		for s in 3:
+			b.draw_texture(Sprites.star(), Vector2(cx - 13 + s * 9, fy2 + 1), Color.WHITE if s < stars else Color(0.25, 0.18, 0.12, 0.55))
 		var bt := Save.best_time(id)
 		if trial and not riddle and not academy and bt > 0.0:
-			PixelFont.draw_centered(b, cx, 77, "BEST %d:%02d" % [int(bt) / 60, int(bt) % 60], Pal.YELLOW, 1, Pal.INK)
-		for s in 3:
-			var t := Sprites.star()
-			b.draw_texture(t, Vector2(cx - 13 + s * 9, 66), Color.WHITE if s < stars else Color(0.2, 0.2, 0.25))
+			PixelFont.draw_centered(b, cx, fy2 + 11, "BEST %d:%02d" % [int(bt) / 60, int(bt) % 60], Color("8a4a1a"))
+	# The chapter to play next wears a gold corner and glints.
+	if not locked and id == next_chapter() and Save.best_stars(id) == 0:
+		var ex := sheet.end.x
+		var ey := sheet.position.y
+		b.draw_colored_polygon(PackedVector2Array([Vector2(ex - 15, ey), Vector2(ex + 1, ey), Vector2(ex + 1, ey + 16)]), Color("1a110a"))
+		b.draw_colored_polygon(PackedVector2Array([Vector2(ex - 13, ey), Vector2(ex, ey), Vector2(ex, ey + 13)]), Pal.GOLD)
+		b.draw_line(Vector2(ex - 12, ey + 1), Vector2(ex - 1, ey + 12), Color("fff2c0"))
+		var tw := fmod(_time * 0.8, 1.0)
+		if tw < 0.3:
+			var a := sin(tw / 0.3 * PI)
+			var sp := Vector2(ex - 5, ey + 4)
+			b.draw_rect(Rect2(sp - Vector2(2, 0), Vector2(5, 1)), Color(1, 1, 1, a))
+			b.draw_rect(Rect2(sp - Vector2(0, 2), Vector2(1, 5)), Color(1, 1, 1, a))
+		b.queue_redraw()
+	if lit:
+		# A sheen sweeps across the lifted notice.
+		var sweep := fposmod(_time / 0.9, 1.8) - 0.3
+		var sx := sheet.position.x + sweep * sheet.size.x
+		if sx > sheet.position.x + 1 and sx < sheet.end.x - 4:
+			b.draw_rect(Rect2(sx, sheet.position.y + 14, 2, sheet.size.y - 18), Color(1, 1, 1, 0.16))
+
+
+## A round blob of wax: a darker rim, a lit top-left and a few drips at the edge.
+func _wax_seal(ci: CanvasItem, c: Vector2, r: float, col: Color, dull: bool) -> void:
+	var lo := Pal.shade(col, 0.45)
+	var hi := Pal.light(col, 0.25 if not dull else 0.05)
+	for dy in range(-int(r) - 1, int(r) + 2):
+		for dx in range(-int(r) - 1, int(r) + 2):
+			var d := Vector2(dx + 0.5, dy + 0.5).length()
+			var wob := r + (1.0 if (dx * 3 + dy * 5) % 7 == 0 else 0.0)
+			if d > wob + 1.0:
+				continue
+			var p := Rect2(c.x + dx, c.y + dy, 1, 1)
+			if d > wob:
+				ci.draw_rect(p, Color("1a110a"))
+			elif d > r - 2.0:
+				ci.draw_rect(p, lo)
+			elif dx + dy < -r * 0.6:
+				ci.draw_rect(p, hi)
+			else:
+				ci.draw_rect(p, Pal.shade(col, 0.15))
+	# The pressed ring inside the rim.
+	for k in 28:
+		var ang := k * TAU / 28.0
+		var q := c + Vector2(cos(ang), sin(ang)) * (r - 3.0)
+		ci.draw_rect(Rect2(q.round(), Vector2(1, 1)), Color(lo, 0.7))
+
+
+## Behind the chapter notices: a tavern quest board of dark planks in a heavy frame with iron
+## corner brackets, lit warmly from above.
+func _draw_board(vp: Vector2) -> void:
+	var n := _shown.size()
+	if n == 0 or _buttons.size() < n:
+		return
+	var r := Rect2(_buttons[0].position, Vector2.ZERO)
+	for i in n:
+		r = r.merge(Rect2(_buttons[i].position, _buttons[i].size))
+	r = r.grow_individual(8, 6, 8, 4)
+	r.position = r.position.round()
+	r.size = r.size.round()
+	draw_rect(Rect2(r.position + Vector2(3, 4), r.size), Color(0, 0, 0, 0.45))
+	var fr := r.grow(5)
+	draw_rect(fr.grow(1), Color("120b07"))
+	draw_rect(fr, Color("4a3020"))
+	draw_rect(Rect2(fr.position, Vector2(fr.size.x, 1)), Color("7a5636"))
+	draw_rect(Rect2(fr.position.x, fr.end.y - 1, fr.size.x, 1), Color("2a1a10"))
+	draw_rect(r.grow(1), Color("120b07"))
+	# Planks.
+	var ph := 11
+	var y := int(r.position.y)
+	var row := 0
+	while y < r.end.y:
+		var h := mini(ph, int(r.end.y) - y)
+		var base := Color("3a2618") if row % 2 == 0 else Color("33211a")
+		draw_rect(Rect2(r.position.x, y, r.size.x, h), base)
+		draw_rect(Rect2(r.position.x, y, r.size.x, 1), Color("4a3222"))
+		if h == ph:
+			draw_rect(Rect2(r.position.x, y + h - 1, r.size.x, 1), Color("1e140d"))
+		# Grain and a seam where two boards meet.
+		var seam := r.position.x + fposmod(row * 97.0 + 41.0, r.size.x - 20.0) + 10.0
+		draw_rect(Rect2(round(seam), y, 1, h), Color("1e140d"))
+		for g in 4:
+			var gx := r.position.x + fposmod(row * 53.0 + g * 71.0, r.size.x - 30.0)
+			draw_rect(Rect2(round(gx), y + 3 + (g % 3) * 2, 14 + (g * 5) % 11, 1), Color("2c1c12"))
+		y += ph
+		row += 1
+	# Warm light falling from the top, and a dark vignette at the bottom.
+	for i in 6:
+		draw_rect(Rect2(r.position.x, r.position.y + i * 4, r.size.x, 4), Color(1.0, 0.75, 0.4, 0.05 - i * 0.008))
+	for i in 5:
+		draw_rect(Rect2(r.position.x, r.end.y - (i + 1) * 4, r.size.x, 4), Color(0, 0, 0, 0.04 * (5 - i)))
+	# Iron corner brackets with rivets.
+	for cxy in [fr.position, Vector2(fr.end.x - 9, fr.position.y), Vector2(fr.position.x, fr.end.y - 9), fr.end - Vector2(9, 9)]:
+		draw_rect(Rect2(cxy - Vector2(1, 1), Vector2(11, 11)), Color("120b07"))
+		draw_rect(Rect2(cxy, Vector2(9, 9)), Color("4a4a54"))
+		draw_rect(Rect2(cxy, Vector2(9, 1)), Color("7a7a88"))
+		draw_rect(Rect2(cxy + Vector2(3, 3), Vector2(3, 3)), Color("2a2a30"))
+		draw_rect(Rect2(cxy + Vector2(3, 3), Vector2(1, 1)), Color("9a9aa8"))
 
 
 func _input(event: InputEvent) -> void:
@@ -392,11 +559,12 @@ func _draw() -> void:
 			BlockLogo.draw(self, word, Vector2(x, top + i * gap), c, _time - i * 0.25, i * 3)
 		var tag := "a tale told in git commands"
 		var ty: float = top + gap + 5 * c + 9
-		if Layout.portrait:
-			PixelFont.draw_outlined(self, Vector2(round(vp.x * 0.5 - PixelFont.width(tag) * 0.5), ty), tag, Color("ffd9a8"))
-		else:
-			PixelFont.draw_outlined(self, Vector2(26, ty), tag, Color("ffd9a8"))
+		var tw := PixelFont.width(tag)
+		var tx := round(vp.x * 0.5 - tw * 0.5) if Layout.portrait else 30.0
+		_ribbon(Rect2(tx - 8, ty - 3, tw + 16, 13))
+		PixelFont.draw_outlined(self, Vector2(tx, ty), tag, Color("ffd9a8"))
 	else:
+		_draw_board(vp)
 		var hw := PixelFont.width(PAGES[_page][0], 2) * 0.5 + 18
 		var ban := Rect2(vp.x * 0.5 - hw, 17, hw * 2, 24)
 		draw_rect(Rect2(ban.position + Vector2(0, 2), ban.size), Color(Pal.INK, 0.6))
@@ -433,6 +601,30 @@ func _draw() -> void:
 	# On an upright phone the logo fills the top, so the version moves to the bottom corner.
 	if not (Layout.portrait and _mode == "title"):
 		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.87 - PLAYTEST FIXES", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
+
+
+## A dark translucent ribbon under the subtitle, with gold filigree running out from both ends.
+func _ribbon(r: Rect2) -> void:
+	r.position = r.position.round()
+	draw_rect(r, Color("140c1e", 0.55))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color(Color("e0b15a"), 0.45))
+	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Color(Color("e0b15a"), 0.45))
+	for side in [-1, 1]:
+		var ex: float = r.position.x if side < 0 else r.end.x
+		var my: float = r.position.y + floor(r.size.y * 0.5)
+		# Swallowtail notch.
+		for i in 4:
+			draw_rect(Rect2(ex + (side * i if side > 0 else -i - 1), r.position.y + i, 1, r.size.y - i * 2), Color("140c1e", 0.55 - i * 0.1))
+		# Filigree: a fading gold line with a diamond and a small curl.
+		var fx: float = ex + side * 6.0
+		for i in 14:
+			draw_rect(Rect2(fx + side * i - (0 if side > 0 else 1), my, 1, 1), Color(Color("e0b15a"), 0.8 - i * 0.05))
+		var dx: float = fx + side * 5.0
+		draw_rect(Rect2(dx - 1, my - 1, 3, 3), Color("140c1e"))
+		draw_rect(Rect2(dx, my - 2, 1, 5), Color("ffd76a"))
+		draw_rect(Rect2(dx - 2, my, 5, 1), Color("ffd76a"))
+		draw_rect(Rect2(fx + side * 12.0, my - 2, 1, 2), Color(Color("e0b15a"), 0.5))
+		draw_rect(Rect2(fx + side * 13.0, my - 3, 1, 1), Color(Color("e0b15a"), 0.4))
 
 
 ## Every few seconds a sheen sweeps across the gold title.
