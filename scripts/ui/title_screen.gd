@@ -73,7 +73,11 @@ func _show_title() -> void:
 		var ch := Story.chapter(next) if next <= Levels.STORY else ""
 		play.flat_sub = ("ch %d" % next) if next <= Levels.STORY else ("#%d" % next)
 		if ch != "":
-			play.flat_sub = ch.to_lower().substr(0, 26)
+			# Short enough to stay clear of the castle: cut at a word, not mid-word.
+			var sub := ch.to_lower().replace("chapter ", "ch ")
+			while sub.length() > 24 and sub.contains(" "):
+				sub = sub.substr(0, sub.rfind(" "))
+			play.flat_sub = sub.trim_suffix(" -")
 	else:
 		play.pressed.connect(_show_levels)
 	add_child(play)
@@ -238,9 +242,12 @@ func _layout_inner() -> void:
 					y += 26.0 if _buttons[j].flat_sub == "" else 34.0
 				b.position = Vector2(round(vp.x * 0.5 - 100), round(y))
 			else:
-				b.size = Vector2(230, 16)
+				b.size = Vector2(230, 16 if b.flat_sub == "" else 24)
 				b.flat_left = true
-				b.position = Vector2(24, round(106.0 * sy + i * 18))
+				var y := 106.0 * sy + i * 18
+				if i > 0 and _buttons[0].flat_sub != "":
+					y += 8.0
+				b.position = Vector2(24, round(y))
 		var sb := _buttons[menu]
 		var vb := _buttons[menu + 1]
 		sb.size = Vector2(PixelFont.width(sb.text) + 22, 16)
@@ -425,7 +432,7 @@ func _draw() -> void:
 		PixelFont.draw_centered(self, vp.x * 0.5, my, msg, Color("ffd76a"), 1, Pal.INK)
 	# On an upright phone the logo fills the top, so the version moves to the bottom corner.
 	if not (Layout.portrait and _mode == "title"):
-		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.85 - NO SOFT LOCKS", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
+		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.86 - LIGHTER LOAD", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
 
 
 ## Every few seconds a sheen sweeps across the gold title.

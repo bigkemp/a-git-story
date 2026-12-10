@@ -97,8 +97,11 @@ func _draw() -> void:
 				PixelFont.draw_centered(self, vp.x * 0.5, y, l[0], Pal.GOLD, 1, Pal.INK)
 				y += 16
 			_:
-				PixelFont.draw_centered(self, vp.x * 0.5, y, l[0], Pal.PAPER, 1, Pal.INK)
-				y += 12
+				# Phones are narrow: a long line breaks at its dash (or between words).
+				for part in _fit(str(l[0]), vp.x - 8.0):
+					var fade := clampf((vp.y - 48.0 - y) / 16.0, 0.0, 1.0)   # not over the walkers
+					PixelFont.draw_centered(self, vp.x * 0.5, y, part, Color(Pal.PAPER, fade), 1, Color(Pal.INK, fade))
+					y += 12
 	if y < -20:
 		_t = 0.0
 	# The walk home along the bottom.
@@ -112,3 +115,23 @@ func _draw() -> void:
 	Sprites.draw_char(self, "FAM", "f%d" % (int(_t * 6.0) % 4), Vector2(x - 6, ground - 20 + round(sin(_t * 3.0) * 2.0)))
 	if _t > 2.0 and int(_t * 2.0) % 2 == 0:
 		PixelFont.draw_right(self, vp.x - 4, 4, "TAP TO CONTINUE", Pal.YELLOW, 1, Pal.INK)
+
+
+static func _fit(line: String, max_w: float) -> Array:
+	if PixelFont.width(line) <= max_w:
+		return [line]
+	if "  -  " in line:
+		var parts := line.split("  -  ", true, 1)
+		return _fit(parts[0], max_w) + _fit(parts[1], max_w)
+	var out: Array = []
+	var cur := ""
+	for word in line.split(" "):
+		var next := word if cur == "" else cur + " " + word
+		if PixelFont.width(next) > max_w and cur != "":
+			out.append(cur)
+			cur = word
+		else:
+			cur = next
+	if cur != "":
+		out.append(cur)
+	return out

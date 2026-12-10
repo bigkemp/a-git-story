@@ -562,9 +562,27 @@ func _draw_party(l: Dictionary, behind: bool) -> void:
 			Sprites.draw_char(self, "", pose, feet, face_left)
 		else:
 			Sprites.draw_char_robed(self, pose, feet, party[i][1], face_left)
-			if party.size() > 1:
-				var name := str(party[i][0]).to_upper().substr(0, 8)
-				var col: Color = party[i][1]
-				PixelFont.draw_outlined(self, Vector2(round(feet.x - PixelFont.width(name) * 0.5), round(feet.y) + 5 + (int(s[3]) % 3) * 9), name, col)
-		if party.size() > 1 and party[i][1] == null:
-			PixelFont.draw_outlined(self, Vector2(round(feet.x - PixelFont.width("YOU") * 0.5), round(feet.y) + 5), "YOU", Pal.WHITE)
+	if not behind and party.size() > 1:
+		_draw_name_tags(l, party, st)
+
+
+## Names under the wizards, each on the first row where it doesn't touch a neighbour's name.
+func _draw_name_tags(l: Dictionary, party: Array, st: Array) -> void:
+	var f: Vector2 = l.fire
+	var tags: Array = []   # [x, name, colour]
+	for i in party.size():
+		var x: float = f.x + (st[i][0] as Vector2).x
+		var name := "YOU" if party[i][1] == null else str(party[i][0]).to_upper().substr(0, 8)
+		tags.append([x, name, Pal.WHITE if party[i][1] == null else party[i][1]])
+	tags.sort_custom(func(a, b): return a[0] < b[0])
+	var rows: Array = []   # right edge of the last tag in each row
+	for t in tags:
+		var w := PixelFont.width(t[1])
+		var left: float = round(t[0] - w * 0.5)
+		var row := 0
+		while row < rows.size() and left < float(rows[row]) + 3.0:
+			row += 1
+		if row == rows.size():
+			rows.append(0.0)
+		rows[row] = left + w
+		PixelFont.draw_outlined(self, Vector2(left, round(float(l.ground)) + 5 + row * 9), t[1], t[2])

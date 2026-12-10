@@ -529,7 +529,7 @@ func _draw_output(panel: Rect2, bar: Rect2, input_y: float) -> void:
 
 func _draw_chips(panel: Rect2, bottom: float) -> float:
 	var cs := 1 if docked else 2
-	var tokens: Array = suggest()
+	var tokens: Array = suggest().duplicate()   # suggest() may hand back a read-only literal
 	tokens.append_array(["DEL", "KEYS", "RUN"])
 	var rows: Array = [[]]
 	var x := 0.0
