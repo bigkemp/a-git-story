@@ -208,6 +208,44 @@ func _draw_chains(a: float) -> void:
 		draw_rect(Rect2(ring.round(), Vector2(1, 1)), Color(Pal.INK, a))
 
 
+## Tall thin pieces are gates (walls that bar the way), not platforms.
+func _is_gate(r: Rect2) -> bool:
+	return r.size.y >= r.size.x * 2.5
+
+
+## An iron portcullis with stone jambs and a rune lintel in the piece's colour; a = how solid.
+func _draw_gate(r: Rect2, a: float) -> void:
+	var iron := Color("3a3a48")
+	var iron_l := Color("6a6a7a")
+	# Stone jambs either side and a lintel stone on top.
+	for jx in [r.position.x - 4, r.end.x]:
+		draw_rect(Rect2(jx - 1, r.position.y - 1, 6, r.size.y + 1), Color(Pal.INK, minf(1.0, a * 2.0)))
+		draw_rect(Rect2(jx, r.position.y, 4, r.size.y), Color(Color("4c4656"), minf(1.0, a * 2.0)))
+		for yy in range(int(r.position.y) + 5, int(r.end.y), 7):
+			draw_rect(Rect2(jx, yy, 4, 1), Color(Color("3a3442"), minf(1.0, a * 2.0)))
+	var lint := Rect2(r.position.x - 6, r.position.y - 6, r.size.x + 12, 6)
+	draw_rect(lint.grow(1), Color(Pal.INK, minf(1.0, a * 2.0)))
+	draw_rect(lint, Color(Color("5e586a"), minf(1.0, a * 2.0)))
+	var glow := 0.6 + 0.4 * sin(_time * 3.0)
+	draw_rect(Rect2(lint.get_center().x - 2, lint.position.y + 2, 5, 2), Color(color, glow * minf(1.0, a * 2.0)))
+	# Bars and cross rails.
+	var x := r.position.x + 1
+	while x < r.end.x - 1:
+		draw_rect(Rect2(x, r.position.y, 3, r.size.y), Color(Pal.INK, a))
+		draw_rect(Rect2(x + 1, r.position.y, 1, r.size.y - 3), Color(iron_l, a))
+		# Spiked tips at the bottom.
+		draw_rect(Rect2(x + 1, r.end.y - 3, 1, 3), Color(Color("c8c8d8"), a))
+		x += 5
+	var y := r.position.y + 6
+	while y < r.end.y - 6:
+		draw_rect(Rect2(r.position.x, y, r.size.x, 2), Color(Pal.INK, a))
+		draw_rect(Rect2(r.position.x, y, r.size.x, 1), Color(iron, a))
+		y += 12
+	# Rune light running down the bars, in the piece's colour.
+	var ry := r.position.y + fmod(_time * 30.0, r.size.y)
+	draw_rect(Rect2(r.position.x, ry, r.size.x, 2), Color(color, 0.35 * a))
+
+
 ## A glowing rune outline: corners and a sigil in the middle.
 func _rune(r: Rect2, c: Color) -> void:
 	var l := minf(4.0, r.size.x * 0.3)
@@ -222,6 +260,11 @@ func _rune(r: Rect2, c: Color) -> void:
 
 func _draw_block(r: Rect2, index: int, t: float) -> void:
 	var c := color
+	if _is_gate(r):
+		_draw_gate(r, 1.0)
+		if t < 0.25:
+			draw_rect(r, Color(1, 1, 1, (0.25 - t) * 3.0))
+		return
 	draw_rect(r, Pal.INK)
 	var inner := r.grow(-1)
 	draw_rect(inner, Pal.shade(c, 0.35))
@@ -287,6 +330,10 @@ func _draw_layer_ghost() -> void:
 	var a := 0.55 + 0.15 * sin(_time * 3.0)
 	var c := Color(color, a)
 	for r in rects:
+		if _is_gate(r):
+			# A raised gate: only its frame and a faint shimmer where the bars will drop.
+			_draw_gate(r, 0.28 + 0.08 * sin(_time * 3.0))
+			continue
 		var x := r.position.x
 		while x < r.end.x:
 			draw_rect(Rect2(x, r.position.y, 3, 1), c)

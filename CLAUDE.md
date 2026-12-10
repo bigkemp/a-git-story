@@ -152,3 +152,9 @@ portrait**, so check every UI change in both desktop and portrait.
   coords, left-aligned when wider than the close-up), git panel kept under the narrator on phones, hall name boards
   grow to fit, `Levels.CHAIN_WINS` results titles for 13-20, "main" flag moved off the GitHub house,
   untaught commands (rebase/rm/mv/show) no longer promise "a later level".
+- v0.91 new assets (P: "look at the house... scan and redesign"): goal house `decor._vault` = timber cottage (shingled
+  roof, chimney smoke, lantern, windows lit + door open + chest lid up once saved, carved signboard on the ridge);
+  GitHub = marble guild hall `decor._guild_hall`; flags = `_pennant` (rippling swallowtail), pushed commits =
+  `_commit_stone`; friends stand beside the house (`level` friends x, left side when the island is short);
+  tall pieces draw as iron portcullis gates (`CodePiece._is_gate/_draw_gate`); movers = log raft with a paper
+  commit tag / iron lift deck on chains, brass label plaques (`mover.gd`); ENTER >_ prompt on a slate.
