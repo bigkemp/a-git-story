@@ -28,6 +28,14 @@ func setup(rects: Array[Rect2], avoid: Array = []) -> void:
 	queue_redraw()
 
 
+## Cool stone: warm brown at the lit top shading to royal violet in the depths.
+const STONE_BASE := Color("2c2533")
+const BRICK_TOP := Color("40363f")
+const BRICK_DEEP := Color("1d1829")
+const MORTAR_TOP := Color("1f1822")
+const MORTAR_DEEP := Color("0e0b16")
+
+
 func _draw() -> void:
 	for r in islands:
 		_draw_island(r)
@@ -35,17 +43,20 @@ func _draw() -> void:
 
 func _draw_island(r: Rect2) -> void:
 	draw_rect(r.grow(1), Pal.INK)
-	draw_rect(r, Pal.STONE)
-	# Bricks: rows of 8px, staggered, darkening with depth.
+	draw_rect(r, STONE_BASE)
+	# Bricks: rows of 8px, staggered, darkening with depth into cool violet shadow.
 	var row := 0
 	var y := r.position.y + 5
 	while y < r.end.y:
 		var depth := clampf((y - r.position.y) / 90.0, 0.0, 1.0)
-		var face := Pal.STONE_HI.lerp(Pal.DARK, depth)
-		var line := Pal.SOIL.lerp(Pal.VOID, depth)
+		var face := BRICK_TOP.lerp(BRICK_DEEP, depth)
+		var line := MORTAR_TOP.lerp(MORTAR_DEEP, depth)
 		var h := minf(8.0, r.end.y - y)
 		draw_rect(Rect2(r.position.x, y, r.size.x, h), face)
 		draw_rect(Rect2(r.position.x, y, r.size.x, 1), line)
+		# Each brick's lower edge in shadow, so the courses read as bevelled blocks.
+		if h >= 6.0:
+			draw_rect(Rect2(r.position.x, y + h - 1, r.size.x, 1), face.darkened(0.18))
 		var x := r.position.x + (8.0 if row % 2 == 0 else 0.0)
 		while x < r.end.x:
 			draw_rect(Rect2(x, y, 1, h), line)
@@ -229,16 +240,25 @@ class PropLayer:
 					if fl > 0.6:
 						draw_rect(Rect2(at.x + 1, at.y - 14 - fh, 1, 1), Pal.YELLOW)
 				"banner":
+					# Cloth that ripples: folds of light and shade travel across it, the tails sway.
 					var sway := round(sin(_time * 1.6 + ph) * 1.0)
 					var col: Color = [Pal.RUST, Pal.NAVY, Color("6a4fc4"), Pal.MOSS_DARK][int(ph * 10.0) % 4]
 					draw_rect(Rect2(at.x - 2, at.y - 1, 14, 2), Pal.INK)
 					draw_rect(Rect2(at.x - 1, at.y - 1, 12, 1), Pal.GOLD)
 					draw_rect(Rect2(at.x - 1, at.y + 1, 12, 18), Pal.INK)
-					draw_rect(Rect2(at.x, at.y + 1, 10, 17), col)
-					draw_rect(Rect2(at.x + sway, at.y + 18, 4, 3), col)
-					draw_rect(Rect2(at.x + 6 + sway, at.y + 18, 4, 3), col)
+					for cx in 10:
+						var fold := sin(_time * 2.4 + ph + cx * 0.7)
+						var cc := col.lightened(0.14 * fold) if fold > 0.0 else col.darkened(-0.2 * fold)
+						draw_rect(Rect2(at.x + cx, at.y + 1, 1, 17), cc)
+					draw_rect(Rect2(at.x, at.y + 1, 10, 1), col.darkened(0.35))
+					draw_rect(Rect2(at.x - 1 + sway, at.y + 18, 5, 4), Pal.INK)
+					draw_rect(Rect2(at.x + 6 + sway, at.y + 18, 5, 4), Pal.INK)
+					draw_rect(Rect2(at.x + sway, at.y + 18, 4, 3), col.darkened(0.1))
+					draw_rect(Rect2(at.x + 6 + sway, at.y + 18, 4, 3), col.darkened(0.1))
+					draw_rect(Rect2(at.x + 2, at.y + 5, 6, 6), Pal.INK)
 					draw_rect(Rect2(at.x + 3, at.y + 6, 4, 4), Pal.GOLD)
 					draw_rect(Rect2(at.x + 4, at.y + 7, 2, 2), col.lightened(0.3))
+					draw_rect(Rect2(at.x + 3, at.y + 6, 1, 1), Color("fff2c0"))
 				"lantern":
 					var flick := 0.75 + 0.25 * sin(_time * 9.0 + ph) * sin(_time * 3.7 + ph * 2.0)
 					draw_rect(Rect2(at.x + 1, at.y - 14, 1, 14), Pal.INK)

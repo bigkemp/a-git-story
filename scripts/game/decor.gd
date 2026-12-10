@@ -28,7 +28,7 @@ func _draw() -> void:
 	var repo := level.repo
 	var def := level.def
 	_sign(Vector2(6, level.islands()[0].position.y), "~/hello-world")
-	if def.has("branch_board"):
+	if def.has("branch_board") and not _graph_joined():
 		_branch_board(def.branch_board)
 	for r in def.get("branch_clouds", []):
 		_branch_cloud(r)
@@ -155,8 +155,10 @@ func _friend(name: String, x: float) -> void:
 	var tag_y := ground - 28 + hop - (8.0 if name == "SAM" else 0.0)
 	# A small dark plate so the name reads against a roof or a sign behind it.
 	var tw := PixelFont.width(name)
-	draw_rect(Rect2(round(x - tw * 0.5) - 2, tag_y - 1, tw + 4, 9), Color(Pal.INK, 0.65))
-	PixelFont.draw_centered(self, x, tag_y, name, Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
+	# Keep the name tag on screen even when its owner stands at the edge of the view.
+	var tx := _clamp_to_view(x, tw * 0.5 + 4.0, 24.0)
+	draw_rect(Rect2(round(tx - tw * 0.5) - 2, tag_y - 1, tw + 4, 9), Color(Pal.INK, 0.65))
+	PixelFont.draw_centered(self, tx, tag_y, name, Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
 	if not reacting and _nearest_friend() == name and absf(level.player.position.x - x) < 44.0 and absf(level.player.position.y - ground) < 40.0:
 		_say_line(name, x, minf(tag_y, ground + hop - 36.0) - 4)
 	if reacting:
@@ -168,6 +170,18 @@ func _friend(name: String, x: float) -> void:
 		draw_rect(Rect2(x - 1, b.end.y, 3, 2), Pal.PAPER)
 		PixelFont.draw_centered(self, x + 1, b.position.y + 2, mark, Pal.ORANGE if _react == "ok" else Pal.NAVY)
 	def = def
+
+
+## A world x moved inside the camera's view, half_w pixels clear of either edge.
+## Only when x itself is no more than reach pixels outside the view.
+func _clamp_to_view(x: float, half_w: float, reach: float = INF) -> float:
+	var inv := get_viewport().get_canvas_transform().affine_inverse()
+	var vr := get_viewport_rect().size
+	var l := (inv * Vector2.ZERO).x
+	var r := (inv * Vector2(vr.x, 0)).x
+	if r - l < half_w * 2.0 or x < l - reach or x > r + reach:
+		return x
+	return clampf(x, l + half_w, r - half_w)
 
 
 ## The star at the house door: faint until every step is done, then bright and bobbing.
@@ -191,10 +205,24 @@ var _doc_lift := {}
 
 
 func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
-	var bob := round(sin(_time * 2.0 + at.x) * 1.0)
+	var bob: float = round(sin(_time * 2.0 + at.x) * 1.5) - 3.0
 	var lift: float = _doc_lift.get(f, 0.0)
-	draw_texture(Sprites.doc(), at + Vector2(-4, -11 + bob))
 	var state: String = repo.files.get(f, "gone")
+	if state != "gone":
+		# The scroll floats over the ground with a warm arcane glow and a shadow under it.
+		var gc := Color("ffb84d") if state in ["modified", "untracked", "conflict"] else Color("38bdf8") if state == "staged" else Color("ffd76a")
+		var pulse := 0.6 + 0.4 * sin(_time * 3.0 + at.x)
+		var cen := at + Vector2(0, -6 + bob)
+		_disc(cen, 9, Color(gc, 0.06 * pulse))
+		_disc(cen, 6, Color(gc, 0.1 * pulse))
+		_disc(cen, 4, Color(gc, 0.12 * pulse))
+		var sw: float = 5.0 - bob * 0.5
+		draw_rect(Rect2(at.x - sw, at.y - 1, sw * 2 + 1, 1), Color(0, 0, 0, 0.35))
+		# A mote circling it.
+		var ang := _time * 2.2 + at.x
+		var mp := cen + Vector2(cos(ang) * 8.0, sin(ang) * 4.0)
+		draw_rect(Rect2(mp.round(), Vector2.ONE), Color(gc.lightened(0.4), 0.8))
+	draw_texture(Sprites.doc(), at + Vector2(-4, -11 + bob))
 	var c := Pal.PAPER_SHADE
 	var tag := ""
 	if state == "gone":
@@ -221,8 +249,11 @@ func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
 				tag = "*"
 	PixelFont.draw_centered(self, at.x, at.y - 24 - lift + bob, f, c, 1, Pal.INK)
 	if tag != "":
-		draw_rect(Rect2(at + Vector2(3, -14 + bob), Vector2(7, 9)), Pal.INK)
-		PixelFont.draw(self, at + Vector2(4, -13 + bob), tag, c)
+		var tb := Rect2(at + Vector2(4, -15 + bob), Vector2(7, 9))
+		draw_rect(tb.grow(1), Pal.INK)
+		draw_rect(tb, c.darkened(0.55))
+		draw_rect(Rect2(tb.position, Vector2(tb.size.x, 1)), c.darkened(0.2))
+		PixelFont.draw(self, tb.position + Vector2(1, 1), tag, c.lightened(0.3))
 
 
 func _sign(at: Vector2, text: String) -> void:
@@ -425,14 +456,101 @@ func _station_marker() -> void:
 	PixelFont.draw_centered(self, tip.x, tip.y - 20, "TYPE HERE", Pal.GREEN, 1, Pal.INK)
 
 
+## A framed slate panel with a copper border and corner studs, shared by the world's git boards.
+func _slate(r: Rect2) -> void:
+	r.position = r.position.round()
+	draw_rect(Rect2(r.position + Vector2(1, 2), r.size), Color(Pal.INK, 0.6))
+	draw_rect(r.grow(1), Color("0d0a14"))
+	draw_rect(r, Color("1c1830", 0.9))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color("c9a25a"))
+	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Color("6a4a2a"))
+	draw_rect(Rect2(r.position.x, r.position.y + 1, 1, r.size.y - 2), Color("8a6a3a"))
+	draw_rect(Rect2(r.end.x - 1, r.position.y + 1, 1, r.size.y - 2), Color("6a4a2a"))
+	for c in [r.position, Vector2(r.end.x - 2, r.position.y), Vector2(r.position.x, r.end.y - 2), r.end - Vector2(2, 2)]:
+		draw_rect(Rect2(c, Vector2(2, 2)), Color("e0b15a"))
+
+
+## The branch board sits right next to the commit chain in some chapters: then both share one panel.
+func _graph_joined() -> bool:
+	var def := level.def
+	return def.has("branch_board") and (def.branch_board as Vector2).distance_to(def.repo_chain) < 90.0
+
+
+## The commit graph: round commit nodes on a line in the branch's colour, a glowing HEAD badge on
+## the newest one (with a dot when there is unsaved work), and, where the chapter has branches,
+## the branch list beside it in the same panel.
 func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
-	PixelFont.draw_centered(self, at.x, at.y - 2, label, Color(Pal.DUSK, 0.8))
+	var repo := level.repo
+	var on_main := repo.head == GitRepo.BRANCH or repo.branches.size() <= 1
+	var line_col := Color("4ade80") if on_main else Color("ffb84d")
+	var names: Array = repo.branches.keys() if _graph_joined() else []
+	var list_w := 0.0
+	for n in names:
+		list_w = maxf(list_w, PixelFont.width("* " + str(n)))
+	if not names.is_empty():
+		list_w = maxf(list_w, PixelFont.width("BRANCHES")) + 10.0
+	var rows := 1 + names.size() + (1 if repo.merging() and not names.is_empty() else 0)
+	var gw := maxf(54.0, PixelFont.width(label) + 8.0)
+	var h := maxf(14.0 + 3 * 13.0, 14.0 + rows * 9.0)
+	# On an upright phone the view is narrow: the branch list goes under the commits instead.
+	var stacked := Layout.portrait and not names.is_empty()
+	var panel := Rect2(at.x - 10, at.y - 6, gw + list_w, h)
+	if stacked:
+		# One row of commits beside the label, then the branch list.
+		var row_w := PixelFont.width(label) + 8.0 + 3 * 12.0 + PixelFont.width("HEAD") + 16.0
+		panel = Rect2(at.x - 10, at.y - 10, maxf(row_w, list_w + 6.0), 16.0 + rows * 9.0 + 6.0)
+	_slate(panel)
+	PixelFont.draw(self, panel.position + Vector2(5, 3), label, line_col)
+	var dirty := false
+	for f in repo.files:
+		if str(repo.files[f]) != "committed":
+			dirty = true
+	var nx := panel.position.x + 9
+	var head_i := clampi(count - 1, 0, 2)
 	for i in 3:
-		var p := at + Vector2(0, 12 + i * 14)
-		if i < 2:
-			draw_rect(Rect2(p.x, p.y + 4, 1, 10), Pal.SOIL)
-		draw_rect(Rect2(p - Vector2(3, 0), Vector2(7, 7)), Pal.INK)
-		draw_rect(Rect2(p - Vector2(2, -1), Vector2(5, 5)), color if i < count else Pal.DARK)
+		var p := Vector2(nx, panel.position.y + 18 + i * 12)
+		if stacked:
+			p = Vector2(panel.position.x + PixelFont.width(label) + 13 + i * 12, panel.position.y + 7)
+			if i < 2:
+				draw_rect(Rect2(p.x + 3, p.y, 9, 1), line_col if i + 1 < count else Color(line_col, 0.25))
+		elif i < 2:
+			draw_rect(Rect2(p.x - 0.0, p.y + 3, 1, 9), line_col if i + 1 < count else Color(line_col, 0.25))
+		_disc(p, 4, Color("0d0a14"))
+		if i < count:
+			_disc(p, 3, line_col.darkened(0.25))
+			_disc(p, 2, line_col)
+			draw_rect(Rect2(p.x - 1, p.y - 2, 1, 1), Color(1, 1, 1, 0.7))
+		else:
+			_disc(p, 3, Color("3a3456"))
+			_disc(p, 2, Color("1c1830"))
+		if i == head_i and repo.initialized:
+			var pulse := 0.5 + 0.5 * sin(_time * 3.0)
+			var b := Rect2(p.x + 7, p.y - 4, PixelFont.width("HEAD") + 4, 9)
+			if stacked:
+				b.position.x = panel.position.x + PixelFont.width(label) + 13 + 2 * 12 + 7
+			draw_rect(b.grow(1), Color(Color("38bdf8"), 0.25 + 0.2 * pulse))
+			draw_rect(b, Color("0e3a52"))
+			PixelFont.draw(self, b.position + Vector2(2, 1), "HEAD", Color("bdeeff"))
+			if dirty:
+				_disc(Vector2(b.end.x + 4, p.y), 2, Color("ffb84d"))
+	if not names.is_empty():
+		var lx := panel.position.x + gw
+		var ly := panel.position.y + 3
+		if stacked:
+			lx = panel.position.x + 5
+			ly = panel.position.y + 17
+			draw_rect(Rect2(panel.position.x + 3, ly - 3, panel.size.x - 6, 1), Color("3a3456"))
+		else:
+			draw_rect(Rect2(lx - 4, panel.position.y + 3, 1, panel.size.y - 6), Color("3a3456"))
+		PixelFont.draw(self, Vector2(lx, ly), "BRANCHES", Pal.DUSK)
+		var y := ly + 10
+		for n in names:
+			var cur: bool = n == repo.head
+			var nc := (Color("4ade80") if str(n) == GitRepo.BRANCH else Color("ffb84d")) if cur else Pal.PAPER_SHADE
+			PixelFont.draw(self, Vector2(lx, y), ("* " if cur else "  ") + str(n), nc)
+			y += 9
+		if repo.merging():
+			PixelFont.draw(self, Vector2(lx, y), "MERGING", Pal.RED)
 
 
 ## Level 1's goal: a stone vault for the local repository, lit once a commit is saved.
@@ -514,10 +632,8 @@ func _branch_board(at: Vector2) -> void:
 	var w := 66.0
 	for n in names:
 		w = maxf(w, PixelFont.width("* " + str(n)) + 10)
-	var board := Rect2(at, Vector2(w, 14 + names.size() * 9))
-	draw_rect(Rect2(board.position + Vector2(0, 2), board.size), Pal.INK)
-	draw_rect(board.grow(1), Pal.INK)
-	draw_rect(board, Color(Pal.SOIL, 0.9))
+	var board := Rect2(at, Vector2(w, 14 + names.size() * 9 + (10 if repo.merging() else 0)))
+	_slate(board)
 	PixelFont.draw(self, board.position + Vector2(5, 3), "BRANCHES", Pal.DUSK)
 	var y := board.position.y + 13
 	for n in names:

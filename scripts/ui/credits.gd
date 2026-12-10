@@ -91,8 +91,12 @@ func _draw() -> void:
 	for l in LINES:
 		match l[1]:
 			"title":
-				PixelFont.draw_title(self, vp.x * 0.5, y, l[0], Pal.WHITE, Pal.GOLD, 3 if Layout.portrait else 4)
-				y += 40
+				# The same carved red block logo as the title screen, two words stacked.
+				var c := 5 if Layout.portrait else 6
+				for i in 2:
+					var word: String = ["A GIT", "STORY"][i]
+					BlockLogo.draw(self, word, Vector2(round(vp.x * 0.5 - BlockLogo.width(word, c) * 0.5), y + i * (5 * c + 8)), c, _t - i * 0.25, i * 3)
+				y += 2 * (5 * c + 8) + 14
 			"head":
 				PixelFont.draw_centered(self, vp.x * 0.5, y, l[0], Pal.GOLD, 1, Pal.INK)
 				y += 16

@@ -25,6 +25,9 @@ const SLIT := Color("6e1420")
 const DEPTH := Color("4a0f22")
 const DEPTH_HI := Color("6b1830")
 const INK := Color("12060e")
+const GRAIN := Color("c0342a")
+const FLECK := Color("e04a38")
+const RIM := Color("ffc070")
 ## Each letter leans a little (pixels of shift per cell row) and sits a little up or down.
 const LEAN := [1, -1, 0, 1, -1, 1, 0, -1]
 const HOP := [0, -2, 1, -1, 2, 0, -2, 1]
@@ -81,8 +84,20 @@ static func draw(ci: CanvasItem, word: String, at: Vector2, c: int, t: float = 0
 								_quad(ci, Rect2(cell.position, Vector2(c, maxi(1, c / 4))), k, mid, FACE_HI)
 							if not left:
 								_quad(ci, Rect2(cell.position, Vector2(1, c)), k, mid, FACE_HI)
+							var right := q < row.length() - 1 and row[q + 1] == "#"
 							if not below:
 								_quad(ci, Rect2(cell.position.x, cell.end.y - maxi(1, c / 5), c, maxi(1, c / 5)), k, mid, FACE_LO)
+							if not right:
+								_quad(ci, Rect2(cell.end.x - 1, cell.position.y, 1, c), k, mid, FACE_LO)
+							# Carved grain: a few darker chips and pale flecks in every block.
+							var hsh := (int(o.x) * 31 + r * 17 + q * 13) % 97
+							for gi in 2:
+								var gx := (hsh * (gi + 3) + gi * 7) % maxi(1, c - 2) + 1
+								var gy := (hsh * (gi + 5) + gi * 11) % maxi(1, c - 2) + 1
+								_quad(ci, Rect2(cell.position + Vector2(gx, gy), Vector2(1 + (gi % 2), 1)), k, mid, GRAIN if gi == 0 else FLECK)
+							# Warm rim light: a gold top edge on the top of each letter.
+							if not above:
+								_quad(ci, Rect2(cell.position + Vector2(1, 0), Vector2(c - 2, 1)), k, mid, RIM)
 							# The carved slit between the second and third rows.
 							if r == 2 and above:
 								_quad(ci, Rect2(cell.position.x, cell.position.y, c, 1), k, mid, SLIT)

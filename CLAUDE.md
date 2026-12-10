@@ -85,6 +85,19 @@ portrait**, so check every UI change in both desktop and portrait.
 - Ch5: friends listed as [name, x, branch] (`decor._companion`) wait faded with their branch name
   until it's merged into main, then join and follow your trail (`_trail`, spaced 4 px).
 
+## Visual pass (v0.88)
+
+- Chapter select = tavern quest board (`title_screen._draw_board/_draw_card`, `PixelButton.card`); locked = tied cord + padlock.
+- Title: `BlockLogo` grain + gold rim, subtitle `_ribbon`, `campfire._draw_origin` (runestone sigil), `_draw_push` path
+  stones lit by story progress, `_draw_clouds`; flat menu cursor is a HEAD node (`PixelButton._head`); CONTINUE's
+  chapter name sits in a multi-line sub-card (`flat_sub` with `\n`, `flat_height`).
+- HUD: 9x8 hearts with flash/shake, idle hint in a quest pill, keycap footer (`hud._draw_keys`), obsidian+copper
+  `_panel`, status badges, branch tint off main (`_draw_branch_tint`). World: `decor._repo_chain` = one git graph
+  panel (stacks in portrait), `_slate` panel, name tags clamped (`_clamp_to_view`), glowing floating file scrolls,
+  brass label plaques + drawbridge chains on file bridges (`CodePiece._plaque/_draw_chains`, `chained`), cooler
+  bevelled bricks and rippling banners (`terrain.gd`), staff crystal light (`player._draw`). Journal map on parchment.
+- Capture -20 = title with a save at ch6 + the board.
+
 ## Multiplayer
 
 - Up to 10 players, Race (everyone plays their own copy, rivals as coloured shadows) or Co-op

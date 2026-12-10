@@ -214,6 +214,18 @@ func _run() -> void:
 			await wait(0.2)
 		get_tree().quit()
 		return
+	if only == -20:
+		# Title with a save part-way through the story: CONTINUE card, lit path stones.
+		for i in range(1, 6):
+			Save.record(i, 3, "")
+		main.show_title()
+		await wait(1.0)
+		await shot("T_title_continue")
+		(main._screen as TitleScreen)._show_levels()
+		await wait(0.5)
+		await shot("T_board_progress")
+		get_tree().quit()
+		return
 	if only == -14:
 		main.show_title()
 		await wait(1.0)

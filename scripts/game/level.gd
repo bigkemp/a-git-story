@@ -1053,6 +1053,7 @@ func _refresh_file_bridge(fb: Dictionary, animate: bool) -> void:
 		var piece := CodePiece.new()
 		var rr: Array[Rect2] = [Rect2(fb.x, y_of.call(h), fb.w, 8)]
 		piece.setup(rr, c, "bridge")
+		piece.chained = true
 		piece.block_placed.connect(func(at): fx.burst(at, c, 6))
 		add_child(piece)
 		nodes.append(piece)
