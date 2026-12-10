@@ -202,13 +202,18 @@ html, body { margin: 0; padding: 0; height: 100%; background: #120e28; color: #e
 	}
 	requestAnimationFrame(frame);
 
-	// The engine and game data ship as base64 text (the host serves only plain web file types and
-	// caps files at 32 MB); the engine is also gzipped. Download with progress, then unpack.
+	// The engine and game data download with one progress bar. PACK 'gz' (GitHub Pages): both
+	// gzipped (38 MB engine -> 10 MB), unpacked here. PACK 'txt' (hosts that serve only plain web
+	// file types, 32 MB cap): base64 text, the engine also gzipped.
 	const realFetch = window.fetch.bind(window);
-	const SIZES = { 'index.wasm.txt': 13445732, 'index.pck.txt': 26674732 }, GOT = {};
+	const PACK = 'gz', TXT = PACK === 'txt';
+	const WASM = TXT ? 'index.wasm.txt' : 'index.wasm.gz', PCK = TXT ? 'index.pck.txt' : 'index.pck.gz';
+	const SIZES = {}, GOT = {};
+	SIZES[WASM] = 10084297; SIZES[PCK] = 2063517;
 	let UNPACKED = 0;
 	async function unpack(name, gz, type, label) {
-		const r = await realFetch(name + '?v=1796744619', { cache: 'no-store' });
+		// The build id in the address busts old copies, so the browser may keep this one.
+		const r = await realFetch(name + '?v=1796908339');
 		if (!r.ok) { throw new Error(name + ': HTTP ' + r.status); }
 		const reader = r.body.getReader(), chunks = [];
 		for (;;) {
@@ -218,24 +223,31 @@ html, body { margin: 0; padding: 0; height: 100%; background: #120e28; color: #e
 			// Both files download at once: one bar from the bytes of both, so it never jumps about.
 			const got = Object.values(GOT).reduce((a, b) => a + b, 0);
 			const all = Object.values(SIZES).reduce((a, b) => a + b, 0);
-			window.bootStep('pages ' + (got / 1048576).toFixed(1) + ' / ' + (all / 1048576).toFixed(1) + ' mb', Math.min(1, got / all) * 0.86);
+			window.bootStep('pages ' + (Math.min(got, all) / 1048576).toFixed(1) + ' / ' + (all / 1048576).toFixed(1) + ' mb', Math.min(1, got / all) * 0.86);
 		}
 		UNPACKED++;
 		window.bootStep(UNPACKED < 2 ? 'gathering the pages' : 'unpacking the spellbook', null);
 		if (UNPACKED >= 2) { window.bootProgress.cap = Math.max(window.bootProgress.cap, 0.92); }
-		const txt = new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
-		const bin = atob(txt.trim()), bytes = new Uint8Array(bin.length);
-		for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-		let body = new Blob([bytes]).stream();
-		if (gz) body = body.pipeThrough(new DecompressionStream('gzip'));
+		let body;
+		if (TXT) {
+			const txt = new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+			const bin = atob(txt.trim()), bytes = new Uint8Array(bin.length);
+			for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+			body = new Blob([bytes]).stream();
+			if (gz) body = body.pipeThrough(new DecompressionStream('gzip'));
+		} else {
+			// Unpack unless the server already did (some send .gz with Content-Encoding: gzip).
+			const blob = new Blob(chunks), head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+			body = (head[0] === 0x1f && head[1] === 0x8b) ? blob.stream().pipeThrough(new DecompressionStream('gzip')) : blob;
+		}
 		line(label + ' ok', 'ok');
 		if (UNPACKED >= 2) { window.bootStep('waking the chronicler', null); window.bootProgress.cap = Math.max(window.bootProgress.cap, 0.97); }
 		return new Response(body, { status: 200, headers: { 'Content-Type': type } });
 	}
 	window.fetch = function (input, init) {
 		const url = (typeof input === 'string' ? input : (input && input.url) || '').split('?')[0];
-		if (url.endsWith('index.wasm')) return unpack('index.wasm.txt', true, 'application/wasm', 'engine');
-		if (url.endsWith('index.pck')) return unpack('index.pck.txt', false, 'application/octet-stream', 'game data');
+		if (url.endsWith('index.wasm')) return unpack(WASM, true, 'application/wasm', 'engine');
+		if (url.endsWith('index.pck')) return unpack(PCK, false, 'application/octet-stream', 'game data');
 		return realFetch(input, init);
 	};
 
@@ -484,7 +496,7 @@ window.gitStoryRoom = {state: 'none', joined: false, err: '', why: '', backend: 
 <script src="index.js"></script>
 <script>
 {
-	const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":20006048,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":2516164,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 	const engine = new Engine(GODOT_CONFIG);
 	const missing = Engine.getMissingFeatures({ threads: false });
 	if (missing.length) {
