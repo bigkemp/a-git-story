@@ -327,64 +327,74 @@ func _step_pips(station: int, at: Vector2, _arrow_up: bool) -> void:
 ## The >_ post: a weathered rune headstone. An arched slab with a carved border on a stone footing,
 ## moss at its foot, a crack, and the >_ rune cut into its face, glowing green from inside.
 func _tombstone(at: Vector2, pulse: float) -> void:
+	# A carved waystone: a standing stone with a chipped, uneven top, runes cut down its edges that
+	# glow with the spell, a sunken panel holding the >_ sigil, and a cairn of stones at its foot.
 	var x: float = roundf(at.x)
 	var g := at.y
-	# Footing slab.
-	var foot := Rect2(x - 9, g - 3, 19, 3)
-	draw_rect(foot.grow(1), Pal.INK)
-	draw_rect(foot, Pal.STONE_HI)
-	draw_rect(Rect2(foot.position, Vector2(foot.size.x, 1)), Pal.STONE_TOP)
-	# The slab: 15 wide, 21 tall, its top a rounded arch. Rows are [inset, width] from the top.
-	var w := 15
-	var h := 21
-	var left := x - 7
-	var top := g - 3 - h
-	var arch := [5, 3, 2, 1, 1, 0]
-	var lit := Color("6a625a")
-	var face := Color("57504a")
-	var shade := Color("3e3833")
+	var top := g - 25
+	# Half-widths left and right for each row, top to bottom: a slightly lopsided menhir.
+	var rows := [[2, 3], [4, 5], [5, 6], [6, 7], [7, 7], [7, 8], [7, 8]]
+	var h := 22
+	var lit := Color("767080")
+	var face := Color("5a5462")
+	var shade := Color("3c3846")
+	var deep := Color("2a2632")
 	for row in h:
-		var inset: int = arch[row] if row < arch.size() else 0
+		var hw: Array = rows[row] if row < rows.size() else [7, 8]
+		var l: float = x - hw[0]
+		var r: float = x + hw[1]
 		var y := top + row
-		# Ink outline around each row, then the stone with a lit left side and a shaded right side.
-		draw_rect(Rect2(left + inset - 1, y - (1 if row == 0 else 0), w - inset * 2 + 2, 1 + (1 if row == 0 else 0)), Pal.INK)
-		draw_rect(Rect2(left + inset, y, w - inset * 2, 1), face)
-		draw_rect(Rect2(left + inset, y, 2, 1), lit)
-		draw_rect(Rect2(left + w - inset - 3, y, 3, 1), shade)
-	draw_rect(Rect2(left + 5, top, w - 10, 1), Color("7a726a"))
-	# Carved border inset two pixels, following the arch.
-	var bc := Color("443e39")
-	for row in range(2, h - 2):
-		var inset2: int = (arch[row] if row < arch.size() else 0) + 2
-		if row == 2 or (row < arch.size() + 2 and inset2 > (arch[row - 1] if row - 1 < arch.size() else 0) + 2):
-			draw_rect(Rect2(left + inset2, top + row, w - inset2 * 2, 1), bc)
-		draw_rect(Rect2(left + inset2, top + row, 1, 1), bc)
-		draw_rect(Rect2(left + w - inset2 - 1, top + row, 1, 1), Color("6a625a"))
-	draw_rect(Rect2(left + 2, top + h - 3, w - 4, 1), Color("6a625a"))
-	# The glowing rune: a soft bloom, then ">" and a blinking "_" cut into the face.
+		draw_rect(Rect2(l - 1, y - (1 if row == 0 else 0), r - l + 3, 1 + (1 if row == 0 else 0)), Pal.INK)
+		draw_rect(Rect2(l, y, r - l + 1, 1), face)
+		draw_rect(Rect2(l, y, 2, 1), lit)
+		draw_rect(Rect2(r - 2, y, 3, 1), shade)
+	# Strata lines across the stone.
+	for sy in [top + 4, top + 19]:
+		draw_rect(Rect2(x - 5, sy, 4, 1), shade)
+		draw_rect(Rect2(x + 2, sy + 1, 4, 1), shade)
+	# Sunken panel with the sigil.
+	var panel := Rect2(x - 4, top + 6, 9, 9)
+	draw_rect(panel, deep)
+	draw_rect(Rect2(panel.position.x, panel.end.y, panel.size.x, 1), lit)
+	draw_rect(Rect2(panel.end.x, panel.position.y, 1, panel.size.y), lit)
 	var rune := Color(Pal.GREEN, 0.75 + 0.25 * pulse)
-	var cx := left + 4
-	var cy := top + 6
-	draw_rect(Rect2(cx - 1, cy - 1, 9, 9), Color(Pal.GREEN, 0.10 + 0.08 * pulse))
+	draw_rect(panel.grow(2), Color(Pal.GREEN, 0.06 + 0.06 * pulse))
+	var cx := panel.position.x + 1
+	var cy := panel.position.y + 1
 	for i in 3:
 		draw_rect(Rect2(cx + i, cy + i, 1, 1), rune)
 		draw_rect(Rect2(cx + i, cy + 4 - i, 1, 1), rune)
 	if int(_time * 2.0) % 2 == 0:
-		draw_rect(Rect2(cx + 4, cy + 5, 4, 1), rune)
-	# Two short carved lines under the rune, like an epitaph worn smooth.
-	draw_rect(Rect2(left + 4, top + 14, 7, 1), bc)
-	draw_rect(Rect2(left + 5, top + 16, 5, 1), bc)
-	# A crack from the shoulder and a chipped corner.
-	draw_rect(Rect2(left + w - 4, top + 3, 1, 2), Pal.INK)
-	draw_rect(Rect2(left + w - 5, top + 5, 1, 2), Pal.INK)
-	draw_rect(Rect2(left + w - 4, top + 7, 1, 1), Pal.INK)
-	draw_rect(Rect2(left + w - 2, g - 6, 1, 2), shade)
-	# Moss and grass at its foot.
-	draw_rect(Rect2(left, g - 5, 4, 2), Pal.MOSS_DARK)
-	draw_rect(Rect2(left, g - 7, 2, 2), Pal.MOSS)
-	draw_rect(Rect2(left + w - 4, g - 4, 3, 1), Pal.MOSS_DARK)
-	draw_rect(Rect2(left - 2, g - 3, 1, 3), Pal.LEAF)
-	draw_rect(Rect2(left + w + 1, g - 4, 1, 4), Pal.MOSS)
+		draw_rect(Rect2(cx + 4, cy + 5, 3, 1), rune)
+	# Runes carved down both edges, lighting one after another.
+	var glyphs := [[0, 0, 1, 3], [0, 1, 2, 1], [1, 0, 1, 2], [0, 2, 2, 1]]
+	for i in 4:
+		var on := fposmod(_time * 1.5 - i * 0.35, 4.0) < 1.2
+		var gc := Color(Pal.GREEN, 0.4 + 0.5 * pulse) if on else deep
+		var gl: Array = glyphs[i]
+		draw_rect(Rect2(x - 6 + gl[0], top + 6 + i * 4 + gl[1], gl[2], gl[3]), gc)
+		draw_rect(Rect2(x + 6 - gl[0], top + 6 + i * 4 + gl[1], gl[2], gl[3]), gc)
+	# Chips and a crack.
+	draw_rect(Rect2(x + 5, top + 2, 1, 2), Pal.INK)
+	draw_rect(Rect2(x + 4, top + 4, 1, 2), Pal.INK)
+	draw_rect(Rect2(x - 3, top + 1, 1, 1), lit)
+	# Cairn: three rough stones at the foot, one with a small green crystal.
+	var cairn := [[x - 10, 4, 3], [x + 8, 4, 3], [x - 7, 3, 2]]
+	for c in cairn:
+		var cr := Rect2(c[0], g - c[2], c[1], c[2])
+		draw_rect(cr.grow(1), Pal.INK)
+		draw_rect(cr, Color("4c4656"))
+		draw_rect(Rect2(cr.position, Vector2(cr.size.x, 1)), Color("6a6478"))
+	draw_rect(Rect2(x + 9, g - 6, 1, 3), Color(Pal.GREEN, 0.6 + 0.4 * pulse))
+	draw_rect(Rect2(x + 10, g - 5, 1, 2), Color(Pal.GREEN.darkened(0.3), 0.8))
+	draw_rect(Rect2(x - 8, g - 3, 17, 3), Color("3a3442"))
+	draw_rect(Rect2(x - 8, g - 3, 17, 1), Color("4c4656"))
+	# Moss and grass.
+	draw_rect(Rect2(x - 7, g - 5, 3, 2), Pal.MOSS_DARK)
+	draw_rect(Rect2(x - 7, g - 7, 2, 2), Pal.MOSS)
+	draw_rect(Rect2(x + 5, top + 1, 2, 1), Pal.MOSS)
+	draw_rect(Rect2(x - 11, g - 4, 1, 4), Pal.LEAF)
+	draw_rect(Rect2(x + 12, g - 3, 1, 3), Pal.MOSS)
 
 
 ## (Unused since P preferred the tombstone.) A carved wooden lectern on a stone plinth with the spell book lying open on it,

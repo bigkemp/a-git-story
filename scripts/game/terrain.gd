@@ -240,25 +240,7 @@ class PropLayer:
 					if fl > 0.6:
 						draw_rect(Rect2(at.x + 1, at.y - 14 - fh, 1, 1), Pal.YELLOW)
 				"banner":
-					# Cloth that ripples: folds of light and shade travel across it, the tails sway.
-					var sway := round(sin(_time * 1.6 + ph) * 1.0)
-					var col: Color = [Pal.RUST, Pal.NAVY, Color("6a4fc4"), Pal.MOSS_DARK][int(ph * 10.0) % 4]
-					draw_rect(Rect2(at.x - 2, at.y - 1, 14, 2), Pal.INK)
-					draw_rect(Rect2(at.x - 1, at.y - 1, 12, 1), Pal.GOLD)
-					draw_rect(Rect2(at.x - 1, at.y + 1, 12, 18), Pal.INK)
-					for cx in 10:
-						var fold := sin(_time * 2.4 + ph + cx * 0.7)
-						var cc := col.lightened(0.14 * fold) if fold > 0.0 else col.darkened(-0.2 * fold)
-						draw_rect(Rect2(at.x + cx, at.y + 1, 1, 17), cc)
-					draw_rect(Rect2(at.x, at.y + 1, 10, 1), col.darkened(0.35))
-					draw_rect(Rect2(at.x - 1 + sway, at.y + 18, 5, 4), Pal.INK)
-					draw_rect(Rect2(at.x + 6 + sway, at.y + 18, 5, 4), Pal.INK)
-					draw_rect(Rect2(at.x + sway, at.y + 18, 4, 3), col.darkened(0.1))
-					draw_rect(Rect2(at.x + 6 + sway, at.y + 18, 4, 3), col.darkened(0.1))
-					draw_rect(Rect2(at.x + 2, at.y + 5, 6, 6), Pal.INK)
-					draw_rect(Rect2(at.x + 3, at.y + 6, 4, 4), Pal.GOLD)
-					draw_rect(Rect2(at.x + 4, at.y + 7, 2, 2), col.lightened(0.3))
-					draw_rect(Rect2(at.x + 3, at.y + 6, 1, 1), Color("fff2c0"))
+					_banner(at, ph)
 				"lantern":
 					var flick := 0.75 + 0.25 * sin(_time * 9.0 + ph) * sin(_time * 3.7 + ph * 2.0)
 					draw_rect(Rect2(at.x + 1, at.y - 14, 1, 14), Pal.INK)
@@ -268,3 +250,73 @@ class PropLayer:
 					draw_rect(Rect2(glow - Vector2(3, 3), Vector2(7, 7)), Color(Pal.GOLD, 0.14 * flick))
 					draw_rect(Rect2(glow - Vector2(2, 2), Vector2(5, 5)), Pal.INK)
 					draw_rect(Rect2(glow - Vector2(1, 1), Vector2(3, 3)), Color(Pal.YELLOW, flick))
+
+
+	## A heraldic wall banner: an iron rod with gold finials, cloth that ripples, gold trim, a pointed
+	## tail with a tassel, and one of four emblems (tower, key, branch fork, star) stitched in gold.
+	func _banner(at: Vector2, ph: float) -> void:
+		var kind := int(ph * 10.0) % 4
+		var col: Color = [Pal.RUST, Pal.NAVY, Color("6a4fc4"), Pal.MOSS_DARK][kind]
+		var gold := Color("e0b15a")
+		var gold_l := Color("ffd76a")
+		var sway := round(sin(_time * 1.6 + ph) * 1.0)
+		# Rod and finials.
+		draw_rect(Rect2(at.x - 3, at.y - 2, 16, 3), Pal.INK)
+		draw_rect(Rect2(at.x - 2, at.y - 1, 14, 1), Color("3a3a48"))
+		for fx in [at.x - 4, at.x + 12]:
+			draw_rect(Rect2(fx, at.y - 2, 3, 3), Pal.INK)
+			draw_rect(Rect2(fx + 1, at.y - 1, 1, 1), gold_l)
+		# Cloth: 12 wide, 18 tall, then a point; each column shaded by the fold passing over it.
+		var w := 12
+		for cx in w:
+			var fold := sin(_time * 2.4 + ph + cx * 0.6)
+			var cc := col.lightened(0.16 * fold) if fold > 0.0 else col.darkened(-0.22 * fold)
+			var tail := 4 - absi(cx - 5) if cx <= 5 else 4 - absi(cx - 6)
+			var hgt := 18 + maxi(0, tail)
+			var off: float = sway * (float(cx) / w)
+			draw_rect(Rect2(at.x + cx - 1, at.y, 1, hgt + 1 + off), Pal.INK)
+			draw_rect(Rect2(at.x + cx - 1, at.y + 1, 1, hgt - 1 + off), cc)
+			# Gold edge stitching down both sides and along the point.
+			if cx == 1 or cx == w - 2:
+				draw_rect(Rect2(at.x + cx - 1, at.y + 2, 1, hgt - 3 + off), Color(gold, 0.85))
+			draw_rect(Rect2(at.x + cx - 1, at.y + hgt - 2 + off, 1, 1), Color(gold, 0.85))
+		draw_rect(Rect2(at.x - 2, at.y + 1, 1, 18), Pal.INK)
+		draw_rect(Rect2(at.x + w - 1, at.y + 1, 1, 18), Pal.INK)
+		draw_rect(Rect2(at.x, at.y + 1, w - 2, 1), col.darkened(0.35))
+		# Tassel under the point.
+		var tp := Vector2(at.x + 5 + sway, at.y + 23)
+		draw_rect(Rect2(tp.x - 1, tp.y, 3, 4), Pal.INK)
+		draw_rect(Rect2(tp.x, tp.y, 1, 3), gold)
+		# Emblem.
+		var e := Vector2(at.x + 2, at.y + 5)
+		var ec := gold_l
+		match kind:
+			0:
+				# Tower.
+				draw_rect(Rect2(e.x + 1, e.y + 2, 5, 6), ec)
+				for i in 3:
+					draw_rect(Rect2(e.x + 1 + i * 2, e.y, 1, 2), ec)
+				draw_rect(Rect2(e.x + 3, e.y + 5, 1, 3), col.darkened(0.3))
+			1:
+				# Key.
+				draw_rect(Rect2(e.x + 1, e.y, 4, 4), ec)
+				draw_rect(Rect2(e.x + 2, e.y + 1, 2, 2), col)
+				draw_rect(Rect2(e.x + 2, e.y + 4, 2, 5), ec)
+				draw_rect(Rect2(e.x + 4, e.y + 6, 2, 1), ec)
+				draw_rect(Rect2(e.x + 4, e.y + 8, 1, 1), ec)
+			2:
+				# A branch fork, git's own sigil.
+				draw_rect(Rect2(e.x + 1, e.y, 1, 9), ec)
+				draw_rect(Rect2(e.x + 2, e.y + 5, 1, 1), ec)
+				draw_rect(Rect2(e.x + 3, e.y + 4, 1, 1), ec)
+				draw_rect(Rect2(e.x + 4, e.y + 2, 1, 2), ec)
+				for n in [Vector2(e.x + 1, e.y), Vector2(e.x + 1, e.y + 8), Vector2(e.x + 4, e.y + 1)]:
+					draw_rect(Rect2(n - Vector2(1, 1), Vector2(3, 3)), ec)
+			3:
+				# Star.
+				draw_rect(Rect2(e.x + 3, e.y, 1, 9), ec)
+				draw_rect(Rect2(e.x, e.y + 3, 7, 1), ec)
+				draw_rect(Rect2(e.x + 2, e.y + 2, 3, 3), ec)
+				draw_rect(Rect2(e.x + 1, e.y + 6, 1, 2), ec)
+				draw_rect(Rect2(e.x + 5, e.y + 6, 1, 2), ec)
+		draw_rect(Rect2(e.x + 1, e.y, 1, 1), Color("fff2c0"))

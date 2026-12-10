@@ -158,3 +158,8 @@ portrait**, so check every UI change in both desktop and portrait.
   `_commit_stone`; friends stand beside the house (`level` friends x, left side when the island is short);
   tall pieces draw as iron portcullis gates (`CodePiece._is_gate/_draw_gate`); movers = log raft with a paper
   commit tag / iron lift deck on chains, brass label plaques (`mover.gd`); ENTER >_ prompt on a slate.
+- v0.92: unbuilt/inactive pieces are spectral slabs (`CodePiece._spectral`, `Mover._spectral`: faint fill, rune
+  corners, spark on top, motes); wall banners are heraldic (`terrain.PropLayer._banner`: rod + finials, gold trim,
+  pointed tail + tassel, emblems tower/key/branch/star); >_ post = carved waystone (`decor._tombstone`: edge runes
+  light in turn, sunken >_ panel, cairn). Check captures for "SCRIPT ERROR": a parse error in terrain.gd silently
+  drops every island from the shots.

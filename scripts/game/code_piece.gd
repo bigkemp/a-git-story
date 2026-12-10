@@ -208,6 +208,39 @@ func _draw_chains(a: float) -> void:
 		draw_rect(Rect2(ring.round(), Vector2(1, 1)), Color(Pal.INK, a))
 
 
+## A platform not cast yet: a faint glassy slab of light with rune brackets on its corners,
+## a spark running along its top edge and motes drifting up off it.
+func _spectral(r: Rect2, c: Color) -> void:
+	r.position = r.position.round()
+	var a := c.a
+	draw_rect(r, Color(c, a * 0.12))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color(c, a * 0.55))
+	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Color(c, a * 0.25))
+	# Faint block seams every 16 px so it reads as stones waiting to be summoned.
+	var x := r.position.x + 16
+	while x < r.end.x - 1:
+		draw_rect(Rect2(x, r.position.y + 2, 1, maxf(1.0, r.size.y - 3)), Color(c, a * 0.22))
+		x += 16
+	# Corner brackets.
+	var l := minf(4.0, r.size.x * 0.25)
+	var hh := minf(3.0, r.size.y)
+	for corner in [[r.position, 1.0, 1.0], [Vector2(r.end.x - 1, r.position.y), -1.0, 1.0], [Vector2(r.position.x, r.end.y - 1), 1.0, -1.0], [Vector2(r.end.x - 1, r.end.y - 1), -1.0, -1.0]]:
+		var p: Vector2 = corner[0]
+		var sx: float = corner[1]
+		var sy: float = corner[2]
+		draw_rect(Rect2(p.x if sx > 0 else p.x - l + 1, p.y, l, 1), Color(c, minf(1.0, a * 1.6)))
+		draw_rect(Rect2(p.x, p.y if sy > 0 else p.y - hh + 1, 1, hh), Color(c, minf(1.0, a * 1.6)))
+	# A spark running along the top edge.
+	var sp := r.position.x + fmod(_time * 40.0 + r.position.x, r.size.x)
+	draw_rect(Rect2(sp, r.position.y - 1, 3, 1), Color(c.lightened(0.4), minf(1.0, a * 1.8)))
+	draw_rect(Rect2(sp + 1, r.position.y, 1, 1), Color(1, 1, 1, minf(1.0, a * 1.5)))
+	# Motes drifting up.
+	for i in 3:
+		var t := fmod(_time * 0.5 + i * 0.33 + r.position.x * 0.01, 1.0)
+		var mx := r.position.x + fmod(r.size.x * (0.2 + i * 0.3) + sin(_time + i) * 3.0, r.size.x)
+		draw_rect(Rect2(round(mx), round(r.position.y - 2 - t * 10.0), 1, 1), Color(c.lightened(0.3), a * (1.0 - t)))
+
+
 ## Tall thin pieces are gates (walls that bar the way), not platforms.
 func _is_gate(r: Rect2) -> bool:
 	return r.size.y >= r.size.x * 2.5
@@ -334,13 +367,7 @@ func _draw_layer_ghost() -> void:
 			# A raised gate: only its frame and a faint shimmer where the bars will drop.
 			_draw_gate(r, 0.28 + 0.08 * sin(_time * 3.0))
 			continue
-		var x := r.position.x
-		while x < r.end.x:
-			draw_rect(Rect2(x, r.position.y, 3, 1), c)
-			draw_rect(Rect2(x, r.end.y - 1, 3, 1), Color(c, a * 0.6))
-			x += 6
-		draw_rect(Rect2(r.position.x, r.position.y, 1, r.size.y), c)
-		draw_rect(Rect2(r.end.x - 1, r.position.y, 1, r.size.y), c)
+		_spectral(r, c)
 	if layer_label != "":
 		var first := rects[0]
 		var last := rects[rects.size() - 1]
@@ -362,16 +389,7 @@ func _draw_ghost() -> void:
 	for r in rects:
 		var jitter := Vector2(randf_range(-2, 2), 0) if glitching and randf() < 0.5 else Vector2.ZERO
 		var rr := Rect2(r.position + jitter, r.size)
-		var x := rr.position.x
-		while x < rr.end.x:
-			draw_rect(Rect2(x, rr.position.y, 2, 1), c)
-			draw_rect(Rect2(x, rr.end.y - 1, 2, 1), c)
-			x += 4
-		var y := rr.position.y
-		while y < rr.end.y:
-			draw_rect(Rect2(rr.position.x, y, 1, 2), c)
-			draw_rect(Rect2(rr.end.x - 1, y, 1, 2), c)
-			y += 4
+		_spectral(rr, c)
 	var first := rects[0]
 	var last := rects[rects.size() - 1]
 	var center := Vector2((first.position.x + last.end.x) * 0.5, minf(first.position.y, last.position.y) - 12)

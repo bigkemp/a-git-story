@@ -105,13 +105,7 @@ func _draw() -> void:
 		var c := Color(Pal.DUSK, a)
 		if _glitch > 0.0:
 			c = Color(Pal.RED, 0.8)
-		var x := 0.0
-		while x < size.x:
-			draw_rect(Rect2(x, 0, 2, 1), c)
-			draw_rect(Rect2(x, size.y - 1, 2, 1), c)
-			x += 4
-		draw_rect(Rect2(0, 0, 1, size.y), c)
-		draw_rect(Rect2(size.x - 1, 0, 1, size.y), c)
+		_spectral(r, c)
 		PixelFont.draw_centered(self, size.x * 0.5, -12 + 2.0 * sin(_time * 2.0), "?", Color(Pal.DUSK, a + 0.2))
 		# The lift's dotted rail up to the cloud.
 		if kind == "lift":
@@ -123,13 +117,7 @@ func _draw() -> void:
 	if not active:
 		var a2 := 0.55 + 0.15 * sin(_time * 3.0)
 		var c2 := Color(color, a2)
-		var x2 := 0.0
-		while x2 < size.x:
-			draw_rect(Rect2(x2, 0, 3, 1), c2)
-			draw_rect(Rect2(x2, size.y - 1, 3, 1), Color(c2, a2 * 0.6))
-			x2 += 6
-		draw_rect(Rect2(0, 0, 1, size.y), c2)
-		draw_rect(Rect2(size.x - 1, 0, 1, size.y), c2)
+		_spectral(r, c2)
 		if layer_label != "":
 			PixelFont.draw_centered(self, size.x * 0.5, -11, layer_label, Color(color, a2 + 0.2))
 		return
@@ -235,3 +223,17 @@ func _plaque(pos: Vector2, w: float, text: String, c: Color) -> void:
 	for rv in [Vector2(r.position.x + 1, r.position.y + 5), Vector2(r.end.x - 2, r.position.y + 5)]:
 		draw_rect(Rect2(rv, Vector2(1, 2)), Color("f0d080"))
 	PixelFont.draw(self, pos, text, c.lightened(0.15))
+
+
+## Not cast yet: a faint slab of light with rune corners and a spark along its top.
+func _spectral(r: Rect2, c: Color) -> void:
+	var a := c.a
+	draw_rect(r, Color(c, a * 0.12))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color(c, a * 0.55))
+	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Color(c, a * 0.25))
+	for corner in [Vector2(0, 0), Vector2(r.size.x - 4, 0), Vector2(0, r.size.y - 1), Vector2(r.size.x - 4, r.size.y - 1)]:
+		draw_rect(Rect2(corner, Vector2(4, 1)), Color(c, minf(1.0, a * 1.6)))
+	for corner in [Vector2(0, 0), Vector2(r.size.x - 1, 0)]:
+		draw_rect(Rect2(corner, Vector2(1, minf(3.0, r.size.y))), Color(c, minf(1.0, a * 1.6)))
+	var sp := fmod(_time * 40.0, r.size.x)
+	draw_rect(Rect2(sp, -1, 3, 1), Color(c.lightened(0.4), minf(1.0, a * 1.8)))
