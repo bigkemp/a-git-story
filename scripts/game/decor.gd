@@ -205,10 +205,24 @@ var _doc_lift := {}
 
 
 func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
-	var bob := round(sin(_time * 2.0 + at.x) * 1.0)
+	var bob: float = round(sin(_time * 2.0 + at.x) * 1.5) - 3.0
 	var lift: float = _doc_lift.get(f, 0.0)
-	draw_texture(Sprites.doc(), at + Vector2(-4, -11 + bob))
 	var state: String = repo.files.get(f, "gone")
+	if state != "gone":
+		# The scroll floats over the ground with a warm arcane glow and a shadow under it.
+		var gc := Color("ffb84d") if state in ["modified", "untracked", "conflict"] else Color("38bdf8") if state == "staged" else Color("ffd76a")
+		var pulse := 0.6 + 0.4 * sin(_time * 3.0 + at.x)
+		var cen := at + Vector2(0, -6 + bob)
+		_disc(cen, 9, Color(gc, 0.06 * pulse))
+		_disc(cen, 6, Color(gc, 0.1 * pulse))
+		_disc(cen, 4, Color(gc, 0.12 * pulse))
+		var sw: float = 5.0 - bob * 0.5
+		draw_rect(Rect2(at.x - sw, at.y - 1, sw * 2 + 1, 1), Color(0, 0, 0, 0.35))
+		# A mote circling it.
+		var ang := _time * 2.2 + at.x
+		var mp := cen + Vector2(cos(ang) * 8.0, sin(ang) * 4.0)
+		draw_rect(Rect2(mp.round(), Vector2.ONE), Color(gc.lightened(0.4), 0.8))
+	draw_texture(Sprites.doc(), at + Vector2(-4, -11 + bob))
 	var c := Pal.PAPER_SHADE
 	var tag := ""
 	if state == "gone":
@@ -235,8 +249,11 @@ func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
 				tag = "*"
 	PixelFont.draw_centered(self, at.x, at.y - 24 - lift + bob, f, c, 1, Pal.INK)
 	if tag != "":
-		draw_rect(Rect2(at + Vector2(3, -14 + bob), Vector2(7, 9)), Pal.INK)
-		PixelFont.draw(self, at + Vector2(4, -13 + bob), tag, c)
+		var tb := Rect2(at + Vector2(4, -15 + bob), Vector2(7, 9))
+		draw_rect(tb.grow(1), Pal.INK)
+		draw_rect(tb, c.darkened(0.55))
+		draw_rect(Rect2(tb.position, Vector2(tb.size.x, 1)), c.darkened(0.2))
+		PixelFont.draw(self, tb.position + Vector2(1, 1), tag, c.lightened(0.3))
 
 
 func _sign(at: Vector2, text: String) -> void:

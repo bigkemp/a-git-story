@@ -56,18 +56,21 @@ const HERO_POSES := {
 }
 
 const DOC := [
-	".######.",
-	"#pPPPPp#",
-	".#PPPP#.",
-	".#PLLP#.",
-	".#PPPP#.",
-	".#PLLP#.",
-	".#PPPP#.",
-	".#PLLP#.",
-	"#pPPPPp#",
-	".######.",
+	"o######o",
+	"#wWWWWw#",
+	".#PPPPh.",
+	".#PgGPh.",
+	".#PPPPh.",
+	".#PbBBh.",
+	".#PPPPh.",
+	".#PrRPh.",
+	"#wWWWWw#",
+	"o######o",
 ]
-const DOC_COLORS := {"#": "0c0a09", "P": "e7d7b1", "p": "b8a47e", "L": "8f7d5c"}
+## A little scroll of code: wooden rods top and bottom, warm parchment with a shaded right edge,
+## coloured code lines, and a dark-brown outline instead of pure black.
+const DOC_COLORS := {"#": "2a1a10", "o": "6e4a2a", "W": "b07a48", "w": "7a5030", "P": "f0e0b8", "h": "c8b088",
+	"g": "2a8a5a", "G": "4ade80", "b": "2a6a9a", "B": "38bdf8", "r": "9a5a1a", "R": "ffb84d"}
 
 const STAR := [
 	"...#...",

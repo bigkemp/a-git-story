@@ -70,12 +70,11 @@ func _draw() -> void:
 	var vp := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, 0.85))
 	PixelFont.draw_title(self, vp.x * 0.5, 6, "JOURNAL MAP", Pal.WHITE, Pal.GOLD, 2)
-	var box := Rect2(8, 30, vp.x - 16, _back.position.y - 38)
-	draw_rect(box.grow(1), Pal.NIGHT_2)
-	draw_rect(box, Color(Pal.NIGHT_1, 0.9))
+	var box := Rect2(12, 32, vp.x - 24, _back.position.y - 42)
+	_parchment(box)
 	if repo == null or not repo.initialized or repo.objects.is_empty():
-		PixelFont.draw_centered(self, box.get_center().x, box.get_center().y - 10, "NO PAGES SEALED YET", Pal.PAPER_SHADE)
-		PixelFont.draw_centered(self, box.get_center().x, box.get_center().y + 2, "commit something to start the map", Pal.DUSK)
+		PixelFont.draw_centered(self, box.get_center().x, box.get_center().y - 10, "NO PAGES SEALED YET", MAP_INK)
+		PixelFont.draw_centered(self, box.get_center().x, box.get_center().y + 2, "commit something to start the map", MAP_FADED)
 		_legend(box)
 		return
 	var lane := lanes()
@@ -105,14 +104,16 @@ func _draw() -> void:
 		for p in repo.commit_parents(c):
 			if pos.has(p):
 				var col: Color = _lane_col(lane[c])
-				draw_line(pos[p], pos[c], Pal.INK, 4.0)
+				draw_line(pos[p], pos[c], MAP_INK, 4.0)
 				draw_line(pos[p], pos[c], col, 2.0)
 	# The pages themselves; the newest pulses gently.
 	var head_tip := repo.tip(repo.head)
 	for c in ids:
 		var at: Vector2 = pos[c]
 		var r := 4.0 if c != head_tip else 5.0 + sin(_t * 5.0)
-		draw_circle(at, r + 1.5, Pal.INK)
+		if c == head_tip:
+			draw_circle(at, r + 4.0, Color(Color("38bdf8"), 0.25 + 0.1 * sin(_t * 5.0)))
+		draw_circle(at, r + 1.5, MAP_INK)
 		draw_circle(at, r, _lane_col(lane[c]) if not repo.cursed(c) else Pal.RED)
 		draw_circle(at + Vector2(-1, -1), 1.2, Color(Pal.WHITE, 0.6))
 		# The page's message under it, when there is room (landscape).
@@ -121,7 +122,7 @@ func _draw() -> void:
 		if not down and room >= 6 and msg != "":
 			if msg.length() > room:
 				msg = msg.substr(0, room - 1) + "."
-			PixelFont.draw_centered(self, at.x, at.y + 8, msg, Pal.PAPER_SHADE)
+			PixelFont.draw_centered(self, at.x, at.y + 8, msg, MAP_INK)
 	# Labels: branch tips, origin copies, tags.
 	var stacks := {}
 	for b in repo.branches:
@@ -149,12 +150,60 @@ func _label(at: Vector2, text: String, col: Color, stacks: Dictionary, c: int, d
 
 
 func _legend(box: Rect2) -> void:
-	var y := box.end.y - 30
+	var y := box.end.y - 36
 	var x := box.position.x + 8
-	PixelFont.draw(self, Vector2(x, y), "dot = a sealed page (commit)", Pal.DUSK)
-	PixelFont.draw(self, Vector2(x, y + 10), "> = where you are", Pal.GREEN)
-	PixelFont.draw(self, Vector2(x, y + 20), "origin/ = the Sky Library", Pal.PURPLE)
+	PixelFont.draw(self, Vector2(x, y), "dot = a sealed page (commit)", MAP_FADED)
+	PixelFont.draw(self, Vector2(x, y + 10), "> = where you are", Color("2a7a4a"))
+	PixelFont.draw(self, Vector2(x, y + 20), "origin/ = the Sky Library", Color("7a3a9a"))
 
 
 static func _lane_col(l: int) -> Color:
-	return [Pal.ORANGE, Pal.TEAL, Pal.SKY_BLUE, Pal.LILAC, Pal.YELLOW][l % 5]
+	return [Color("d0662a"), Color("2a9a8a"), Color("2a78c0"), Color("8a5ac8"), Color("c09020")][l % 5]
+
+
+const MAP_INK := Color("3b2716")
+const MAP_FADED := Color("7a5e40")
+
+
+## The map is drawn on an old parchment sheet held by two wooden rods, with burnt edges, faint
+## grid lines and a compass rose in the corner.
+func _parchment(box: Rect2) -> void:
+	draw_rect(Rect2(box.position + Vector2(3, 4), box.size), Color(0, 0, 0, 0.5))
+	draw_rect(box.grow(1), Color("2a1a10"))
+	var bands := 8
+	for i in bands:
+		var y0: float = box.position.y + floor(box.size.y * i / bands)
+		var y1: float = box.position.y + floor(box.size.y * (i + 1) / bands)
+		var k := absf(i - (bands - 1) * 0.5) / ((bands - 1) * 0.5)
+		draw_rect(Rect2(box.position.x, y0, box.size.x, y1 - y0), Color("ecdcb4").lerp(Color("d4bc8c"), k))
+	# Faint survey grid.
+	var gx := box.position.x + 12.0
+	while gx < box.end.x - 4:
+		draw_rect(Rect2(gx, box.position.y + 6, 1, box.size.y - 12), Color(MAP_FADED, 0.12))
+		gx += 24.0
+	var gy := box.position.y + 12.0
+	while gy < box.end.y - 4:
+		draw_rect(Rect2(box.position.x + 6, gy, box.size.x - 12, 1), Color(MAP_FADED, 0.12))
+		gy += 24.0
+	# Burnt, darker edges.
+	for i in 4:
+		var a := 0.22 - i * 0.05
+		draw_rect(Rect2(box.position.x + i, box.position.y, 1, box.size.y), Color("8a5a30", a))
+		draw_rect(Rect2(box.end.x - 1 - i, box.position.y, 1, box.size.y), Color("8a5a30", a))
+	# Rods top and bottom.
+	for ry in [box.position.y - 4, box.end.y - 2]:
+		draw_rect(Rect2(box.position.x - 6, ry - 1, box.size.x + 12, 8), Color("1a110a"))
+		draw_rect(Rect2(box.position.x - 5, ry, box.size.x + 10, 6), Color("7a5030"))
+		draw_rect(Rect2(box.position.x - 5, ry, box.size.x + 10, 2), Color("b07a48"))
+		draw_rect(Rect2(box.position.x - 5, ry + 5, box.size.x + 10, 1), Color("4a2e18"))
+		for ex in [box.position.x - 9, box.end.x + 5]:
+			draw_rect(Rect2(ex - 1, ry - 2, 6, 10), Color("1a110a"))
+			draw_rect(Rect2(ex, ry - 1, 4, 8), Color("e0b15a"))
+			draw_rect(Rect2(ex, ry - 1, 4, 2), Color("fff2c0"))
+	# A little compass rose, top right.
+	var cr := Vector2(box.end.x - 18, box.position.y + 24)
+	draw_rect(Rect2(cr.x, cr.y - 8, 1, 17), Color(MAP_INK, 0.5))
+	draw_rect(Rect2(cr.x - 8, cr.y, 17, 1), Color(MAP_INK, 0.5))
+	draw_rect(Rect2(cr.x - 1, cr.y - 6, 3, 5), Color("a8402a", 0.8))
+	draw_rect(Rect2(cr - Vector2(1, 1), Vector2(3, 3)), MAP_INK)
+	PixelFont.draw(self, cr + Vector2(-2, -17), "N", Color(MAP_INK, 0.7))

@@ -55,6 +55,29 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+var _tint := 0.0
+
+
+## Off the main branch the whole world takes on a faint amber-violet cast (and a thin frame of it
+## at the edges), so you can feel which timeline you're standing in.
+func _draw_branch_tint() -> void:
+	if repo == null or not repo.initialized:
+		return
+	var off := repo.head != GitRepo.BRANCH
+	_tint = move_toward(_tint, 1.0 if off else 0.0, get_process_delta_time() * 1.5)
+	if _tint <= 0.0:
+		return
+	var h := Layout.game_h(size.y) if Layout.portrait else size.y
+	var c := Color("ffb84d").lerp(Color("b07bff"), 0.35)
+	draw_rect(Rect2(0, 0, size.x, h), Color(c, 0.07 * _tint))
+	for i in 4:
+		var a := 0.09 * _tint * (1.0 - i / 4.0)
+		draw_rect(Rect2(0, i * 2, size.x, 2), Color(c, a))
+		draw_rect(Rect2(0, h - (i + 1) * 2, size.x, 2), Color(c, a))
+		draw_rect(Rect2(i * 2, 0, 2, h), Color(c, a))
+		draw_rect(Rect2(size.x - (i + 1) * 2, 0, 2, h), Color(c, a))
+
+
 ## Queue narrator lines.
 func narrate(lines: Array) -> void:
 	var fresh: Array = []
@@ -124,6 +147,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var w := size.x
+	_draw_branch_tint()
 	if dark > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.02, 0.07, 0.5 * dark))
 	if flash > 0.0:

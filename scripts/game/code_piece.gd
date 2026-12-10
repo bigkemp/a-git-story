@@ -25,6 +25,8 @@ var active := true
 var layer_label := ""
 ## Shown on the ghost instead of "?", e.g. "PR #1: waiting for review". `conflict` keeps it glitching.
 var ghost_label := ""
+## File bridges hang from chains like a drawbridge, so their height reads as hoisted.
+var chained := false
 var ghost_color := Color(0, 0, 0, 0)
 var conflict := false
 
@@ -153,9 +155,51 @@ func _draw() -> void:
 			if lo <= hi:
 				pos.x = round(clampf(pos.x, lo, hi))
 		var k2 := clampf((_time - _build_start - 0.3) / 0.3, 0.0, 1.0)
+		if chained and k2 > 0.0:
+			_draw_chains(k2)
 		if k2 > 0.0:
-			draw_rect(Rect2(pos - Vector2(3, 2), Vector2(w + 6, 11)), Color(Pal.INK, 0.8 * k2))
-			PixelFont.draw(self, pos, label, Color(color, k2))
+			_plaque(pos, w, label, color, k2)
+
+
+## A brass plaque with rivets for a label: dark bronze face, gold rim, the text in its colour.
+func _plaque(pos: Vector2, w: float, text: String, c: Color, a: float) -> void:
+	var r := Rect2(pos - Vector2(5, 3), Vector2(w + 10, 13))
+	draw_rect(Rect2(r.position + Vector2(0, 2), r.size), Color(Pal.INK, 0.6 * a))
+	draw_rect(r.grow(1), Color(Pal.INK, a))
+	draw_rect(r, Color(Color("8a6a30"), a))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color(Color("f0d080"), a))
+	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Color(Color("5a3e18"), a))
+	var face := r.grow(-2)
+	draw_rect(face, Color(Color("241a12"), 0.95 * a))
+	draw_rect(Rect2(face.position, Vector2(face.size.x, 1)), Color(Color("120c08"), a))
+	for rv in [Vector2(r.position.x + 1, r.position.y + 5), Vector2(r.end.x - 2, r.position.y + 5)]:
+		draw_rect(Rect2(rv, Vector2(1, 2)), Color(Color("f0d080"), a))
+	PixelFont.draw(self, pos, text, Color(c.lightened(0.15), a))
+
+
+## Iron chains from both ends of the span up to rings above, swaying a touch, like a drawbridge.
+func _draw_chains(a: float) -> void:
+	var first: Rect2 = rects[0]
+	var last: Rect2 = rects[rects.size() - 1]
+	var lift := 46.0
+	for end in [[Vector2(first.position.x + 2, first.position.y), -1.0], [Vector2(last.end.x - 3, last.position.y), 1.0]]:
+		var base: Vector2 = end[0]
+		var side: float = end[1]
+		var ring := base + Vector2(side * 10.0, -lift)
+		var n := 12
+		for i in n:
+			var t := float(i) / n
+			var p := base.lerp(ring, t) + Vector2(sin(_time * 1.5 + i * 0.4) * 0.6 * sin(t * PI), 0)
+			var link := Rect2(p.round() - Vector2(1, 1), Vector2(3, 3) if i % 2 == 0 else Vector2(2, 3))
+			draw_rect(link.grow(1), Color(Pal.INK, 0.8 * a))
+			draw_rect(link, Color(Color("6a6a78") if i % 2 == 0 else Color("4a4a58"), a))
+			if i % 2 == 0:
+				draw_rect(Rect2(link.position, Vector2(1, 1)), Color(Color("a8a8b8"), a))
+		# The anchor ring with a soft rune glow.
+		draw_rect(Rect2(ring.round() - Vector2(3, 3), Vector2(7, 7)), Color(Color("38bdf8"), 0.15 * a * (0.7 + 0.3 * sin(_time * 3.0))))
+		draw_rect(Rect2(ring.round() - Vector2(2, 2), Vector2(5, 5)), Color(Pal.INK, a))
+		draw_rect(Rect2(ring.round() - Vector2(1, 1), Vector2(3, 3)), Color(Color("8a8a98"), a))
+		draw_rect(Rect2(ring.round(), Vector2(1, 1)), Color(Pal.INK, a))
 
 
 ## A glowing rune outline: corners and a sigil in the middle.
@@ -282,8 +326,7 @@ func _draw_ghost() -> void:
 		var w := PixelFont.width(ghost_label)
 		center.x = _on_screen_x(center.x, w)
 		var ty := center.y - 1
-		draw_rect(Rect2(round(center.x - w * 0.5) - 3, ty - 2, w + 6, 11), Color(Pal.INK, 0.75))
-		PixelFont.draw_centered(self, center.x, ty, ghost_label, Color(c, 1.0))
+		_plaque(Vector2(round(center.x - w * 0.5), ty), w, ghost_label, Color(c, 1.0), 0.9)
 	else:
 		PixelFont.draw_centered(self, center.x, center.y + 2.0 * sin(_time * 2.0), "?", Color(Pal.DUSK, a + 0.2))
 

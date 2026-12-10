@@ -231,6 +231,18 @@ func _update_shadow(on_floor: bool) -> void:
 
 
 func _draw() -> void:
+	# The staff crystal's light: a soft pulsing cyan halo that also lights the ground underfoot.
+	if sprite.visible:
+		var g := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 400.0)
+		var tip := sprite.position + Vector2(STAFF_TIP.x * facing, STAFF_TIP.y)
+		for i in 3:
+			var rad := 9 - i * 3
+			for dy in range(-rad, rad + 1):
+				var half := int(sqrt(float(rad * rad - dy * dy)))
+				draw_rect(Rect2(round(tip.x) - half, round(tip.y) + dy, half * 2 + 1, 1), Color(Color("38bdf8"), 0.035 + 0.02 * g))
+		if _shadow_on and _shadow_y < 40.0:
+			var lw := 22.0
+			draw_rect(Rect2(-lw * 0.5 + facing * 4.0, round(_shadow_y) - 1, lw, 1), Color(Color("38bdf8"), 0.12 * (1.0 - _shadow_y / 40.0)))
 	if not _shadow_on:
 		return
 	var k := 1.0 - clampf(_shadow_y / 80.0, 0.0, 0.8)
@@ -258,6 +270,10 @@ func cast() -> void:
 
 func stop() -> void:
 	velocity = Vector2.ZERO
+
+
+## Where the staff's crystal sits relative to the feet, facing right.
+const STAFF_TIP := Vector2(6, -17)
 
 
 func _draw_cloak() -> void:
