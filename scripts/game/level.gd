@@ -76,8 +76,13 @@ func _ready() -> void:
 	if not def.has("friends") and def.goal_kind == "vault" and def.id >= 5:
 		def = def.duplicate()
 		var g: Rect2 = _islands[def.goal_island]
-		var fx1: float = minf(def.goal_x + 62.0, g.end.x - 26.0)
-		def["friends"] = [["MIRA", fx1 - 4.0], ["SAM", fx1 + 20.0]]
+		# Beside the house, never against its walls: to the right when the island has room, else
+		# out front on the left where you walk in.
+		var cx: float = def.goal_x + 22.0
+		if cx + 76.0 <= g.end.x - 4.0:
+			def["friends"] = [["MIRA", cx + 50.0], ["SAM", cx + 72.0]]
+		else:
+			def["friends"] = [["SAM", cx - 72.0], ["MIRA", cx - 50.0]]
 	_setup_repo()
 	var track := "level"
 	if def.get("riddle", false):

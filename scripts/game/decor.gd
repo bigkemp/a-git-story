@@ -160,7 +160,7 @@ func _friend(name: String, x: float) -> void:
 	# A small dark plate so the name reads against a roof or a sign behind it.
 	var tw := PixelFont.width(name)
 	# Keep the name tag on screen even when its owner stands at the edge of the view.
-	var tx := _clamp_to_view(x, tw * 0.5 + 4.0, 24.0)
+	var tx := _clamp_to_view(x, tw * 0.5 + 4.0, 8.0)
 	draw_rect(Rect2(round(tx - tw * 0.5) - 2, tag_y - 1, tw + 4, 9), Color(Pal.INK, 0.65))
 	PixelFont.draw_centered(self, tx, tag_y, name, Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
 	if not reacting and _nearest_friend() == name and absf(level.player.position.x - x) < 44.0 and absf(level.player.position.y - ground) < 40.0:
@@ -575,29 +575,172 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 ## Level 1's goal: a stone vault for the local repository, lit once a commit is saved.
 func _vault(island: Rect2, goal_x: float, saved: bool, title: String) -> void:
 	var base := island.position.y
-	var hall := Rect2(goal_x - 4, base - 36, 52, 36)
-	draw_rect(hall.grow(1), Pal.INK)
-	draw_rect(hall, Pal.STONE_HI)
-	for y in range(int(hall.position.y) + 6, int(hall.end.y), 7):
-		draw_rect(Rect2(hall.position.x, y, hall.size.x, 1), Pal.STONE)
-	var door := Rect2(hall.position.x + 16, hall.end.y - 20, 20, 20)
-	draw_rect(door.grow(1), Pal.INK)
-	draw_rect(door, Pal.VOID)
-	var chest := Rect2(door.position.x + 4, door.end.y - 9, 12, 9)
-	draw_rect(chest.grow(1), Pal.INK)
-	draw_rect(chest, Pal.WOOD)
-	draw_rect(Rect2(chest.position.x, chest.position.y + 3, 12, 1), Pal.INK)
-	draw_rect(Rect2(chest.position.x + 5, chest.position.y + 3, 2, 3), Pal.GOLD if saved else Pal.STONE_LIGHT)
+	var cx := goal_x + 22.0
+	var body := Rect2(cx - 32, base - 32, 64, 32)
+	var wood_d := Color("2e1f16")
+	var wood := Color("4a3224")
+	var wood_l := Color("6b4a32")
+	var plaster := Color("5a5060")
+	var plaster_l := Color("6c6274")
+	var warm := Color("ffb84d")
+	var glow := 0.75 + 0.25 * sin(_time * 7.0) * sin(_time * 3.1)
+	# A warm pool of light on the ground once the tale is sealed.
 	if saved:
-		draw_rect(door, Color(Pal.GOLD, 0.25 + 0.15 * sin(_time * 4.0)))
-	for i in 8:
-		draw_rect(Rect2(hall.position.x - 4 + i * 3, hall.position.y - 2 - i, hall.size.x + 8 - i * 6, 1), Pal.INK if i == 7 else Pal.STONE_TOP)
-	# The name board grows to fit long hall names like BRIDGE KEEP.
-	var bw := maxf(hall.size.x + 8, PixelFont.width(title) + 10)
-	var banner := Rect2(hall.get_center().x - bw * 0.5, hall.position.y - 24, bw, 11)
-	draw_rect(banner.grow(1), Pal.INK)
-	draw_rect(banner, Pal.PAPER)
-	PixelFont.draw_centered(self, banner.get_center().x, banner.position.y + 2, title, Pal.SOIL)
+		for i in 4:
+			var w := 70.0 - i * 14.0
+			draw_rect(Rect2(cx - w * 0.5, base - 1, w, 2), Color(warm, 0.08 + i * 0.03))
+	# Walls: lime plaster in a dark timber frame.
+	draw_rect(body.grow(1), Pal.INK)
+	draw_rect(body, plaster)
+	for y in range(int(body.position.y) + 2, int(body.end.y) - 6, 4):
+		for x in range(int(body.position.x) + 2 + (y % 8), int(body.end.x) - 2, 9):
+			draw_rect(Rect2(x, y, 2, 1), plaster_l)
+	for x in [body.position.x, body.position.x + 15, body.end.x - 18, body.end.x - 3]:
+		draw_rect(Rect2(x, body.position.y, 3, body.size.y), wood_d)
+		draw_rect(Rect2(x, body.position.y, 1, body.size.y), wood)
+	draw_rect(Rect2(body.position.x, body.position.y, body.size.x, 3), wood_d)
+	draw_rect(Rect2(body.position.x, body.position.y + 13, body.size.x, 2), wood_d)
+	draw_rect(Rect2(body.position.x, body.position.y + 13, body.size.x, 1), wood)
+	# Cross braces in the side panels.
+	for side in [[body.position.x + 3, 12.0], [body.end.x - 15, 12.0]]:
+		for i in 10:
+			var bx: float = side[0] + i * 1.2
+			draw_rect(Rect2(round(bx), body.position.y + 3 + i, 2, 1), wood_d)
+			draw_rect(Rect2(round(side[0] + side[1] - i * 1.2 - 2), body.position.y + 3 + i, 2, 1), wood_d)
+	# Stone footing.
+	var foot := Rect2(body.position.x - 2, body.end.y - 5, body.size.x + 4, 5)
+	draw_rect(foot.grow(1), Pal.INK)
+	draw_rect(foot, Color("3a3442"))
+	for i in 9:
+		var sx := foot.position.x + 1 + i * 7 + (i % 2) * 2
+		draw_rect(Rect2(sx, foot.position.y + 1 + (i % 2), 5, 2), Color("4c4656"))
+		draw_rect(Rect2(sx + 5, foot.position.y, 1, 5), Color("26222e"))
+	# Windows with shutters and a flower box; lit gold once saved.
+	for wx in [body.position.x + 4, body.end.x - 14]:
+		var win := Rect2(wx, body.position.y + 17, 10, 9)
+		draw_rect(win.grow(1), Pal.INK)
+		var lit := Color(warm, 0.55 + 0.35 * glow) if saved else Color("1c2236")
+		draw_rect(win, lit)
+		draw_rect(Rect2(win.position.x + 4, win.position.y, 1, win.size.y), wood_d)
+		draw_rect(Rect2(win.position.x, win.position.y + 4, win.size.x, 1), wood_d)
+		if not saved:
+			draw_rect(Rect2(win.position.x + 1, win.position.y + 1, 2, 1), Color("3a4466"))
+		draw_rect(Rect2(win.position.x - 3, win.position.y - 1, 2, win.size.y + 2), wood)
+		draw_rect(Rect2(win.end.x + 1, win.position.y - 1, 2, win.size.y + 2), wood)
+		var box := Rect2(win.position.x - 1, win.end.y + 1, win.size.x + 2, 2)
+		draw_rect(box, wood_d)
+		for f in 4:
+			draw_rect(Rect2(box.position.x + 1 + f * 3, box.position.y - 1, 1, 1), [Color("e24a6a"), Pal.YELLOW, Color("c9b6ff"), Color("e24a6a")][f])
+			draw_rect(Rect2(box.position.x + 2 + f * 3, box.position.y - 1, 1, 1), Pal.LEAF)
+	# The arched door, swung open on a gold-lit room with the chest once the tale is sealed.
+	var door := Rect2(cx - 8, body.end.y - 19, 16, 19)
+	draw_rect(Rect2(door.position.x - 2, door.position.y - 2, door.size.x + 4, door.size.y + 2), Color("3a3442"))
+	draw_rect(Rect2(door.position.x - 1, door.position.y - 3, door.size.x + 2, 1), Color("3a3442"))
+	draw_rect(door.grow(1), Pal.INK)
+	draw_rect(Rect2(door.position.x + 2, door.position.y - 2, door.size.x - 4, 1), Pal.INK)
+	draw_rect(Rect2(door.position.x + 1, door.position.y - 1, door.size.x - 2, 1), Pal.VOID)
+	draw_rect(door, Color("120c0a"))
+	if saved:
+		draw_rect(door, Color(warm, 0.22 + 0.12 * glow))
+		draw_rect(Rect2(door.position.x, door.end.y - 3, door.size.x, 3), Color(warm, 0.3))
+	# Chest: iron bands, gold lock; the lid lifts and gold light spills out once saved.
+	var chest := Rect2(cx - 6, door.end.y - 8, 12, 8)
+	if saved:
+		_disc(Vector2(cx, chest.position.y - 2), 5, Color(Pal.GOLD, 0.25 * glow))
+		var lid := Rect2(chest.position.x, chest.position.y - 5, 12, 3)
+		draw_rect(lid.grow(1), Pal.INK)
+		draw_rect(lid, wood_l)
+		draw_rect(Rect2(chest.position.x + 1, chest.position.y - 1, 10, 1), Pal.YELLOW)
+	else:
+		var lid := Rect2(chest.position.x, chest.position.y - 3, 12, 3)
+		draw_rect(lid.grow(1), Pal.INK)
+		draw_rect(lid, wood_l)
+		draw_rect(Rect2(lid.position.x, lid.position.y, 12, 1), Color("8a6444"))
+	draw_rect(chest.grow(1), Pal.INK)
+	draw_rect(chest, Color("7a5234"))
+	draw_rect(Rect2(chest.position.x, chest.end.y - 2, 12, 2), Color("5a3a24"))
+	for bx in [chest.position.x + 2, chest.end.x - 3]:
+		draw_rect(Rect2(bx, chest.position.y - (4 if saved else 3), 1, chest.size.y + (4 if saved else 3)), Color("8a8a9a"))
+	draw_rect(Rect2(cx - 1, chest.position.y + 1, 2, 3), Pal.GOLD if saved else Color("8a7a5a"))
+	# The door leaf, folded open against the wall when saved, else shut with planks and iron hinges.
+	if saved:
+		var leaf := Rect2(door.position.x - 6, door.position.y + 1, 5, door.size.y - 1)
+		draw_rect(leaf.grow(1), Pal.INK)
+		draw_rect(leaf, wood)
+		draw_rect(Rect2(leaf.position.x + 2, leaf.position.y, 1, leaf.size.y), wood_d)
+	else:
+		draw_rect(Rect2(door.position.x + 1, door.position.y, door.size.x - 2, door.size.y), wood)
+		for px in range(int(door.position.x) + 4, int(door.end.x) - 1, 4):
+			draw_rect(Rect2(px, door.position.y, 1, door.size.y), wood_d)
+		for hy in [door.position.y + 4, door.end.y - 6]:
+			draw_rect(Rect2(door.position.x + 1, hy, 8, 2), Color("2a2a34"))
+			draw_rect(Rect2(door.position.x + 1, hy, 8, 1), Color("6a6a7a"))
+		draw_rect(Rect2(door.end.x - 4, door.position.y + 10, 2, 2), Pal.GOLD)
+	# A lantern on an iron bracket beside the door, swaying a little, its light breathing.
+	var arm := Vector2(door.end.x + 4, door.position.y - 1)
+	draw_rect(Rect2(arm.x - 1, arm.y, 6, 1), Color("2a2a34"))
+	var sway := round(sin(_time * 1.7) * 1.0)
+	var lp := Vector2(arm.x + 4 + sway, arm.y + 4)
+	draw_rect(Rect2(arm.x + 4, arm.y, 1, 3), Color("2a2a34"))
+	_disc(lp + Vector2(0, 3), 7, Color(warm, 0.06 * glow))
+	_disc(lp + Vector2(0, 3), 4, Color(warm, 0.12 * glow))
+	draw_rect(Rect2(lp.x - 2, lp.y, 5, 7).grow(1), Pal.INK)
+	draw_rect(Rect2(lp.x - 2, lp.y, 5, 7), Color("2a2a34"))
+	draw_rect(Rect2(lp.x - 1, lp.y + 1, 3, 5), Color(Color("ffd76a"), 0.7 + 0.3 * glow))
+	draw_rect(Rect2(lp.x - 1, lp.y - 1, 3, 1), Color("2a2a34"))
+	# Steep shingled roof with overhanging eaves, a ridge cap and a patch of moss.
+	var eave_y := body.position.y
+	var rise := 24
+	for i in rise:
+		var half := 38.0 - i * (36.0 / rise)
+		var y := eave_y - 1 - i
+		var row := i / 3
+		var col := Color("6a2f28") if row % 2 == 0 else Color("7a382c")
+		draw_rect(Rect2(round(cx - half) - 1, y, round(half * 2) + 2, 1), Pal.INK)
+		draw_rect(Rect2(round(cx - half), y, round(half * 2), 1), col)
+		if i % 3 == 0:
+			draw_rect(Rect2(round(cx - half), y, round(half * 2), 1), Color("4a1f1c"))
+			for nx in range(int(cx - half) + 2 + (row % 2) * 3, int(cx + half) - 1, 6):
+				draw_rect(Rect2(nx, y - 2, 1, 2), Color("4a1f1c"))
+		elif i % 3 == 2:
+			draw_rect(Rect2(round(cx - half), y, round(half), 1), Color(col.lightened(0.12)))
+	draw_rect(Rect2(cx - 40, eave_y - 1, 80, 2), Pal.INK)
+	draw_rect(Rect2(cx - 39, eave_y - 1, 78, 1), wood_d)
+	draw_rect(Rect2(cx - 3, eave_y - rise - 2, 6, 2), Pal.INK)
+	draw_rect(Rect2(cx - 2, eave_y - rise - 1, 4, 1), Color("8a4a36"))
+	for m in [[cx - 26, eave_y - 4, 6], [cx + 9, eave_y - 13, 4], [cx - 12, eave_y - 18, 3]]:
+		draw_rect(Rect2(m[0], m[1], m[2], 1), Pal.MOSS)
+		draw_rect(Rect2(m[0] + 1, m[1] - 1, m[2] - 2, 1), Pal.LEAF)
+	# Stone chimney on the right slope, with smoke drifting off.
+	var ch := Rect2(cx + 15, eave_y - 22, 7, 14)
+	draw_rect(ch.grow(1), Pal.INK)
+	draw_rect(ch, Color("4c4656"))
+	for yy in range(int(ch.position.y) + 3, int(ch.end.y), 4):
+		draw_rect(Rect2(ch.position.x, yy, ch.size.x, 1), Color("3a3442"))
+	draw_rect(Rect2(ch.position.x - 1, ch.position.y - 1, ch.size.x + 2, 2), Color("5e586a"))
+	for k in 4:
+		var t := fmod(_time * 0.35 + k * 0.25, 1.0)
+		var sp := Vector2(ch.get_center().x + t * 10.0 + sin(t * 6.0 + k) * 2.0, ch.position.y - 3 - t * 22.0)
+		_disc(sp.round(), int(1 + t * 3), Color(Color("b8b4c8"), 0.35 * (1.0 - t)))
+	# The name board: a carved plank on two posts over the ridge, gold letters cut into it.
+	var bw := maxf(54.0, PixelFont.width(title) + 14)
+	var board := Rect2(round(cx - bw * 0.5), eave_y - rise - 16, bw, 12)
+	for px in [board.position.x + 6, board.end.x - 8]:
+		draw_rect(Rect2(px, board.end.y, 2, 6), Pal.INK)
+		draw_rect(Rect2(px, board.end.y, 1, 6), wood)
+	draw_rect(Rect2(board.position + Vector2(1, 2), board.size), Color(Pal.INK, 0.5))
+	draw_rect(board.grow(1), Pal.INK)
+	draw_rect(board, wood_d)
+	var face := board.grow(-1)
+	draw_rect(face, Color("8a5a32"))
+	draw_rect(Rect2(face.position, Vector2(face.size.x, 1)), Color("b07a48"))
+	for gy in [face.position.y + 3, face.position.y + 7]:
+		draw_rect(Rect2(face.position.x + 2, gy, face.size.x * 0.3, 1), Color("7a4e2a"))
+		draw_rect(Rect2(face.end.x - face.size.x * 0.25, gy + 1, face.size.x * 0.22, 1), Color("7a4e2a"))
+	for n in [face.position + Vector2(1, 1), Vector2(face.end.x - 2, face.position.y + 1), Vector2(face.position.x + 1, face.end.y - 2), face.end - Vector2(2, 2)]:
+		draw_rect(Rect2(n, Vector2.ONE), Color("d0c0a0"))
+	PixelFont.draw_centered(self, cx + 1, face.position.y + 3, title, Color("3a2214"))
+	PixelFont.draw_centered(self, cx, face.position.y + 2, title, Color("ffd76a") if saved else Color("f0d8a0"))
 
 
 func _cloud(r: Rect2, goal_x: float, pushed: bool) -> void:
@@ -611,39 +754,141 @@ func _cloud(r: Rect2, goal_x: float, pushed: bool) -> void:
 	draw_rect(Rect2(r.position.x, r.position.y, r.size.x, 2), Pal.INK)
 	draw_rect(Rect2(r.position.x, r.position.y + 2, r.size.x, 2), Color("dfe3f0"))
 	var base_y := r.position.y
-	var hall := Rect2(r.position.x + 116, base_y - 34, 56, 34)
-	draw_rect(hall.grow(1), Pal.INK)
-	draw_rect(hall, Pal.NIGHT_1)
-	draw_rect(Rect2(hall.position, Vector2(hall.size.x, 2)), Pal.NIGHT_2)
-	for i in 3:
-		draw_rect(Rect2(hall.position.x + 6 + i * 16, hall.position.y + 8, 8, 10), Pal.INK)
-		draw_rect(Rect2(hall.position.x + 7 + i * 16, hall.position.y + 9, 6, 8), Pal.YELLOW if pushed else Pal.NIGHT_0)
-	draw_rect(Rect2(hall.position.x + 22, hall.end.y - 12, 12, 12), Pal.INK)
-	draw_rect(Rect2(hall.position.x + 23, hall.end.y - 11, 10, 11), Pal.WOOD_DARK)
-	for i in 10:
-		draw_rect(Rect2(hall.position.x - 4 + i * 3, hall.position.y - 2 - i, hall.size.x + 8 - i * 6, 1), Pal.INK if i == 9 else Pal.RUST)
-	var banner := Rect2(hall.position.x - 6, hall.position.y - 26, hall.size.x + 12, 11)
-	draw_rect(banner.grow(1), Pal.INK)
-	draw_rect(banner, Pal.PAPER)
-	PixelFont.draw_centered(self, banner.get_center().x, banner.position.y + 2, "GITHUB", Pal.SOIL)
-	var pole := Vector2(r.position.x + 80, base_y)
-	draw_rect(Rect2(pole.x, pole.y - 44, 2, 44), Pal.INK)
-	draw_rect(Rect2(pole.x, pole.y - 44, 1, 44), Pal.STONE_TOP)
-	var fy := pole.y - 42 if pushed else pole.y - 12
-	var wave := round(sin(_time * 5.0))
-	var flag := Rect2(pole.x + 2, fy, 22, 10)
-	draw_rect(flag.grow(1), Pal.INK)
-	draw_rect(flag, Pal.PURPLE if pushed else Pal.STONE_LIGHT)
-	draw_rect(Rect2(flag.position.x + 16, flag.position.y + wave, 6, 10), Pal.PURPLE if pushed else Pal.STONE_LIGHT)
-	PixelFont.draw(self, flag.position + Vector2(1, 1), "main", Pal.WHITE if pushed else Pal.STONE_HI)
+	_guild_hall(Vector2(r.position.x + 144, base_y), pushed)
+	_pennant(Vector2(r.position.x + 72, base_y), 44.0, pushed, "main", Pal.PURPLE)
 	var n := level.repo.pushed_commits
 	for i in 3:
-		var p := Vector2(r.position.x + 20 + i * 14, base_y - 12)
-		if i < 2:
-			draw_rect(Rect2(p.x + 4, p.y + 3, 10, 1), Pal.SOIL)
-		draw_rect(Rect2(p - Vector2(3, 0), Vector2(7, 7)), Pal.INK)
-		draw_rect(Rect2(p - Vector2(2, -1), Vector2(5, 5)), Pal.PURPLE if i < n else Pal.NIGHT_2)
+		_commit_stone(Vector2(r.position.x + 20 + i * 14, base_y), i < n, Pal.PURPLE, i < 2)
 	PixelFont.draw(self, Vector2(r.position.x + 14, base_y - 24), "origin", Color(Pal.DUSK, 0.9))
+
+
+## GitHub on its cloud: a pale marble guild hall with steps, columns, a carved frieze and a
+## pediment, its windows and doorway lit violet once your work has been sent up.
+func _guild_hall(foot: Vector2, pushed: bool) -> void:
+	var cx := foot.x
+	var base := foot.y
+	var marble := Color("b8b4cc")
+	var marble_l := Color("d8d4e8")
+	var marble_d := Color("7a7690")
+	var violet := Color("b388ff")
+	var glow := 0.75 + 0.25 * sin(_time * 2.3)
+	if pushed:
+		for i in 4:
+			var w := 76.0 - i * 16.0
+			draw_rect(Rect2(cx - w * 0.5, base - 1, w, 2), Color(violet, 0.1 + i * 0.04))
+	# Three steps.
+	for i in 3:
+		var st := Rect2(cx - 34 + i * 3, base - 3 - i * 3, 68 - i * 6, 3)
+		draw_rect(st.grow(1), Pal.INK)
+		draw_rect(st, marble_d)
+		draw_rect(Rect2(st.position, Vector2(st.size.x, 1)), marble)
+	# Back wall and doorway.
+	var wall := Rect2(cx - 26, base - 34, 52, 25)
+	draw_rect(wall.grow(1), Pal.INK)
+	draw_rect(wall, Color("5a5672"))
+	for y in range(int(wall.position.y) + 4, int(wall.end.y), 5):
+		draw_rect(Rect2(wall.position.x, y, wall.size.x, 1), Color("4c4864"))
+	var door := Rect2(cx - 6, wall.end.y - 16, 12, 16)
+	draw_rect(door.grow(1), Pal.INK)
+	draw_rect(Rect2(door.position.x + 1, door.position.y - 2, door.size.x - 2, 2), Pal.INK)
+	draw_rect(door, Color("16122a"))
+	if pushed:
+		draw_rect(door, Color(violet, 0.3 * glow))
+		draw_rect(Rect2(door.position.x + 2, door.end.y - 2, door.size.x - 4, 2), Color(violet, 0.5))
+	# Tall windows between the columns.
+	for wx in [cx - 19, cx + 13]:
+		var win := Rect2(wx, wall.position.y + 7, 6, 12)
+		draw_rect(win.grow(1), Pal.INK)
+		draw_rect(Rect2(win.position.x + 1, win.position.y - 2, 4, 2), Pal.INK)
+		draw_rect(win, Color(violet, 0.45 + 0.35 * glow) if pushed else Color("1c1836"))
+		draw_rect(Rect2(win.position.x + 2, win.position.y, 1, win.size.y), Color("2a2640"))
+	# Four columns with capitals and bases.
+	for colx in [cx - 26, cx - 12, cx + 9, cx + 23]:
+		var c := Rect2(colx, wall.position.y + 2, 4, wall.size.y - 2)
+		draw_rect(c.grow(1), Pal.INK)
+		draw_rect(c, marble)
+		draw_rect(Rect2(c.position.x, c.position.y, 1, c.size.y), marble_l)
+		draw_rect(Rect2(c.end.x - 1, c.position.y, 1, c.size.y), marble_d)
+		draw_rect(Rect2(c.position.x + 2, c.position.y, 1, c.size.y), Color(marble_d, 0.5))
+		draw_rect(Rect2(c.position.x - 1, c.position.y - 1, 6, 2), marble_l)
+		draw_rect(Rect2(c.position.x - 1, c.end.y - 1, 6, 2), marble_d)
+	# Frieze with the carved name.
+	var frieze := Rect2(cx - 32, wall.position.y - 9, 64, 9)
+	draw_rect(frieze.grow(1), Pal.INK)
+	draw_rect(frieze, marble)
+	draw_rect(Rect2(frieze.position, Vector2(frieze.size.x, 1)), marble_l)
+	draw_rect(Rect2(frieze.position.x, frieze.end.y - 1, frieze.size.x, 1), marble_d)
+	PixelFont.draw_centered(self, cx, frieze.position.y + 1, "GITHUB", Color("3a3456"))
+	# Pediment: a low marble triangle with a glowing branch sigil in the middle.
+	var rise := 13
+	for i in rise:
+		var half := 36.0 - i * (34.0 / rise)
+		var y := frieze.position.y - 1 - i
+		draw_rect(Rect2(round(cx - half) - 1, y, round(half * 2) + 2, 1), Pal.INK)
+		draw_rect(Rect2(round(cx - half), y, round(half * 2), 1), marble_l if i == 0 or i % 4 == 0 else marble)
+	draw_rect(Rect2(cx - 34, frieze.position.y - 2, 68, 1), marble_l)
+	var sg := Vector2(cx, frieze.position.y - 6)
+	var sc := Color(violet, 0.6 + 0.4 * glow) if pushed else Color("6a6688")
+	if pushed:
+		_disc(sg, 5, Color(violet, 0.18 * glow))
+	draw_rect(Rect2(sg.x - 3, sg.y - 3, 1, 6), sc)
+	draw_rect(Rect2(sg.x - 3, sg.y - 1, 5, 1), sc)
+	draw_rect(Rect2(sg.x + 2, sg.y - 1, 1, 1), sc)
+	for n in [Vector2(sg.x - 3, sg.y - 4), Vector2(sg.x - 3, sg.y + 3), Vector2(sg.x + 3, sg.y - 1)]:
+		draw_rect(Rect2(n - Vector2(1, 1), Vector2(3, 3)), Pal.INK)
+		draw_rect(Rect2(n, Vector2.ONE), sc)
+	# Acroteria: small gold finials on the corners and peak.
+	for f in [Vector2(cx - 35, frieze.position.y - 3), Vector2(cx + 34, frieze.position.y - 3), Vector2(cx, frieze.position.y - rise - 2)]:
+		draw_rect(Rect2(f - Vector2(1, 1), Vector2(3, 3)), Pal.INK)
+		draw_rect(Rect2(f, Vector2(1, 1)), Pal.GOLD)
+
+
+## A flagpole with a gold finial and a swallow-tailed pennant that rides up when raised.
+func _pennant(foot: Vector2, height: float, up: bool, label: String, col: Color) -> void:
+	var top := foot.y - height
+	draw_rect(Rect2(foot.x - 1, top, 4, height), Pal.INK)
+	draw_rect(Rect2(foot.x, top, 2, height), Color("6b4a32"))
+	draw_rect(Rect2(foot.x, top, 1, height), Color("8a6444"))
+	draw_rect(Rect2(foot.x - 2, foot.y - 3, 6, 3), Pal.INK)
+	draw_rect(Rect2(foot.x - 1, foot.y - 2, 4, 2), Color("4c4656"))
+	draw_rect(Rect2(foot.x - 1, top - 4, 4, 4), Pal.INK)
+	draw_rect(Rect2(foot.x, top - 3, 2, 2), Pal.GOLD)
+	var c := col if up else Pal.STONE_LIGHT
+	var w := maxf(22.0, PixelFont.width(label) + 8)
+	var fy := top + 2 if up else foot.y - 14
+	var t := _time * 5.0
+	# The cloth in vertical strips, each a little behind the one before, so it ripples.
+	for i in int(w):
+		var off := round(sin(t - i * 0.35) * (i / w) * 2.0)
+		var hgt := 10.0
+		var tail := i > w - 5
+		draw_rect(Rect2(foot.x + 2 + i, fy + off - 1, 1, hgt + 2), Pal.INK)
+		if tail:
+			# Swallowtail notch.
+			var notch := (i - (w - 5)) * 1.0
+			draw_rect(Rect2(foot.x + 2 + i, fy + off, 1, 4 - notch * 0.6), c)
+			draw_rect(Rect2(foot.x + 2 + i, fy + off + 6 + notch * 0.6, 1, 4 - notch * 0.6), c)
+		else:
+			draw_rect(Rect2(foot.x + 2 + i, fy + off, 1, hgt), c if i % 6 != 5 else c.darkened(0.15))
+			draw_rect(Rect2(foot.x + 2 + i, fy + off, 1, 1), c.lightened(0.25))
+	PixelFont.draw(self, Vector2(foot.x + 4, fy + 2), label, Pal.WHITE if up else Pal.STONE_HI)
+
+
+## A small rune stone standing for one commit on GitHub: dark until it holds a pushed commit.
+func _commit_stone(foot: Vector2, lit: bool, col: Color, link: bool) -> void:
+	var r := Rect2(foot.x - 3, foot.y - 10, 7, 10)
+	if link:
+		draw_rect(Rect2(r.end.x, foot.y - 6, 7, 1), Color(col, 0.6) if lit else Pal.NIGHT_2)
+	draw_rect(r.grow(1), Pal.INK)
+	draw_rect(Rect2(r.position.x + 1, r.position.y - 1, r.size.x - 2, 1), Pal.INK)
+	draw_rect(r, Color("4c4656"))
+	draw_rect(Rect2(r.position.x, r.position.y, 1, r.size.y), Color("5e586a"))
+	if lit:
+		_disc(r.get_center(), 5, Color(col, 0.18 + 0.08 * sin(_time * 3.0 + foot.x)))
+		draw_rect(Rect2(r.position.x + 2, r.position.y + 3, 3, 1), col)
+		draw_rect(Rect2(r.position.x + 3, r.position.y + 2, 1, 5), col)
+	else:
+		draw_rect(Rect2(r.position.x + 3, r.position.y + 2, 1, 5), Color("3a3442"))
 
 
 ## A board listing the branches, the one you're on marked with *.
@@ -681,17 +926,8 @@ func _branch_cloud(r: Rect2) -> void:
 	for b in repo.remote_branches:
 		if b != GitRepo.BRANCH:
 			branch = b
-	var pole := Vector2(r.position.x + 30, r.position.y)
-	draw_rect(Rect2(pole.x, pole.y - 40, 2, 40), Pal.INK)
-	draw_rect(Rect2(pole.x, pole.y - 40, 1, 40), Pal.STONE_TOP)
 	var up := branch != ""
-	var label := branch if up else "?"
-	var fw := maxf(22.0, PixelFont.width(label) + 6)
-	var fy := pole.y - 38 if up else pole.y - 12
-	var flag := Rect2(pole.x + 2, fy, fw, 10)
-	draw_rect(flag.grow(1), Pal.INK)
-	draw_rect(flag, Pal.TEAL if up else Pal.STONE_LIGHT)
-	PixelFont.draw(self, flag.position + Vector2(3, 1), label, Pal.INK if up else Pal.STONE_HI)
+	_pennant(Vector2(r.position.x + 30, r.position.y), 40.0, up, branch if up else "?", Pal.TEAL)
 	PixelFont.draw(self, Vector2(r.position.x + 44, r.position.y - 12), "origin/" + (branch if up else "..."), Color(Pal.DUSK, 0.9))
 
 
@@ -832,6 +1068,12 @@ func _companion(name: String, x: float, branch: String) -> void:
 	if not moving:
 		# Caught up: stand a step behind you instead of on top of you.
 		at = level.player.position + Vector2(-14.0 * (order + 1) * level.player.facing, 0)
+		if level.def.goal_kind != "cloud" and absf(level.player.position.x - level.goal_point().x) < 50.0:
+			# At the house they wait out front beside it, not inside its walls.
+			var gx := level.goal_point().x
+			var g: Rect2 = level.islands()[level.def.goal_island]
+			var side := 1.0 if gx + 76.0 <= g.end.x - 4.0 else -1.0
+			at = Vector2(gx + side * (50.0 + 22.0 * order), level.player.position.y)
 		prev = at
 	var happy := level.next_step() == ""
 	var pose := "idle0" if int(_time * 1.5 + order) % 2 == 0 else "idle3"
