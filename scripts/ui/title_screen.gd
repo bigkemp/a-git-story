@@ -77,12 +77,12 @@ func _show_title() -> void:
 			var title := ch.to_lower()
 			var num := title.get_slice(" - ", 0).replace("chapter ", "ch ")
 			var rest := title.get_slice(" - ", 1) if title.contains(" - ") else ""
-			var rows := Hud._wrap_words(rest, 22 if Layout.portrait else 16) if rest != "" else []
+			var rows := Hud._wrap_words(rest, 24) if rest != "" else []
 			if rows.size() > 2:
 				rows = [rows[0], " ".join(rows.slice(1))]
-			play.flat_sub = num + (": " + rows[0] if rows.size() > 0 else "")
-			if rows.size() > 1:
-				play.flat_sub += "\n" + rows[1]
+			play.flat_sub = num
+			for r in rows:
+				play.flat_sub += "\n" + r
 	else:
 		play.pressed.connect(_show_levels)
 	add_child(play)
@@ -366,11 +366,13 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 		# A cord tied across the sheet with a padlock on the knot.
 		var cy := sheet.position.y + 28
 		for x in range(int(sheet.position.x - 1), int(sheet.end.x + 1)):
-			var yy: float = cy + round((x - cx) * 0.55)
-			if yy > sheet.position.y + 14 and yy < sheet.position.y + 41:
+			var yy: float = cy + round((x - cx) * 0.4)
+			if yy > sheet.position.y + 15 and yy < sheet.position.y + 39:
 				b.draw_rect(Rect2(x, yy, 1, 2), Color("2a1e14"))
 				b.draw_rect(Rect2(x, yy, 1, 1), Color("8a6a40") if x % 3 else Color("6a5030"))
-		var lk := Vector2(cx - 5, fy2 - 2)
+		var label := "SOON" if id > Levels.COUNT else "LOCKED"
+		var lw := PixelFont.width(label) + 14
+		var lk := Vector2(round(cx - lw * 0.5), fy2 + 5)
 		b.draw_rect(Rect2(lk + Vector2(2, -4), Vector2(7, 6)), Color("1a110a"))
 		b.draw_rect(Rect2(lk + Vector2(3, -3), Vector2(5, 4)), Color("6a6a74"))
 		b.draw_rect(Rect2(lk + Vector2(4, -2), Vector2(3, 3)), Color("1a110a"))
@@ -378,7 +380,7 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 		b.draw_rect(Rect2(lk + Vector2(1, 1), Vector2(9, 7)), Color("b08a3a"))
 		b.draw_rect(Rect2(lk + Vector2(1, 1), Vector2(9, 2)), Color("e0b15a"))
 		b.draw_rect(Rect2(lk + Vector2(5, 4), Vector2(1, 3)), Color("1a110a"))
-		PixelFont.draw_centered(b, cx, fy2 + 10, "SOON" if id > Levels.COUNT else "LOCKED", Color("3a2f24"))
+		PixelFont.draw(b, Vector2(lk.x + 14, fy2 + 6), label, Color("3a2f24"))
 	else:
 		# Little ink rule, then the stars earned.
 		b.draw_rect(Rect2(cx - 12, fy2 - 3, 24, 1), Color(ink, 0.35))
@@ -600,7 +602,7 @@ func _draw() -> void:
 		PixelFont.draw_centered(self, vp.x * 0.5, my, msg, Color("ffd76a"), 1, Pal.INK)
 	# On an upright phone the logo fills the top, so the version moves to the bottom corner.
 	if not (Layout.portrait and _mode == "title"):
-		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.87 - PLAYTEST FIXES", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
+		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.88 - VISUAL PASS", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
 
 
 ## A dark translucent ribbon under the subtitle, with gold filigree running out from both ends.

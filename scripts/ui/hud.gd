@@ -132,8 +132,7 @@ func _draw() -> void:
 	if not Layout.portrait:
 		_draw_status(w)
 	if not touch_mode and elapsed < 40.0:
-		var hint := "ENTER: TERMINAL   ARROWS/WASD: MOVE   SPACE: JUMP"
-		PixelFont.draw(self, Vector2(6, size.y - 11), hint, Color(Pal.PAPER, 0.55), 1, Pal.INK)
+		_draw_keys()
 	# Intro card.
 	if _intro > 0.0:
 		# A band that unrolls from the centre, gold rules either side, the title, then the goal.
@@ -141,6 +140,8 @@ func _draw() -> void:
 		var open := clampf((3.0 - _intro) * 4.0, 0.0, 1.0)
 		var cy := size.y * 0.36
 		var bw := w * open
+		# Dim the world a little behind the title while it is up.
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.01, 0.06, 0.35 * a))
 		draw_rect(Rect2(w * 0.5 - bw * 0.5, cy - 6, bw, 38), Color(Pal.INK, 0.8 * a))
 		draw_rect(Rect2(w * 0.5 - bw * 0.5, cy - 6, bw, 1), Color(Pal.GOLD, 0.7 * a))
 		draw_rect(Rect2(w * 0.5 - bw * 0.5, cy + 31, bw, 1), Color(Pal.GOLD, 0.7 * a))
@@ -245,7 +246,7 @@ func _draw_narrator(w: float, idle: bool = false) -> void:
 	if not Layout.portrait and repo != null:
 		right = w - _status_width() - 10.0
 	# Floating words, no panel: pale text with a dark outline so it reads over any sky.
-	var max_chars := int((right - left - 8.0) / PixelFont.ADVANCE)
+	var max_chars := int((right - left - (30.0 if idle else 8.0)) / PixelFont.ADVANCE)
 	var rows := _wrap_words(line, max_chars)
 	var a := fade
 	var cx := (left + right) * 0.5
@@ -253,6 +254,25 @@ func _draw_narrator(w: float, idle: bool = false) -> void:
 	var left_chars := shown
 	var ink := Color(Pal.INK, 0.9 * a)
 	var col := Color(Pal.PAPER, a)
+	if idle and not rows.is_empty():
+		# The standing clue sits in a quest pill: a dark slate band with a small scroll icon.
+		var pw := 0.0
+		for r in rows:
+			pw = maxf(pw, PixelFont.width(r))
+		var pill := Rect2(round(cx - pw * 0.5) - 16, y - 4, pw + 22, rows.size() * 10 + 5)
+		draw_rect(pill.grow(1), Color(Color("0d0a14"), 0.7 * a))
+		draw_rect(pill, Color(Color("1c1830"), 0.72 * a))
+		draw_rect(Rect2(pill.position.x + 2, pill.position.y, pill.size.x - 4, 1), Color(Color("c9a25a"), 0.6 * a))
+		draw_rect(Rect2(pill.position.x + 2, pill.end.y - 1, pill.size.x - 4, 1), Color(Color("6a4a2a"), 0.6 * a))
+		var sx: float = pill.position.x + 4
+		var sy: float = pill.position.y + floor(pill.size.y * 0.5) - 4
+		draw_rect(Rect2(sx, sy + 1, 7, 6), Color(Pal.INK, a))
+		draw_rect(Rect2(sx + 1, sy + 1, 5, 6), Color(Pal.PAPER, a))
+		draw_rect(Rect2(sx, sy, 7, 2), Color(Pal.WOOD, a))
+		draw_rect(Rect2(sx, sy + 7, 7, 2), Color(Pal.WOOD, a))
+		draw_rect(Rect2(sx + 2, sy + 3, 3, 1), Color(Pal.WOOD_DARK, a))
+		draw_rect(Rect2(sx + 2, sy + 5, 2, 1), Color(Pal.WOOD_DARK, a))
+		cx += 6.0
 	for r in rows:
 		var part: String = r.substr(0, clampi(left_chars, 0, r.length()))
 		# Centre on the full row so the words don't slide while they type.
@@ -340,8 +360,8 @@ func _draw_goal() -> void:
 	for i in 3:
 		var state := "full" if i < 3 - lost else ("break" if _break[i] >= 0.0 and _break[i] < 0.45 else "empty")
 		var pulse := lost == 2 and i == 0 and int(_time * 6.0) % 2 == 0
-		_heart(Vector2(x + i * 10, y + 4), state, clampf(_break[i] / 0.45, 0.0, 1.0) if _break[i] >= 0.0 else 0.0, pulse)
-	x += 31.0
+		_heart(Vector2(x + 1 + i * 12, y + 3), state, clampf(_break[i] / 0.45, 0.0, 1.0) if _break[i] >= 0.0 else 0.0, pulse)
+	x += 38.0
 	if party_hearts:
 		PixelFont.draw(self, Vector2(x, y + 5), "PARTY", Pal.GOLD, 1, Pal.INK)
 		x += PixelFont.width("PARTY") + 6.0
@@ -363,32 +383,72 @@ func _draw_goal() -> void:
 		_goal_bottom += 2.0 + ghosts.strip_height()
 
 
-const HEART := [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]
+const HEART := [".XXX.XXX.", "XXXXXXXXX", "XXXXXXXXX", "XXXXXXXXX", ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X...."]
 
 
+## A 9x8 heart with an ink outline, a drop shadow, a glint and a darker lower half. A heart that
+## breaks flashes white and shakes before its halves fall away.
 func _heart(at: Vector2, state: String, k: float, pulse: bool) -> void:
-	for r in 6:
-		for c in 7:
+	if state == "break" and k < 0.35:
+		at.x += round(sin(k * 90.0) * 2.0)
+	for r in HEART.size():
+		for c in 9:
+			if HEART[r][c] == "X":
+				draw_rect(Rect2(at.x + c, at.y + r + 2, 1, 1), Color(0, 0, 0, 0.45))
+	for r in HEART.size():
+		for c in 9:
 			if HEART[r][c] == "X":
 				draw_rect(Rect2(at.x + c - 1, at.y + r - 1, 3, 3), Pal.INK)
-	for r in 6:
-		for c in 7:
+	for r in HEART.size():
+		for c in 9:
 			if HEART[r][c] != "X":
 				continue
 			var cell := Rect2(at.x + c, at.y + r, 1, 1)
 			if state == "full":
-				var col := Color("ffb0b0") if r == 1 and c < 3 else (Color("a8283a") if r > 3 else Color("e0434f"))
+				var col := Color("e0434f")
+				if r >= 4 or (r == 3 and c > 5):
+					col = Color("a8283a")
+				if (r == 1 and (c == 1 or c == 2)) or (r == 2 and c == 1):
+					col = Color("ffd0d0")
 				if pulse:
 					col = col.lightened(0.35)
 				draw_rect(cell, col)
 			else:
 				draw_rect(cell, Color("3a2f5c"))
+				if r == 1 and c < 3:
+					draw_rect(cell, Color("4a3f70"))
 				if state == "break":
-					# The two halves fall apart.
-					var sd := -1.0 if c <= 3 else 1.0
-					draw_rect(Rect2(cell.position + Vector2(sd * k * 4.0, k * k * 10.0), cell.size), Color(Color("a8283a") if r > 3 else Color("e0434f"), 1.0 - k))
+					var sd := -1.0 if c <= 4 else 1.0
+					var col := Color.WHITE if k < 0.2 else (Color("a8283a") if r > 3 else Color("e0434f"))
+					draw_rect(Rect2(cell.position + Vector2(sd * k * 4.0, k * k * 10.0), cell.size), Color(col, 1.0 - k))
 	if state == "break" and k < 0.3:
-		draw_rect(Rect2(at.x + 3, at.y + 1, 1, 4), Color.WHITE)
+		draw_rect(Rect2(at.x + 4, at.y + 1, 1, 5), Color.WHITE)
+		draw_rect(Rect2(at.x + 3, at.y + 3, 1, 2), Color.WHITE)
+
+
+## The key hint as a footer strip with small keycaps: [ENTER] Terminal  [WASD] Move  [SPACE] Jump.
+func _draw_keys() -> void:
+	var items := [["ENTER", "Terminal"], ["WASD", "Move"], ["SPACE", "Jump"]]
+	var y := size.y - 13.0
+	var total := 0.0
+	for it in items:
+		total += PixelFont.width(it[0]) + 6 + 4 + PixelFont.width(it[1]) + 12
+	var x := 6.0
+	var a := clampf((40.0 - elapsed) / 3.0, 0.0, 1.0)
+	draw_rect(Rect2(0, y - 3, total + 6, 16), Color(Color("0d0a14"), 0.55 * a))
+	draw_rect(Rect2(0, y - 3, total + 6, 1), Color(Color("c9a25a"), 0.3 * a))
+	for it in items:
+		var kw := PixelFont.width(it[0]) + 6
+		var cap := Rect2(x, y - 1, kw, 10)
+		draw_rect(Rect2(cap.position + Vector2(0, 2), cap.size), Color(Pal.INK, a))
+		draw_rect(cap.grow(1), Color(Pal.INK, a))
+		draw_rect(cap, Color(Color("d8d0c0"), a))
+		draw_rect(Rect2(cap.position, Vector2(cap.size.x, 1)), Color(Color.WHITE, a))
+		draw_rect(Rect2(cap.position.x, cap.end.y - 1, cap.size.x, 1), Color(Color("9a907e"), a))
+		PixelFont.draw(self, Vector2(x + 3, y), it[0], Color(Pal.INK, a))
+		x += kw + 4
+		PixelFont.draw(self, Vector2(x, y), it[1], Color(Pal.PAPER, 0.85 * a), 1, Color(Pal.INK, a))
+		x += PixelFont.width(it[1]) + 12
 
 
 ## The status card as a couple of short lines, for the docked terminal in portrait.
@@ -441,15 +501,19 @@ func _draw_status(w: float) -> void:
 	var cw := maxf(120.0, 92.0 + bw)
 	if repo.merging():
 		cw = maxf(cw, PixelFont.width("MERGING " + repo.merge_branch) + 12)
-	var r := Rect2(w - cw - 4, 4, cw, 40 + states.size() * 9 + (9 if repo.merging() else 0))
+	var r := Rect2(w - cw - 4, 4, cw, 40 + states.size() * 10 + (9 if repo.merging() else 0))
 	_panel(r)
 	var x := r.position.x + 5
 	var y := r.position.y + 4
 	PixelFont.draw(self, Vector2(x, y), "~/hello-world", Pal.LILAC)
 	if repo.initialized:
 		var bc := Pal.GREEN if repo.head == GitRepo.BRANCH else Pal.TEAL
-		draw_rect(Rect2(r.end.x - bw - 4, y - 1, bw, 9), Pal.shade(bc, 0.5))
-		PixelFont.draw(self, Vector2(r.end.x - bw - 1, y), repo.head, Pal.WHITE)
+		# The branch as a rounded pill.
+		var pill := Rect2(r.end.x - bw - 6, y - 1, bw + 2, 9)
+		draw_rect(Rect2(pill.position.x + 1, pill.position.y - 1, pill.size.x - 2, pill.size.y + 2), Pal.shade(bc, 0.55))
+		draw_rect(pill, Pal.shade(bc, 0.45))
+		draw_rect(Rect2(pill.position.x + 1, pill.position.y - 1, pill.size.x - 2, 1), Pal.shade(bc, 0.2))
+		PixelFont.draw(self, Vector2(pill.position.x + 2, y), repo.head, Pal.WHITE)
 	y += 11
 	if repo.merging():
 		PixelFont.draw(self, Vector2(x, y), "MERGING " + repo.merge_branch, Pal.RED)
@@ -473,9 +537,18 @@ func _draw_status(w: float) -> void:
 		elif state == "committed":
 			tag = "*"
 			c = Pal.SKY_BLUE if repo.is_pushed() else Pal.ORANGE
-		PixelFont.draw(self, Vector2(x, y), tag, c)
-		PixelFont.draw(self, Vector2(x + 10, y), f, c if repo.initialized else Pal.PAPER_SHADE)
-		y += 9
+		if repo.initialized:
+			# A small coloured status badge in front of each file.
+			var badge := "+" if tag == "*" else tag
+			draw_rect(Rect2(x - 1, y - 1, 8, 9), c.darkened(0.55))
+			draw_rect(Rect2(x - 1, y - 1, 8, 1), c.darkened(0.2))
+			PixelFont.draw(self, Vector2(x + 1, y), badge if tag != "*" else "", c.lightened(0.3))
+			if tag == "*":
+				# Committed: a tick.
+				for q in [Vector2(1, 4), Vector2(2, 5), Vector2(3, 4), Vector2(4, 3), Vector2(5, 2)]:
+					draw_rect(Rect2(Vector2(x, y) + q, Vector2(1, 1)), c.lightened(0.3))
+		PixelFont.draw(self, Vector2(x + 11, y), f, c if repo.initialized else Pal.PAPER_SHADE)
+		y += 10
 	y += 2
 	if not repo.initialized:
 		PixelFont.draw(self, Vector2(x, y), "not a git repo", Pal.DUSK)
@@ -490,31 +563,32 @@ func _draw_status(w: float) -> void:
 		PixelFont.draw(self, Vector2(x, y), remote_text, rc)
 		y += 9
 	var commit_text := "commits: %d" % repo.commits.size()
-	PixelFont.draw(self, Vector2(x, y), commit_text, Pal.ORANGE if repo.commits.size() > 0 else Pal.DUSK)
+	var cc := Pal.ORANGE if repo.commits.size() > 0 else Pal.DUSK
+	# A tiny commit-node icon before the count.
+	draw_rect(Rect2(x, y + 3, 7, 1), Color(cc, 0.6))
+	draw_rect(Rect2(x + 2, y + 1, 3, 5), Pal.INK)
+	draw_rect(Rect2(x + 1, y + 2, 5, 3), Pal.INK)
+	draw_rect(Rect2(x + 2, y + 2, 3, 3), cc)
+	PixelFont.draw(self, Vector2(x + 10, y), commit_text, cc)
 	if repo.is_pushed():
 		PixelFont.draw_right(self, r.end.x - 5, y, "PUSHED", Pal.PURPLE)
 
 
 func _panel(r: Rect2) -> void:
-	# Dark leather, banded, with a bevel and gold corner brackets like a bound grimoire.
-	draw_rect(Rect2(r.position + Vector2(0, 2), r.size), Pal.INK)
-	draw_rect(r.grow(1), Pal.INK)
-	var top := Color("2a201c")
-	var low := Color("1a1412")
+	# Dark slate-obsidian with a muted copper frame, a gold top edge and gold corner studs.
+	draw_rect(Rect2(r.position + Vector2(1, 2), r.size), Color(Pal.INK, 0.7))
+	draw_rect(r.grow(1), Color("0d0a14"))
+	var top := Color("221d36")
+	var low := Color("16121f")
 	for i in 3:
 		var y0: float = r.position.y + floor(r.size.y * i / 3.0)
 		var y1: float = r.position.y + floor(r.size.y * (i + 1) / 3.0)
-		draw_rect(Rect2(r.position.x, y0, r.size.x, y1 - y0), Color(top.lerp(low, i / 2.0), 0.95))
-	draw_rect(Rect2(r.position.x + 1, r.position.y, r.size.x - 2, 1), Pal.STONE_LIGHT)
-	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Pal.VOID)
-	draw_rect(Rect2(r.position.x + 2, r.position.y + 2, r.size.x - 4, 1), Color(Pal.GOLD, 0.12))
-	var g := Pal.shade(Pal.GOLD, 0.1)
-	var l := floorf(minf(5.0, r.size.y * 0.4))
-	draw_rect(Rect2(r.position.x, r.position.y, l, 1), g)
-	draw_rect(Rect2(r.position.x, r.position.y, 1, l), g)
-	draw_rect(Rect2(r.end.x - l, r.position.y, l, 1), g)
-	draw_rect(Rect2(r.end.x - 1, r.position.y, 1, l), g)
-	draw_rect(Rect2(r.position.x, r.end.y - 1, l, 1), g)
-	draw_rect(Rect2(r.position.x, r.end.y - l, 1, l), g)
-	draw_rect(Rect2(r.end.x - l, r.end.y - 1, l, 1), g)
-	draw_rect(Rect2(r.end.x - 1, r.end.y - l, 1, l), g)
+		draw_rect(Rect2(r.position.x, y0, r.size.x, y1 - y0), Color(top.lerp(low, i / 2.0), 0.92))
+	draw_rect(Rect2(r.position.x, r.position.y, r.size.x, 1), Color("c9a25a"))
+	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Color("6a4a2a"))
+	draw_rect(Rect2(r.position.x, r.position.y + 1, 1, r.size.y - 2), Color("8a6a3a"))
+	draw_rect(Rect2(r.end.x - 1, r.position.y + 1, 1, r.size.y - 2), Color("6a4a2a"))
+	draw_rect(Rect2(r.position.x + 2, r.position.y + 2, r.size.x - 4, 1), Color(Pal.GOLD, 0.08))
+	if r.size.x >= 12 and r.size.y >= 12:
+		for c in [r.position, Vector2(r.end.x - 2, r.position.y), Vector2(r.position.x, r.end.y - 2), r.end - Vector2(2, 2)]:
+			draw_rect(Rect2(c, Vector2(2, 2)), Color("e0b15a"))

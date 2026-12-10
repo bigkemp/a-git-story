@@ -214,7 +214,7 @@ func _run() -> void:
 			await wait(0.2)
 		get_tree().quit()
 		return
-	if only == -19:
+	if only == -20:
 		# Title with a save part-way through the story: CONTINUE card, lit path stones.
 		for i in range(1, 6):
 			Save.record(i, 3, "")
