@@ -141,10 +141,14 @@ func _draw() -> void:
 		for r in rects:
 			top = minf(top, r.position.y)
 		var cx := (rects[0].position.x + rects[rects.size() - 1].end.x) * 0.5
-		var w := PixelFont.width(label)
+		var text := _fit_label(label) if chained else label
+		var w := PixelFont.width(text)
 		var pos := Vector2(round(cx - w * 0.5), top - 14)
 		if style == "steps":
 			pos = Vector2(rects[0].position.x, rects[0].end.y + 4)
+		elif chained:
+			# A file's bridge wears its plaque under the deck, clear of the hero and the scrolls.
+			pos.y = rects[0].end.y + 5
 		# Keep the whole label on screen, sliding it along its bridge.
 		# The view in this piece's own coordinates (pieces can sit under a moved parent).
 		var vw := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
@@ -164,7 +168,7 @@ func _draw() -> void:
 		if chained and k2 > 0.0:
 			_draw_chains(k2)
 		if k2 > 0.0:
-			_plaque(pos, w, label, color, k2)
+			_plaque(pos, w, text, color, k2)
 
 
 ## A brass plaque with rivets for a label: dark bronze face, gold rim, the text in its colour.
@@ -394,12 +398,31 @@ func _draw_ghost() -> void:
 	var last := rects[rects.size() - 1]
 	var center := Vector2((first.position.x + last.end.x) * 0.5, minf(first.position.y, last.position.y) - 12)
 	if ghost_label != "":
-		var w := PixelFont.width(ghost_label)
+		# Hung under its slab, so it never sits on the hero or the file scrolls on the ledge above;
+		# on a narrow phone view "theirs (raise-bridge): 4" shortens to "theirs: 4".
+		var text := _fit_label(ghost_label)
+		var w := PixelFont.width(text)
 		center.x = _on_screen_x(center.x, w)
-		var ty := center.y - 1
-		_plaque(Vector2(round(center.x - w * 0.5), ty), w, ghost_label, Color(c, 1.0), 0.9)
+		var ty := maxf(first.end.y, last.end.y) + 5.0
+		_plaque(Vector2(round(center.x - w * 0.5), ty), w, text, Color(c, 1.0), 0.9)
 	else:
 		PixelFont.draw_centered(self, center.x, center.y + 2.0 * sin(_time * 2.0), "?", Color(Pal.DUSK, a + 0.2))
+
+
+## The label as it fits the view: "theirs (raise-bridge): 4" loses its "(...)" part when the whole
+## of it is wider than the view (an upright phone, zoomed in).
+func _fit_label(text: String) -> String:
+	var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+	var cut := text.find(" (")
+	var close := text.find(")", cut)
+	var room := view.size.x * 0.75
+	if PixelFont.width(text) + 40.0 <= room:
+		return text
+	if cut >= 0 and close >= 0:
+		text = text.substr(0, cut) + text.substr(close + 1)
+	if PixelFont.width(text) + 40.0 > room and text.contains(": "):
+		text = text.substr(0, text.find(": "))
+	return text
 
 
 ## A label centred over this piece, slid sideways so all of it stays on screen while any of the

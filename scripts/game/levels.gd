@@ -789,7 +789,7 @@ static func _undo() -> Dictionary:
 		"setup": {"initialized": true, "history": [{"msg": "add the bridge", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "bridge.js": "height = 4\n"}}],
 			"after": {"bridge.js": "height = 0  // trying something\n", "passwords.txt": "admin: hunter2\n"}, "staged": ["passwords.txt"]},
 		"pieces": [
-			{"id": "wall", "while": {"staged": "passwords.txt"}, "rects": [Rect2(392, 96, 16, 80)], "color": Pal.RED, "style": "bridge", "label": "", "layer": "safe"},
+			{"id": "wall", "while": {"staged": "passwords.txt"}, "rects": [Rect2(350, 96, 16, 80)], "color": Pal.RED, "style": "bridge", "label": "", "layer": "safe"},
 		],
 		"movers": [],
 		"file_bridges": [{"file": "bridge.js", "x": 176.0, "w": 160.0, "y0": 256.0, "dy": 20.0, "target": 4, "source": "working"}],
@@ -923,8 +923,10 @@ static func _stash() -> Dictionary:
 	return {
 		"id": 12, "name": "STASH", "goal": "PARK WORK, COME BACK", "brief": "stash, switch, pop",
 		"win_title": "WORK RESTORED!",
-		"world_w": 560.0, "start": Vector2(40, 224), "github": false,
-		"islands": [_island(0, 224, 208), _island(320, 128, 240)],
+		"world_w": 640.0, "start": Vector2(40, 224), "github": false,
+		# Up the ladder: Sam's ledge with a >_ post (you switch back to main up there, or the ladder
+		# would vanish under you), then on along the ledge to the house.
+		"islands": [_island(0, 224, 208), _island(320, 128, 128), _island(448, 128, 192)],
 		"docs": {"config.js": Vector2(110, 224), "ladder.js": Vector2(170, 224)},
 		"setup": {"initialized": true, "history": [
 			{"msg": "first commit", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "config.js": "speed = 1\n"}},
@@ -934,9 +936,11 @@ static func _stash() -> Dictionary:
 			{"id": "ladder", "while": {"file": "ladder.js"}, "rects": [Rect2(208, 208, 24, 8), Rect2(232, 192, 24, 8), Rect2(256, 176, 24, 8), Rect2(280, 160, 24, 8), Rect2(304, 144, 16, 8)], "color": Pal.GOLD, "style": "steps", "label": "ladder.js", "layer": "ladder.js"},
 		],
 		"movers": [],
-		"stations": {"stash": 0, "switch": 0, "checkout": 0},
+		"stations": {"stash": 0, "visit": 0, "back": 1, "pop": 1},
 		"steps": ["stash", "visit:ladder", "back:main", "pop"],
-		"goal_island": 1, "goal_x": 460.0, "goal_kind": "vault", "vault_label": "MAIN",
+		"goal_island": 2, "goal_x": 540.0, "goal_kind": "vault", "vault_label": "MAIN",
+		# Mira is with you; Sam shouts for help from the top of his ladder and joins you once you reach him.
+		"friends": [["MIRA", 26.0, ""], ["SAM", 352.0, "@ladder"]],
 		"repo_chain": Vector2(150, 60),
 		"branch_board": Vector2(8, 100),
 		"chips": ["git", "stash", "pop", "list", "switch", "ladder", "main", "status", "hint"],

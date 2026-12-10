@@ -20,6 +20,7 @@ func react(kind: String) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_record_trail()
+	_tick_talk(delta)
 	_react_t = maxf(0.0, _react_t - delta)
 	queue_redraw()
 
@@ -283,6 +284,17 @@ func _url_sign(at: Vector2) -> void:
 	var board := Rect2(at.x, at.y, w, 16 + rows.size() * 10)
 	# The hanging sign slides along its ropes so the whole address stays readable.
 	board.position.x = round(_clamp_to_view(at.x + w * 0.5, w * 0.5 + 3, w) - w * 0.5)
+	if Layout.portrait and _panel_screen.size.x > 0.0:
+		# Out from under the git panel pinned at the top left of a phone screen: beside it when the
+		# view has room, else hung lower.
+		var inv := get_viewport().get_canvas_transform().affine_inverse()
+		var pr := Rect2(inv * _panel_screen.position, Vector2.ZERO).expand(inv * _panel_screen.end).grow(3)
+		if board.intersects(pr):
+			var view_r := (inv * Vector2(get_viewport_rect().size.x - 3, 0)).x
+			if pr.end.x + board.size.x <= view_r:
+				board.position.x = pr.end.x
+			else:
+				board.position.y = pr.end.y
 	board.position.x += round(sin(_time * 1.3) * 1.0)
 	for x in [board.position.x + 10, board.end.x - 10]:
 		draw_rect(Rect2(x, board.position.y - 40, 1, 40), Pal.STONE_LIGHT)
@@ -499,12 +511,17 @@ func _slate(r: Rect2) -> void:
 ## The branch board sits right next to the commit chain in some chapters: then both share one panel.
 func _graph_joined() -> bool:
 	var def := level.def
-	return def.has("branch_board") and (def.branch_board as Vector2).distance_to(def.repo_chain) < 90.0
+	return def.has("branch_board") and (Layout.portrait or (def.branch_board as Vector2).distance_to(def.repo_chain) < 90.0)
 
 
 ## The commit graph: round commit nodes on a line in the branch's colour, a glowing HEAD badge on
 ## the newest one (with a dot when there is unsaved work), and, where the chapter has branches,
 ## the branch list beside it in the same panel.
+var _panel_top := 0.0
+## Where the pinned phone panel was drawn on screen last frame (so the GitHub sign can dodge it).
+var _panel_screen := Rect2()
+
+
 func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 	var repo := level.repo
 	var on_main := repo.head == GitRepo.BRANCH or repo.branches.size() <= 1
@@ -526,9 +543,14 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 		var row_w := PixelFont.width(label) + 8.0 + 3 * 12.0 + PixelFont.width("HEAD") + 16.0
 		panel = Rect2(at.x - 10, at.y - 10, maxf(row_w, list_w + 6.0), 16.0 + rows * 9.0 + 6.0)
 	if Layout.portrait:
-		# Keep the panel under the narrator's two lines at the top of a phone screen.
-		var top := (get_viewport().get_canvas_transform().affine_inverse() * Vector2(0, 50)).y
-		panel.position.y = maxf(panel.position.y, top)
+		# On an upright phone the panel is pinned to the screen, top left under the narrator's lines
+		# (two or three, with the quest pill), at the screen's own pixel size: it never slides half
+		# off the narrow view, never grows with the zoom, and never sits on a house or a friend.
+		var want := maxf(50.0, level.hud._say_bottom + 5.0)
+		_panel_top = want if _panel_top == 0.0 or want > _panel_top else lerpf(_panel_top, want, 0.05)
+		panel.position = Vector2(4, round(_panel_top))
+		_panel_screen = panel
+		draw_set_transform_matrix(get_global_transform().affine_inverse() * get_viewport().get_canvas_transform().affine_inverse())
 	_slate(panel)
 	PixelFont.draw(self, panel.position + Vector2(5, 3), label, line_col)
 	var dirty := false
@@ -581,6 +603,7 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 			y += 9
 		if repo.merging():
 			PixelFont.draw(self, Vector2(lx, y), "MERGING", Pal.RED)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## Level 1's goal: a stone vault for the local repository, lit once a commit is saved.
@@ -1046,9 +1069,31 @@ func merged_in(branch: String) -> bool:
 	return repo.branches.has(branch) and repo.branches.has("main") and repo.is_ancestor(repo.tip(branch), repo.tip("main"))
 
 
+## Companions: branch "" travels with you from the start; "@<branch>" waits on that branch's
+## ground until you reach them; any other branch waits until it is merged into main.
+func _companion_waits(name: String, x: float, branch: String) -> bool:
+	if branch == "":
+		return false
+	if branch.begins_with("@"):
+		if _joined.has(name):
+			return false
+		var p := level.player.position
+		return not (absf(p.x - x) < 18.0 and absf(p.y - _ground_at(x)) < 8.0)
+	return not merged_in(branch)
+
+
+func _ground_at(x: float) -> float:
+	var ground := 0.0
+	for r in level.islands():
+		if x >= r.position.x and x <= r.end.x:
+			ground = r.position.y
+	return ground
+
+
 func _companion(name: String, x: float, branch: String) -> void:
 	var col := Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE
-	if not merged_in(branch):
+	if _companion_waits(name, x, branch):
+		branch = branch.trim_prefix("@")
 		_joined.erase(name)
 		var ground := 0.0
 		for r in level.islands():
@@ -1067,10 +1112,11 @@ func _companion(name: String, x: float, branch: String) -> void:
 			_say_line(name, x, ty - 4)
 		return
 	if not _joined.has(name):
-		# Their story just became part of yours: a burst of light, and they fall in behind you.
 		_joined[name] = _joined.size()
-		level.fx.burst(Vector2(x, level.player.position.y - 12), col, 24)
-		level.hud.toast("%s JOINS YOU!" % name, col)
+		if branch != "":
+			# Their story just became part of yours: a burst of light, and they fall in behind you.
+			level.fx.burst(Vector2(x, level.player.position.y - 12), col, 24)
+			level.hud.toast("%s JOINS YOU!" % name, col)
 	var order: int = _joined[name]
 	var i := _trail.size() - 1 - FOLLOW_GAP * (order + 1)
 	var at: Vector2 = _trail[maxi(i, 0)] if not _trail.is_empty() else level.player.position
@@ -1080,11 +1126,12 @@ func _companion(name: String, x: float, branch: String) -> void:
 		# Caught up: stand a step behind you instead of on top of you.
 		at = level.player.position + Vector2(-14.0 * (order + 1) * level.player.facing, 0)
 		if level.def.goal_kind != "cloud" and absf(level.player.position.x - level.goal_point().x) < 50.0:
-			# At the house they wait out front beside it, not inside its walls.
+			# At the house they wait out front on the side you walked in from, not inside its walls
+			# (and not off the right edge of a narrow phone view).
 			var gx := level.goal_point().x
 			var g: Rect2 = level.islands()[level.def.goal_island]
-			var side := 1.0 if gx + 76.0 <= g.end.x - 4.0 else -1.0
-			at = Vector2(gx + side * (50.0 + 22.0 * order), level.player.position.y)
+			var side := -1.0 if gx - 66.0 >= g.position.x + 4.0 else 1.0
+			at = Vector2(gx + side * (44.0 + 18.0 * order), level.player.position.y)
 		prev = at
 	var happy := level.next_step() == ""
 	var pose := "idle0" if int(_time * 1.5 + order) % 2 == 0 else "idle3"
@@ -1098,5 +1145,46 @@ func _companion(name: String, x: float, branch: String) -> void:
 	Sprites.draw_char(self, name, pose, at.round(), left)
 	var tw2 := PixelFont.width(name)
 	var ty2 := at.y - 30.0 - 8.0 * order
-	draw_rect(Rect2(round(at.x - tw2 * 0.5) - 2, ty2 - 1, tw2 + 4, 9), Color(Pal.INK, 0.5))
-	PixelFont.draw_centered(self, at.x, ty2, name, col, 1, Pal.INK)
+	var tx2 := _clamp_to_view(at.x, tw2 * 0.5 + 4.0, 8.0)
+	draw_rect(Rect2(round(tx2 - tw2 * 0.5) - 2, ty2 - 1, tw2 + 4, 9), Color(Pal.INK, 0.5))
+	PixelFont.draw_centered(self, tx2, ty2, name, col, 1, Pal.INK)
+	if _talker() == name and absf(_clamp_to_view(at.x, 6.0) - at.x) < 1.0:
+		# Only while the speaker is on screen: a bubble from someone you can't see reads as a bug.
+		_say_line(name, at.x, ty2 - 4)
+
+
+# --- Travelling companions talk ------------------------------------------------------------------
+# Friends who walk with you from the start say their chapter's lines in turn once the title card is
+# gone (chapter 6: they argue about the bridge right beside you), and again after you stand still a while.
+const TALK_EACH := 3.6
+var _talk_clock := -3.2
+var _still_for := 0.0
+
+
+func _talkers() -> Array:
+	var out: Array = []
+	for f in level.def.get("friends", []):
+		if f.size() > 2 and str(f[2]) == "":
+			out.append(f[0])
+	return out
+
+
+func _talker() -> String:
+	var who := _talkers()
+	if _talk_clock < 0.0 or level.next_step() == "" or level.terminal.is_open:
+		return ""
+	var k := int(_talk_clock / TALK_EACH)
+	if k >= who.size() or fmod(_talk_clock, TALK_EACH) > TALK_EACH - 0.3:
+		return ""
+	return who[k]
+
+
+func _tick_talk(delta: float) -> void:
+	if level == null or level.player == null:
+		return
+	_talk_clock += delta
+	var still := absf(level.player.velocity.x) < 1.0 and not (level.terminal.is_open and not level.terminal.docked)
+	_still_for = _still_for + delta if still else 0.0
+	if _still_for > 9.0 and _talk_clock > TALK_EACH * _talkers().size():
+		_talk_clock = 0.0
+		_still_for = 0.0

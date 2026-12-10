@@ -634,6 +634,8 @@ func _level_5() -> void:
 func _level_6() -> void:
 	var level := await _start(6)
 	await shot("L6_a_start")
+	await wait(3.6)
+	await shot("L6_a2_argue")   # Mira and Sam argue about the bridge beside you
 	await cmd(level, "git merge raise-bridge")
 	await cmd(level, "cat bridge.js")
 	await wait(0.4)
@@ -753,7 +755,10 @@ func _level_12() -> void:
 	await cmd(level, "git switch ladder")
 	await close(level)
 	await shot("L12_b_ladder")
-	await _walk_to(level, 380.0)
+	await _walk_to(level, 352.0)
+	await wait(0.6)
+	await shot("L12_b2_sam")   # Sam waits at the top of his ladder and joins once you reach him
+	await _walk_to(level, 432.0)
 	await cmd(level, "git switch main")
 	await cmd(level, "git stash pop")
 	await close(level)

@@ -72,17 +72,22 @@ func _ready() -> void:
 		_stands.append(r)
 	for r in def.get("branch_clouds", []):
 		_stands.append(r)
-	# From chapter 5 on, Mira and Sam wait by the goal house.
-	if not def.has("friends") and def.goal_kind == "vault" and def.id >= 5:
+	if not def.has("friends") and def.id >= 6 and def.id <= Levels.STORY:
+		# Story chapters 6-20: Mira and Sam travel with you from the first step (they argue, warn
+		# and cheer beside you), so they start at your side, not waiting at the far end.
+		def = def.duplicate()
+		var sx: float = def.start.x
+		def["friends"] = [["MIRA", sx - 14.0, ""], ["SAM", sx - 28.0, ""]]
+	elif not def.has("friends") and def.goal_kind == "vault" and def.id >= 5:
+		# Later levels: Mira and Sam wait by the goal house, out front on the left where you walk
+		# in (on a phone the view is narrow, and the right side of the house is off screen).
 		def = def.duplicate()
 		var g: Rect2 = _islands[def.goal_island]
-		# Beside the house, never against its walls: to the right when the island has room, else
-		# out front on the left where you walk in.
 		var cx: float = def.goal_x + 22.0
-		if cx + 76.0 <= g.end.x - 4.0:
-			def["friends"] = [["MIRA", cx + 50.0], ["SAM", cx + 72.0]]
+		if cx - 66.0 >= g.position.x + 4.0:
+			def["friends"] = [["SAM", cx - 62.0], ["MIRA", cx - 44.0]]
 		else:
-			def["friends"] = [["SAM", cx - 72.0], ["MIRA", cx - 50.0]]
+			def["friends"] = [["MIRA", cx + 44.0], ["SAM", cx + 62.0]]
 	_setup_repo()
 	var track := "level"
 	if def.get("riddle", false):
@@ -377,6 +382,7 @@ func _physics_process(delta: float) -> void:
 		target = target.lerp(_focus, 0.7)
 	camera.position = target
 	var panel := float(terminal.panel_height()) if terminal.is_open else 0.0
+	hud.view_bottom = get_viewport_rect().size.y - panel
 	# Phones held upright: with the terminal away, zoom in so the level fills the tall screen.
 	var want_zoom := 1.0
 	if Layout.portrait and not terminal.is_open:
