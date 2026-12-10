@@ -16,7 +16,7 @@ portrait**, so check every UI change in both desktop and portrait.
     G=/path/to/Godot_v4.7.2-stable_linux.x86_64
     $G --headless --path . --import                     # after adding assets (may segfault at exit; re-run, delete .godot/imported/*-XXXXXX temp files)
     $G --headless -s tests/test_git_repo.gd              # unit checks for the fake git/gh engine
-    bash tools/build_web.sh $G <out dir>                 # web export, packed (wasm gz+base64 .txt, pck base64 .txt)
+    bash tools/build_web.sh $G <out dir>                 # web export: index.wasm.gz + index.pck.gz + voice/*.mp3 (PACK=txt for the old base64 artifact form)
     bash tools/deploy_pages.sh $G                        # build + push to gh-pages
 
 - `tools/web_shell.html` is the custom HTML shell: pixel loading screen (monotonic progress bar),
@@ -99,7 +99,10 @@ portrait**, so check every UI change in both desktop and portrait.
 - Mix (`sfx.gd`): voice +4 dB, music -14 dB, sfx about -5 dB; music/sfx duck while the narrator
   talks. **Never create audio buses at runtime**: the web build goes silent (happened in v0.77).
 - The narrator jumps to the newest line if the player outpaces it (`hud.narrate`).
-- The web pck is close to big; keep an eye on size when adding clips.
+- Web (v0.86): voice mp3s are NOT in the pck. build_web.sh writes `assets/voice/clips.txt` (keys with a clip)
+  and copies the mp3s to `<out>/voice/`; `Sfx.prefetch` fetches a chapter's lines (`Story.spoken`) when it
+  starts (main.start_level), hud holds a line up to 1.5 s for its clip. First load ~11.6 MB (was ~40 MB).
+  Desktop builds still read `res://assets/voice/*.mp3` directly.
 
 ## Owner's preferences
 

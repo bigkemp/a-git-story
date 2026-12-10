@@ -247,9 +247,9 @@ func _draw_layer_ghost() -> void:
 	if layer_label != "":
 		var first := rects[0]
 		var last := rects[rects.size() - 1]
-		var cx := (first.position.x + last.end.x) * 0.5
-		var top := minf(first.position.y, last.position.y) - 11
 		var w := PixelFont.width(layer_label)
+		var cx := _on_screen_x((first.position.x + last.end.x) * 0.5, w)
+		var top := minf(first.position.y, last.position.y) - 11
 		draw_rect(Rect2(round(cx - w * 0.5) - 2, top - 1, w + 4, 9), Color(Pal.INK, 0.6))
 		PixelFont.draw_centered(self, cx, top, layer_label, Color(color, a + 0.2))
 
@@ -280,8 +280,23 @@ func _draw_ghost() -> void:
 	var center := Vector2((first.position.x + last.end.x) * 0.5, minf(first.position.y, last.position.y) - 12)
 	if ghost_label != "":
 		var w := PixelFont.width(ghost_label)
+		center.x = _on_screen_x(center.x, w)
 		var ty := center.y - 1
 		draw_rect(Rect2(round(center.x - w * 0.5) - 3, ty - 2, w + 6, 11), Color(Pal.INK, 0.75))
 		PixelFont.draw_centered(self, center.x, ty, ghost_label, Color(c, 1.0))
 	else:
 		PixelFont.draw_centered(self, center.x, center.y + 2.0 * sin(_time * 2.0), "?", Color(Pal.DUSK, a + 0.2))
+
+
+## A label centred over this piece, slid sideways so all of it stays on screen while any of the
+## piece is (narrow phone views cut "theirs (raise-bridge): 4" in half otherwise).
+func _on_screen_x(cx: float, w: float) -> float:
+	var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+	var local := get_global_transform().affine_inverse()
+	var l := (local * view.position).x
+	var r := (local * view.end).x
+	var span_l := rects[0].position.x
+	var span_r := rects[rects.size() - 1].end.x
+	if span_r < l or span_l > r or w + 10.0 > r - l:
+		return cx
+	return clampf(cx, l + w * 0.5 + 5.0, r - w * 0.5 - 5.0)

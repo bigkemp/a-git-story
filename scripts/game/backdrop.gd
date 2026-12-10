@@ -112,6 +112,9 @@ func _draw() -> void:
 			draw_rect(Rect2(q - Vector2(1, 1), Vector2(3, 3)), Color(Pal.LILAC, 0.7))
 	# Moon (or a rising sun at dawn, a blood moon in the ember sky).
 	var moon := Vector2(vp.x * 0.6 - cam.x * 0.02, 26).round()
+	if Layout.portrait:
+		# Phones: the narrator's words fill the top of the view, so the moon sits lower, off to the side.
+		moon = Vector2(vp.x * 0.84 - cam.x * 0.01, 62).round()
 	if mood == "dawn":
 		var sun := Vector2(vp.x * 0.7 - cam.x * 0.02, vp.y - 120).round()
 		for r in [40, 30, 22]:

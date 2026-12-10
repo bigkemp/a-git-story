@@ -475,8 +475,7 @@ func _draw() -> void:
 			else:
 				head = "PARTY OPEN ON YOUR NETWORK"
 				body = [Net.status.to_upper()]
-			body.append("QUEST TOGETHER" if Net.party_mode == "coop" else "RACE")
-			body.append(_here_line())
+			body.append("MODE: " + ("QUEST TOGETHER" if Net.party_mode == "coop" else "RACE") + "  -  " + _here_line())
 			body.append("THE PARTY HAS STARTED: THE DOOR IS CLOSED." if Net.locked else "PRESS START WHEN EVERYONE IS HERE. NOBODY CAN JOIN AFTER THAT.")
 		"join_code":
 			head = "ENTER THE PARTY CODE" if _kind != "rtc" else "PASTE THE HOST'S INVITE"
@@ -521,6 +520,7 @@ func _draw() -> void:
 		for line in _wrap(str(b), wrap):
 			PixelFont.draw_centered(self, cx, t, line, Pal.PAPER, 1, Pal.INK)
 			t += 9
+		t += 3   # a little air between sentences
 	# What went wrong, in plain words, in red.
 	if Net.error != "":
 		t += 4

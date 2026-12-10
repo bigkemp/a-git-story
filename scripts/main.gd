@@ -164,6 +164,10 @@ func play_story(id: int) -> void:
 
 func start_level(id: int) -> void:
 	current_level = id
+	# Web: start fetching this chapter's narrator clips (then the next one's) right away.
+	var sid := int(Levels.get_level(id).get("base_id", id))
+	Sfx.prefetch(Story.spoken(sid), true)
+	Sfx.prefetch(Story.spoken(sid + 1))
 	Net.summon(id)
 	Net.set_ui("level", 0, id)
 	var level := Level.new()

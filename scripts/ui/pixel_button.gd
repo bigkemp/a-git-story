@@ -132,7 +132,7 @@ func _draw_flat() -> void:
 	var lit := (_hover or has_focus()) and not disabled
 	var w := PixelFont.width(text, text_scale)
 	var th := PixelFont.height(text_scale)
-	var ty: float = round((size.y - th) * 0.5) - (4.0 if flat_sub != "" and not flat_left else 0.0)
+	var ty: float = round((size.y - th) * 0.5) - (4.0 if flat_sub != "" else 0.0)
 	var tx: float = 10.0 + (3.0 if lit else 0.0) if flat_left else round((size.x - w) * 0.5)
 	var col := Color("ffd76a") if lit else Color(Color("e4dcfa"), 0.85)
 	if disabled:
@@ -140,7 +140,8 @@ func _draw_flat() -> void:
 	PixelFont.draw_outlined(self, Vector2(tx, ty), text, col, text_scale, Color("140c1e"))
 	if flat_sub != "":
 		if flat_left:
-			PixelFont.draw_outlined(self, Vector2(tx + w + 8, ty + (th - 8) * 0.5), flat_sub, Color("a99fd4"), 1, Color("140c1e"))
+			# Under the word, not beside it: beside it ran into the castle on desktop.
+			PixelFont.draw_outlined(self, Vector2(tx, ty + th + 2), flat_sub, Color("a99fd4"), 1, Color("140c1e"))
 		else:
 			PixelFont.draw_outlined(self, Vector2(round((size.x - PixelFont.width(flat_sub)) * 0.5), ty + th + 2), flat_sub, Color("a99fd4"), 1, Color("140c1e"))
 	if lit:
@@ -150,7 +151,7 @@ func _draw_flat() -> void:
 		_spark(Vector2(tx - 9 + b, my))
 		if not flat_left:
 			_spark(Vector2(tx + w + 6 - b, my))
-		draw_rect(Rect2(tx, ty + th + (1 if flat_sub == "" or flat_left else 12), w, 1), Color(Color("ffd76a"), 0.55))
+		draw_rect(Rect2(tx, ty + th + (1 if flat_sub == "" else 12), w, 1), Color(Color("ffd76a"), 0.55))
 		queue_redraw()
 
 
