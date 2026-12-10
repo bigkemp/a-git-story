@@ -144,38 +144,94 @@ func _draw() -> void:
 			draw_rect(Rect2(size.x * 0.5 - 3, yy, 6, 1), Color(color, 0.35))
 			yy += 12
 		beam_h = beam_h
-	draw_rect(grow, Pal.INK)
-	var inner := grow.grow(-1)
-	draw_rect(inner, Pal.shade(color, 0.35))
-	draw_rect(Rect2(inner.position, Vector2(inner.size.x, 3)), color)
-	draw_rect(Rect2(inner.position, Vector2(inner.size.x, 1)), Pal.light(color, 0.4))
+	if kind == "lift":
+		_draw_lift_deck(grow, k)
+	else:
+		_draw_raft(grow, k)
 	if k >= 1.0:
-		# Riveted ends and a turning cog on each side, Pixelbound-lift style.
-		for rx in [2.0, size.x - 3.0]:
-			draw_rect(Rect2(rx, size.y - 3, 1, 1), Pal.light(color, 0.5))
-		var turn := int(_time * 8.0) % 2
-		for cx in [-3.0, size.x + 1.0]:
-			var cy := size.y * 0.5 - 1
-			draw_rect(Rect2(cx - 1, cy - 1, 4, 4), Pal.INK)
-			draw_rect(Rect2(cx, cy, 2, 2), Pal.STONE_LIGHT)
-			if turn == 0:
-				draw_rect(Rect2(cx + 0.5, cy - 2, 1, 1), Pal.INK)
-				draw_rect(Rect2(cx + 0.5, cy + 3, 1, 1), Pal.INK)
-			else:
-				draw_rect(Rect2(cx - 2, cy + 0.5, 1, 1), Pal.INK)
-				draw_rect(Rect2(cx + 3, cy + 0.5, 1, 1), Pal.INK)
 		if kind == "lift":
 			for i in 3:
-				var ax := 10.0 + i * 12.0
+				var ax := size.x * 0.5 - 12.0 + i * 12.0
 				var ay := 5.0 - (1 if int(_time * 4.0 + i) % 3 == 0 else 0)
 				draw_rect(Rect2(ax, ay, 1, 1), Pal.WHITE)
 				draw_rect(Rect2(ax - 1, ay + 1, 3, 1), Pal.WHITE)
-		else:
-			PixelFont.draw_centered(self, size.x * 0.5, 3, tag, Pal.shade(color, 0.75))
 		if label != "":
 			var w := PixelFont.width(label)
-			var p := Vector2(round(size.x * 0.5 - w * 0.5), -14)
-			draw_rect(Rect2(p - Vector2(3, 2), Vector2(w + 6, 11)), Color(Pal.INK, 0.8))
-			PixelFont.draw(self, p, label, color)
+			_plaque(Vector2(round(size.x * 0.5 - w * 0.5), -16), w, label, color)
 	if _time - _built_at < 0.3:
 		draw_rect(grow, Color(1, 1, 1, (0.3 - (_time - _built_at)) * 3.0))
+
+
+## A log raft lashed with rope, a painted band in the spell's colour and the commit id burnt in.
+func _draw_raft(g: Rect2, k: float) -> void:
+	draw_rect(g, Pal.INK)
+	var inner := g.grow(-1)
+	var logs := maxi(1, int(inner.size.y / 4.0))
+	for i in logs:
+		var ly := inner.position.y + i * 4
+		var lh := minf(4.0, inner.end.y - ly)
+		draw_rect(Rect2(inner.position.x, ly, inner.size.x, lh), Color("6b4a32") if i % 2 == 0 else Color("5a3e2a"))
+		draw_rect(Rect2(inner.position.x, ly, inner.size.x, 1), Color("8a6444"))
+		draw_rect(Rect2(inner.position.x, ly + lh - 1, inner.size.x, 1), Color("3a2618"))
+		# Log ends.
+		for ex in [inner.position.x, inner.end.x - 2]:
+			draw_rect(Rect2(ex, ly + 1, 2, maxf(1.0, lh - 2)), Color("a07a50"))
+	if k < 1.0:
+		return
+	# Painted band and rope lashings.
+	draw_rect(Rect2(inner.position.x, inner.position.y, inner.size.x, 2), color)
+	draw_rect(Rect2(inner.position.x, inner.position.y, inner.size.x, 1), Pal.light(color, 0.35))
+	var x := inner.position.x + 5
+	while x < inner.end.x - 4:
+		draw_rect(Rect2(x, inner.position.y, 2, inner.size.y), Color("c8b080"))
+		draw_rect(Rect2(x + 1, inner.position.y, 1, inner.size.y), Color("8a7450"))
+		x += 14
+	if tag != "":
+		var tw := PixelFont.width(tag)
+		# The commit id on a small paper tag hanging under the raft on a string.
+		var tp := Vector2(round(size.x * 0.5 - tw * 0.5), g.end.y + 4)
+		draw_rect(Rect2(size.x * 0.5, g.end.y, 1, 3), Color("c8b080"))
+		draw_rect(Rect2(tp - Vector2(3, 2), Vector2(tw + 6, 11)), Pal.INK)
+		draw_rect(Rect2(tp - Vector2(2, 1), Vector2(tw + 4, 9)), Pal.PAPER)
+		draw_rect(Rect2(tp.x - 2, tp.y + 7, tw + 4, 1), Pal.PAPER_SHADE)
+		PixelFont.draw(self, tp, tag, Color("5a3a1a"))
+
+
+## The lift: an iron deck with brass trim and chains running up out of sight.
+func _draw_lift_deck(g: Rect2, k: float) -> void:
+	if k >= 1.0:
+		for cx in [4.0, size.x - 5.0]:
+			var y := -2.0
+			var i := 0
+			while y > -120.0:
+				draw_rect(Rect2(cx - 1, y - 3, 3, 4), Pal.INK)
+				draw_rect(Rect2(cx, y - 2, 1, 2), Color("8a8a9a") if i % 2 == 0 else Color("5a5a6a"))
+				y -= 4
+				i += 1
+	draw_rect(g, Pal.INK)
+	var inner := g.grow(-1)
+	draw_rect(inner, Color("3a3a48"))
+	draw_rect(Rect2(inner.position, Vector2(inner.size.x, 2)), Color("c9a25a"))
+	draw_rect(Rect2(inner.position, Vector2(inner.size.x, 1)), Color("f0d080"))
+	draw_rect(Rect2(inner.position.x, inner.end.y - 2, inner.size.x, 2), Pal.shade(color, 0.3))
+	var x := inner.position.x + 4
+	while x < inner.end.x - 2:
+		draw_rect(Rect2(x, inner.position.y + 3, 1, 1), Color("8a8a9a"))
+		x += 8
+	# A glowing rune strip in the spell's colour.
+	draw_rect(Rect2(inner.position.x + 2, inner.end.y - 4, inner.size.x - 4, 1), Color(color, 0.6 + 0.4 * sin(_time * 3.0)))
+
+
+## Brass label plate, the same as on file bridges.
+func _plaque(pos: Vector2, w: float, text: String, c: Color) -> void:
+	var r := Rect2(pos - Vector2(5, 3), Vector2(w + 10, 13))
+	draw_rect(Rect2(r.position + Vector2(0, 2), r.size), Color(Pal.INK, 0.6))
+	draw_rect(r.grow(1), Pal.INK)
+	draw_rect(r, Color("8a6a30"))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color("f0d080"))
+	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Color("5a3e18"))
+	var face := r.grow(-2)
+	draw_rect(face, Color("241a12"))
+	for rv in [Vector2(r.position.x + 1, r.position.y + 5), Vector2(r.end.x - 2, r.position.y + 5)]:
+		draw_rect(Rect2(rv, Vector2(1, 2)), Color("f0d080"))
+	PixelFont.draw(self, pos, text, c.lightened(0.15))

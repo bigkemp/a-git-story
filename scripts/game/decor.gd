@@ -60,9 +60,10 @@ func _draw() -> void:
 		var p := level.player.position + Vector2(0, -56 + round(sin(_time * 3.0) * 2.0))
 		var text := "ENTER  >_" if not level.touch_mode else "TAP  >_"
 		var w := PixelFont.width(text)
-		draw_rect(Rect2(p - Vector2(w * 0.5 + 4, 3), Vector2(w + 8, 13)), Pal.INK)
-		draw_rect(Rect2(p - Vector2(w * 0.5 + 3, 2), Vector2(w + 6, 11)), Pal.STONE_HI)
-		draw_rect(Rect2(p + Vector2(-2, 10), Vector2(4, 3)), Pal.INK)
+		_slate(Rect2(p - Vector2(w * 0.5 + 4, 3), Vector2(w + 8, 13)))
+		draw_rect(Rect2(p + Vector2(-2, 10), Vector2(5, 1)), Color("0d0a14"))
+		draw_rect(Rect2(p + Vector2(-1, 11), Vector2(3, 1)), Color("0d0a14"))
+		draw_rect(Rect2(p + Vector2(0, 12), Vector2(1, 1)), Color("0d0a14"))
 		PixelFont.draw_centered(self, p.x, p.y, text, Pal.GREEN)
 	_station_marker()
 	_repo_chain(def.repo_chain, repo.commits.size(), Pal.ORANGE, "LOCAL" if repo.branches.size() <= 1 else repo.head)
