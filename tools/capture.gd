@@ -74,6 +74,28 @@ func type_keys(level: Level, line: String) -> void:
 
 func _run() -> void:
 	Level.strikes_off = only != -16
+	if only == -19:
+		# Every chapter start: is there a >_ post to walk to, and does standing there offer the terminal?
+		for id in [6, 8, 12, 18]:
+			main.start_level(id)
+			await wait(2.0)
+			var lv: Level = main._screen
+			var st := lv.next_station()
+			var post_x := lv.stand_rect(st).end.x - 9 if st >= 0 else -1.0
+			await _walk_to(lv, post_x - 6.0)
+			await wait(0.6)
+			print("post-check ch%d: station %d post_x %d near_post %s terminal %s" % [id, st, post_x, lv.near_post(), lv.terminal.is_open])
+			await shot("PC%d" % id)
+		# Chapter 6: drop onto the lowered bridge; you should land back on the ground, not get stuck.
+		main.start_level(6)
+		await wait(2.0)
+		var l6: Level = main._screen
+		l6.player.position = Vector2(260, 200)
+		await wait(2.5)
+		print("pit-check ch6: player at ", l6.player.position, " (stuck if y > 220)")
+		await shot("PC6_pit")
+		get_tree().quit()
+		return
 	if only == -18:
 		# Soft-lock check: jump ahead to the goal island before the work is done, then fall.
 		main.start_level(4)
@@ -555,8 +577,12 @@ func _level_4() -> void:
 	await shot("L4_b_branch")
 	await _walk_to(level, 380.0)
 	await cmd(level, "git add jump.js")
+	await close(level)
+	await shot("L4_b2_staged")   # staged only: no steps yet
 	await cmd(level, "git commit -m \"found the jump spell\"")
 	await close(level)
+	await wait(0.8)
+	await shot("L4_b3_committed")   # the commit lays the steps up to the spell
 	await _walk_to(level, 530.0)
 	await cmd(level, "git switch main")
 	await shot("L4_c_main")
@@ -574,12 +600,21 @@ func _level_5() -> void:
 	await close(level)
 	await shot("L5_b_ladder")
 	await cmd(level, "git switch main")
+	await close(level)
+	await _walk_to(level, 120.0)
+	await shot("L5_b2_waiting")   # Mira and Sam faded, on their own paths
 	await cmd(level, "git merge ladder")
+	await close(level)
+	await wait(0.3)
+	await shot("L5_c0_mira_joins")
+	await _walk_to(level, 250.0)
+	await shot("L5_c1_mira_follows")
 	await cmd(level, "git merge bridge")
 	await wait(0.4)
 	await shot("L5_c_merged")
 	await close(level)
 	await _walk_to(level, 400.0)
+	await shot("L5_c2_both_follow")
 	await _walk_goal(level)
 	await _finish(level, "L5_d")
 
