@@ -41,15 +41,19 @@ func _draw() -> void:
 	# Docs close together stack their names on two rows so the labels never run into each other.
 	var names: Array = def.docs.keys()
 	names.sort_custom(func(a, b): return def.docs[a].x < def.docs[b].x)
-	var last_end := -INF
-	var lifted := false
+	# Each name takes the lowest of three rows where it doesn't touch the name before it.
+	# Names near a screen edge slide in first, so the rows are packed where they're drawn.
+	var row_end := [-INF, -INF, -INF]
 	for f in names:
 		var at: Vector2 = def.docs[f]
 		var half := PixelFont.width(f) * 0.5
-		lifted = (at.x - half < last_end + 4.0) and not lifted
-		_doc_lift[f] = 10.0 if lifted else 0.0
-		if not lifted:
-			last_end = at.x + half
+		var x := _clamp_to_view(at.x, half + 2, 20)
+		_doc_x[f] = x
+		var row := 0
+		while row < 2 and x - half < float(row_end[row]) + 4.0:
+			row += 1
+		_doc_lift[f] = 10.0 * row
+		row_end[row] = x + half
 	for f in def.docs:
 		_doc(f, def.docs[f], repo)
 	if level.show_terminal_prompt():
@@ -202,6 +206,7 @@ func _goal_star() -> void:
 
 
 var _doc_lift := {}
+var _doc_x := {}
 
 
 func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
@@ -225,10 +230,12 @@ func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
 	draw_texture(Sprites.doc(), at + Vector2(-4, -11 + bob))
 	var c := Pal.PAPER_SHADE
 	var tag := ""
+	# Keep the file name readable when the scroll sits right at the screen edge.
+	var lx: float = _doc_x.get(f, at.x)
 	if state == "gone":
 		# Not in this branch's working tree.
 		draw_rect(Rect2(at + Vector2(-5, -12 + bob), Vector2(11, 13)), Color(Pal.VOID, 0.7))
-		PixelFont.draw_centered(self, at.x, at.y - 24 - lift + bob, f, Color(Pal.DUSK, 0.5), 1, Pal.INK)
+		PixelFont.draw_centered(self, lx, at.y - 24 - lift + bob, f, Color(Pal.DUSK, 0.5), 1, Pal.INK)
 		return
 	if repo.initialized:
 		match state:
@@ -247,7 +254,7 @@ func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
 			"committed":
 				c = Pal.SKY_BLUE if repo.is_pushed() else Pal.ORANGE
 				tag = "*"
-	PixelFont.draw_centered(self, at.x, at.y - 24 - lift + bob, f, c, 1, Pal.INK)
+	PixelFont.draw_centered(self, lx, at.y - 24 - lift + bob, f, c, 1, Pal.INK)
 	if tag != "":
 		var tb := Rect2(at + Vector2(4, -15 + bob), Vector2(7, 9))
 		draw_rect(tb.grow(1), Pal.INK)
@@ -263,17 +270,25 @@ func _sign(at: Vector2, text: String) -> void:
 ## A hanging board with the GitHub repository's address, so the player can read and copy it.
 func _url_sign(at: Vector2) -> void:
 	var url := GitRepo.REMOTE_URL
-	var w := PixelFont.width(url) + 12
-	var board := Rect2(at.x, at.y, w, 26)
+	# On an upright phone the address is wider than the view: it hangs on two lines.
+	var rows: Array = [url]
+	if Layout.portrait and url.contains(".com/"):
+		var cut := url.find(".com/") + 5
+		rows = [url.substr(0, cut), url.substr(cut)]
+	var w := 0.0
+	for r in rows:
+		w = maxf(w, PixelFont.width(r))
+	w = maxf(w, PixelFont.width("YOUR GITHUB REPO")) + 12
+	var board := Rect2(at.x, at.y, w, 16 + rows.size() * 10)
+	# The hanging sign slides along its ropes so the whole address stays readable.
+	board.position.x = round(_clamp_to_view(at.x + w * 0.5, w * 0.5 + 3, w) - w * 0.5)
 	board.position.x += round(sin(_time * 1.3) * 1.0)
 	for x in [board.position.x + 10, board.end.x - 10]:
 		draw_rect(Rect2(x, board.position.y - 40, 1, 40), Pal.STONE_LIGHT)
-	draw_rect(Rect2(board.position + Vector2(0, 3), board.size), Pal.INK)
-	draw_rect(board.grow(1), Pal.INK)
-	draw_rect(board, Pal.NIGHT_1)
-	draw_rect(Rect2(board.position, Vector2(board.size.x, 1)), Pal.NIGHT_2)
+	_slate(board)
 	PixelFont.draw(self, board.position + Vector2(6, 3), "YOUR GITHUB REPO", Pal.LILAC)
-	PixelFont.draw(self, board.position + Vector2(6, 14), url, Pal.WHITE)
+	for i in rows.size():
+		PixelFont.draw(self, board.position + Vector2(6, 14 + i * 10), rows[i], Pal.WHITE)
 
 
 ## When a post needs more than one spell, a row of rune pips over the stone shows how many and which
@@ -499,6 +514,10 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 		# One row of commits beside the label, then the branch list.
 		var row_w := PixelFont.width(label) + 8.0 + 3 * 12.0 + PixelFont.width("HEAD") + 16.0
 		panel = Rect2(at.x - 10, at.y - 10, maxf(row_w, list_w + 6.0), 16.0 + rows * 9.0 + 6.0)
+	if Layout.portrait:
+		# Keep the panel under the narrator's two lines at the top of a phone screen.
+		var top := (get_viewport().get_canvas_transform().affine_inverse() * Vector2(0, 50)).y
+		panel.position.y = maxf(panel.position.y, top)
 	_slate(panel)
 	PixelFont.draw(self, panel.position + Vector2(5, 3), label, line_col)
 	var dirty := false
@@ -573,7 +592,9 @@ func _vault(island: Rect2, goal_x: float, saved: bool, title: String) -> void:
 		draw_rect(door, Color(Pal.GOLD, 0.25 + 0.15 * sin(_time * 4.0)))
 	for i in 8:
 		draw_rect(Rect2(hall.position.x - 4 + i * 3, hall.position.y - 2 - i, hall.size.x + 8 - i * 6, 1), Pal.INK if i == 7 else Pal.STONE_TOP)
-	var banner := Rect2(hall.position.x - 4, hall.position.y - 24, hall.size.x + 8, 11)
+	# The name board grows to fit long hall names like BRIDGE KEEP.
+	var bw := maxf(hall.size.x + 8, PixelFont.width(title) + 10)
+	var banner := Rect2(hall.get_center().x - bw * 0.5, hall.position.y - 24, bw, 11)
 	draw_rect(banner.grow(1), Pal.INK)
 	draw_rect(banner, Pal.PAPER)
 	PixelFont.draw_centered(self, banner.get_center().x, banner.position.y + 2, title, Pal.SOIL)
@@ -605,7 +626,7 @@ func _cloud(r: Rect2, goal_x: float, pushed: bool) -> void:
 	draw_rect(banner.grow(1), Pal.INK)
 	draw_rect(banner, Pal.PAPER)
 	PixelFont.draw_centered(self, banner.get_center().x, banner.position.y + 2, "GITHUB", Pal.SOIL)
-	var pole := Vector2(r.position.x + 92, base_y)
+	var pole := Vector2(r.position.x + 80, base_y)
 	draw_rect(Rect2(pole.x, pole.y - 44, 2, 44), Pal.INK)
 	draw_rect(Rect2(pole.x, pole.y - 44, 1, 44), Pal.STONE_TOP)
 	var fy := pole.y - 42 if pushed else pole.y - 12
@@ -790,7 +811,7 @@ func _companion(name: String, x: float, branch: String) -> void:
 		var pose := "idle0" if int(_time * 1.5 + x) % 2 == 0 else "idle3"
 		Sprites.draw_char(self, name, pose, Vector2(x, ground), level.player.position.x < x, 1.0, Color(1, 1, 1, 0.5))
 		# Name, and under it the branch their story is on.
-		var ty := ground - 44.0
+		var ty := ground - 50.0
 		var tw := maxf(PixelFont.width(name), PixelFont.width(branch))
 		draw_rect(Rect2(round(x - tw * 0.5) - 2, ty - 1, tw + 4, 18), Color(Pal.INK, 0.65))
 		PixelFont.draw_centered(self, x, ty, name, Color(col, 0.85), 1, Pal.INK)

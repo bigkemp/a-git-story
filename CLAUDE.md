@@ -97,6 +97,10 @@ portrait**, so check every UI change in both desktop and portrait.
   brass label plaques + drawbridge chains on file bridges (`CodePiece._plaque/_draw_chains`, `chained`), cooler
   bevelled bricks and rippling banners (`terrain.gd`), staff crystal light (`player._draw`). Journal map on parchment.
 - Capture -20 = title with a save at ch6 + the board.
+- v0.89: opening the terminal raises the staff and shoots a rune beam to the scroll (`player.beam/_draw_beam`),
+  the crystal leaves a light trail in jumps (`_trail`), blue haze between backdrop planes (`backdrop._haze`),
+  title pines sway live (`campfire._draw_pines`) and mist drifts between ridges (`_draw_mist`). The hero sprite
+  itself is still P's picked Pocket cast (26x32, 6-frame run, jump/land frames already existed).
 
 ## Multiplayer
 
@@ -143,3 +147,8 @@ portrait**, so check every UI change in both desktop and portrait.
 - 65 narrator lines need ElevenLabs clips (`tools/voice/missing.json`).
 - SHARE and haptics untested on a real phone.
 - Dungeon trials still award 3 stars for beating a par time (owner said time doesn't matter; ask).
+- v0.90 polish pass: file names, the hanging GitHub address sign and bridge plaques slide to stay on screen
+  (`decor._doc_x` row packing on clamped x, `_url_sign` two lines in portrait, `CodePiece` label clamp in local
+  coords, left-aligned when wider than the close-up), git panel kept under the narrator on phones, hall name boards
+  grow to fit, `Levels.CHAIN_WINS` results titles for 13-20, "main" flag moved off the GitHub house,
+  untaught commands (rebase/rm/mv/show) no longer promise "a later level".

@@ -488,8 +488,8 @@ func _git(args: Array) -> bool:
 			_say("        %s" % near)
 		return false
 	if sub in LATER_LEVELS:
-		_say("'git %s' is a real command, but this level doesn't need it." % sub, "hint")
-		_say("You'll meet it in a later level.", "hint")
+		_say("'git %s' is a real command, but this tale doesn't use it." % sub, "hint")
+		_say("Type 'hint' to see what this step needs.", "hint")
 		return true
 	match sub:
 		"tag":

@@ -165,7 +165,15 @@ static func _chain(id: int, name: String, goal: String, brief: String, groups: A
 		"chips": chips + ["status", "log", "hint"],
 		"blocked": {},
 		"welcome": [["A GIT STORY  -  Chapter %d" % id, "title"], ["", "out"]],
+		"win_title": CHAIN_WINS.get(id, "QUEST DONE!"),
 	}
+
+
+## The results banner for each island-chain chapter (13-20).
+const CHAIN_WINS := {
+	13: "BANNER RAISED!", 14: "RELEASE ANNOUNCED!", 15: "DEPLOYED!", 16: "TRIALS PASSED!",
+	17: "ROLLED BACK!", 18: "SECRET KEPT!", 19: "FIX BORROWED!", 20: "HOTFIX SHIPPED!",
+}
 
 
 const SHIPPED := {"msg": "the first quest", "files": {"README.md": "# hello-world\n", "app.js": "console.log(\"Hello, world!\");\n"}}
@@ -619,7 +627,7 @@ static func _branch_out() -> Dictionary:
 		"friends": [["MIRA", 700.0], ["SAM", 736.0]],
 		"signs": [[Vector2(132, 224), "SIDE QUEST"], [Vector2(672, 224), "MAIN ROAD"]],
 		"main_road": [176.0, 656.0, 224.0],
-		"repo_chain": Vector2(668, 160),
+		"repo_chain": Vector2(668, 100),
 		"branch_board": Vector2(8, 100),
 		"chips": ["git", "branch", "switch", "-c", "quest", "main", "add", "commit", "merge", "-m", "jump.js", "\"msg\"", "status", "log", "hint"],
 		"blocked": {
