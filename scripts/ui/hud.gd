@@ -41,6 +41,8 @@ var _say_bottom := 0.0
 var level_id := 0
 ## The narrator's clue for the next step, shown whenever nothing new is being said.
 var quest_line := ""
+## Bottom of the level view on screen (above the docked terminal on a phone), set by the level.
+var view_bottom := 0.0
 var _goal_bottom := 36.0
 ## The party's shadows, for the race strip under the goal.
 var ghosts: Ghosts
@@ -338,8 +340,14 @@ func _draw_toast(w: float) -> void:
 	var age := _toast_len - _toast_t
 	var a2 := clampf(_toast_t * 2.0, 0.0, 1.0)
 	var drop := clampf(age * 8.0, 0.0, 1.0)
-	var top := size.y * 0.18 if Layout.portrait else size.y * 0.24
-	top = maxf(top, _say_bottom + 10)
+	var top := size.y * 0.24
+	if Layout.portrait:
+		# On an upright phone the top is the narrator's and the git panel's: the banner drops in
+		# over the dark ground under the hero instead, above the docked terminal.
+		var bottom := view_bottom if view_bottom > 0.0 else size.y
+		top = round(bottom * (0.72 if bottom < size.y - 40.0 else 0.66))
+	else:
+		top = maxf(top, _say_bottom + 10)
 	var ty: float = roundf(top - (1.0 - drop) * 10.0 - (1.0 - a2) * 4.0)
 	var sc := 1 if Layout.portrait and PixelFont.width(_toast, 2) > w - 40 else 2
 	var tw := PixelFont.width(_toast, sc)

@@ -163,3 +163,12 @@ portrait**, so check every UI change in both desktop and portrait.
   pointed tail + tassel, emblems tower/key/branch/star); >_ post = carved waystone (`decor._tombstone`: edge runes
   light in turn, sunken >_ panel, cairn). Check captures for "SCRIPT ERROR": a parse error in terrain.gd silently
   drops every island from the shots.
+- v0.93 phone layout + staging (P: "very messy on mobile"; ch6+ order of things): in portrait the git panel is pinned
+  to the screen top-left at 1x under the narrator/quest pill (`decor._repo_chain`, `_panel_top` from `hud._say_bottom`,
+  branch list always joined), the GitHub sign dodges it (`_panel_screen`); toasts drop in low over the ground above the
+  docked terminal (`hud.view_bottom`); file-bridge and conflict plaques hang under their deck and drop "(...)" when the
+  view is too narrow (`CodePiece._fit_label`). Story chapters 6-20: Mira and Sam travel with you from the start
+  (friends `[name, x, ""]`; `"@branch"` = waits there until you reach them) and say their `CHAT` lines in turn at the
+  start and after ~9 s standing still (`decor._talker`). Later levels: friends stand left of the house (phone view).
+  Ch12: Sam waits up his ladder; back:main and pop are cast at a new post on his ledge (before, switching back on the
+  lower post removed the ladder and the house was unreachable). Ch8's "safe" wall moved left, clear of the friends.
