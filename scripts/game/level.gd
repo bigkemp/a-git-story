@@ -16,6 +16,7 @@ var touch_mode := false
 var repo := GitRepo.new()
 var player: Player
 var camera: Camera2D
+var _cam_lift := 0.0
 var terminal: Terminal
 var hud: Hud
 var _best_ghost: BestGhost
@@ -376,7 +377,13 @@ func _physics_process(delta: float) -> void:
 		terminal.status = hud.status_lines()
 	# Look ahead where you're running, so you see the gap before you reach it.
 	_look = move_toward(_look, player.facing * 28.0 * clampf(absf(player.velocity.x) / Player.RUN_SPEED, 0.0, 1.0), delta * 60.0)
-	var target := player.position + Vector2(_look, -24)
+	# On an upright phone with the terminal away, the ground sits lower on screen: less bare wall under
+	# your feet, more open sky over the scene for the narrator, the git panel and the file names.
+	var lift := -24.0
+	if Layout.portrait and not terminal.is_open:
+		lift = -36.0
+	_cam_lift = move_toward(_cam_lift if _cam_lift != 0.0 else lift, lift, delta * 60.0)
+	var target := player.position + Vector2(_look, _cam_lift)
 	if _focus_t > 0.0:
 		_focus_t -= delta
 		target = target.lerp(_focus, 0.7)

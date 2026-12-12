@@ -74,6 +74,24 @@ func type_keys(level: Level, line: String) -> void:
 
 func _run() -> void:
 	Level.strikes_off = only != -16
+	if only == -21:
+		# Phone clutter check: chapter starts with friends, file labels, signs and the git panel.
+		for id in [7, 1, 2, 6, 9, 13]:
+			main.start_level(id)
+			await wait(3.0)
+			await shot("PL%d_start" % id)
+		# Walk up to chapter 7's first post (P's screenshot), then to chapter 2's.
+		for id in [7, 2]:
+			main.start_level(id)
+			await wait(2.0)
+			var lv: Level = main._screen
+			var st := lv.next_station()
+			var post_x := lv.stand_rect(st).end.x - 9 if st >= 0 else 200.0
+			await _walk_to(lv, post_x - 30.0)
+			await wait(1.5)
+			await shot("PL%d_post" % id)
+		get_tree().quit()
+		return
 	if only == -19:
 		# Every chapter start: is there a >_ post to walk to, and does standing there offer the terminal?
 		for id in [6, 8, 12, 18]:
