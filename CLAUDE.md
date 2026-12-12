@@ -192,3 +192,7 @@ portrait**, so check every UI change in both desktop and portrait.
   sound/voice/buzz in Save flags. Party: host away grace (web 'aw' flag, 30 s), no RESTART for co-op followers.
   Familiar = code-drawn owl (`decor._owl`), halls/vault/realm goals are stone with a turret, git panel extras row
   (tags, LIVE, STAGING, ROOMS). No narrator text changed (no new clips needed).
+- v0.96 (P: "Remove the jump button, up already jumps"): touch controls have no right-half tap-to-jump zone any more.
+  The floating stick starts under either thumb anywhere in the play area; slide up (`TouchControls.JUMP_UP`, 18 px)
+  to jump, hold up for a higher jump. Hint ring bottom-left reads "< SLIDE >" with "^ UP: JUMP" above it.
+  Keyboard (Space/Up/W/Z) and gamepad A still jump. Capture -11 now flicks the stick up.
