@@ -2,8 +2,8 @@ class_name TouchControls
 extends Node2D
 
 ## Phone and tablet controls, made for thumbs rather than tiny buttons:
-## - left half of the screen: a floating stick. Put a thumb down anywhere and slide left/right.
-## - right half: touch anywhere to jump (hold for a higher jump).
+## - a floating stick anywhere on the screen: put a thumb down and slide left/right, slide up to
+##   jump (hold it up for a higher jump). Either thumb works; there is no separate jump button.
 ## - a big ">_ TERMINAL" button at the bottom middle.
 ## They press the same input actions as the keyboard.
 
@@ -11,6 +11,7 @@ signal terminal_pressed
 
 const DEAD := 7.0        # px of slide before the stick moves you
 const REACH := 26.0      # the stick's base follows the thumb past this, so turning around is quick
+const JUMP_UP := 18.0    # px of upward slide that jumps
 const TERM_SIZE := Vector2(92, 26)
 
 ## Taps inside these are left alone (the HUD's pause button).
@@ -25,21 +26,15 @@ var quiet := false
 var _stick_finger := -1
 var _stick_origin := Vector2.ZERO
 var _stick_pos := Vector2.ZERO
-var _jump_finger := -1
 var _term_finger := -1
 var _term_rect := Rect2()
 var _time := 0.0
 var _used := false
 var _stick_jump := false
-## Expanding rings where a thumb tapped to jump: [position, age].
-var _ripples: Array = []
 
 
 func _process(delta: float) -> void:
 	_time += delta
-	for r in _ripples:
-		r[1] += delta
-	_ripples = _ripples.filter(func(r): return r[1] < 0.35)
 	var vp := get_viewport_rect().size
 	_term_rect = Rect2(Vector2(round(vp.x * 0.5 - TERM_SIZE.x * 0.5), vp.y - TERM_SIZE.y - 6), TERM_SIZE)
 	if Layout.portrait or not show_terminal:
@@ -65,7 +60,6 @@ func set_moving_visible(v: bool) -> void:
 
 func _release_all() -> void:
 	_stick_finger = -1
-	_jump_finger = -1
 	_term_finger = -1
 	Input.action_release("move_left")
 	Input.action_release("move_right")
@@ -75,7 +69,6 @@ func _release_all() -> void:
 func _input(event: InputEvent) -> void:
 	if not enabled:
 		return
-	var vp := get_viewport_rect().size
 	if event is InputEventScreenTouch:
 		var i: int = event.index
 		var p: Vector2 = event.position
@@ -90,15 +83,10 @@ func _input(event: InputEvent) -> void:
 			if not _area().has_point(p):
 				return
 			_used = true
-			if p.x < vp.x * 0.5:
-				if _stick_finger < 0:
-					_stick_finger = i
-					_stick_origin = p
-					_stick_pos = p
-			elif _jump_finger < 0:
-				_jump_finger = i
-				_ripples.append([p, 0.0])
-				Input.action_press("jump")
+			if _stick_finger < 0:
+				_stick_finger = i
+				_stick_origin = p
+				_stick_pos = p
 			get_viewport().set_input_as_handled()
 		else:
 			if i == _term_finger:
@@ -113,18 +101,15 @@ func _input(event: InputEvent) -> void:
 				if _stick_jump:
 					_stick_jump = false
 					Input.action_release("jump")
-			elif i == _jump_finger:
-				_jump_finger = -1
-				Input.action_release("jump")
 	elif event is InputEventScreenDrag and event.index == _stick_finger:
 		_stick_pos = event.position
 		var dx := _stick_pos.x - _stick_origin.x
 		if absf(dx) > REACH:
 			_stick_origin.x = _stick_pos.x - signf(dx) * REACH
 		_set_dir(dx)
-		# Flick the stick thumb upward to jump too, so one thumb can run and jump.
+		# Slide the thumb up to jump, so one thumb runs and jumps.
 		var dy := _stick_pos.y - _stick_origin.y
-		if dy < -22.0 and not _stick_jump:
+		if dy < -JUMP_UP and not _stick_jump:
 			_stick_jump = true
 			Input.action_press("jump")
 		elif dy > -10.0 and _stick_jump:
@@ -147,7 +132,6 @@ func _set_dir(dx: float) -> void:
 
 
 func _draw() -> void:
-	var vp := get_viewport_rect().size
 	# The stick: where your thumb went down, and the knob following it.
 	if _stick_finger >= 0:
 		_ring(_stick_origin, REACH + 6, Color(Pal.PAPER, 0.25))
@@ -171,15 +155,8 @@ func _draw() -> void:
 		# Until the first touch: show where things are.
 		var c := Vector2(58, ab - 40)
 		_ring(c, 30, Color(Pal.PAPER, 0.18))
-		PixelFont.draw_centered(self, c.x, c.y - 4, "< SLIDE ^", Color(Pal.PAPER, 0.6), 1, Pal.INK)
-		var j := Vector2(vp.x - 58, ab - 40)
-		_ring(j, 30, Color(Pal.GREEN, 0.25))
-		PixelFont.draw_centered(self, j.x, j.y - 4, "TAP: JUMP", Color(Pal.GREEN, 0.75), 1, Pal.INK)
-	for r in _ripples:
-		var k: float = r[1] / 0.35
-		draw_arc(r[0], 6.0 + k * 22.0, 0, TAU, 24, Color(Pal.GREEN, 0.7 * (1.0 - k)), 2.0)
-	if _jump_finger >= 0:
-		_disc(Vector2(vp.x - 58, ab - 40), 14, Color(Pal.GREEN, 0.35))
+		PixelFont.draw_centered(self, c.x, c.y - 4, "< SLIDE >", Color(Pal.PAPER, 0.6), 1, Pal.INK)
+		PixelFont.draw_centered(self, c.x, c.y - 44, "^ UP: JUMP", Color(Pal.GREEN, 0.75), 1, Pal.INK)
 	if Layout.portrait or not show_terminal:
 		return
 	# Terminal button.
