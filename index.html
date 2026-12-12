@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 <title>A Git Story</title>
+<meta name="description" content="A pixel D&amp;D adventure where every spell is a real git command. Learn git, GitHub, pull requests and deploys by playing.">
+<meta name="theme-color" content="#120e28">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:type" content="website">
+<meta property="og:title" content="A Git Story">
+<meta property="og:description" content="A pixel D&amp;D adventure where every spell is a real git command.">
+<meta property="og:url" content="https://bigkemp.github.io/a-git-story/">
+<meta name="twitter:card" content="summary">
 <style>
 /* The loader is the title scene itself, drawn in pixels before the engine arrives: night sky,
    snowy peaks, the campfire, the gold logo, and one smooth ember bar for all the downloads. */
@@ -209,11 +219,11 @@ html, body { margin: 0; padding: 0; height: 100%; background: #120e28; color: #e
 	const PACK = 'gz', TXT = PACK === 'txt';
 	const WASM = TXT ? 'index.wasm.txt' : 'index.wasm.gz', PCK = TXT ? 'index.pck.txt' : 'index.pck.gz';
 	const SIZES = {}, GOT = {};
-	SIZES[WASM] = 10084297; SIZES[PCK] = 2119364;
+	SIZES[WASM] = 10084297; SIZES[PCK] = 2140458;
 	let UNPACKED = 0;
 	async function unpack(name, gz, type, label) {
 		// The build id in the address busts old copies, so the browser may keep this one.
-		const r = await realFetch(name + '?v=1797090459');
+		const r = await realFetch(name + '?v=1797100465');
 		if (!r.ok) { throw new Error(name + ': HTTP ' + r.status); }
 		const reader = r.body.getReader(), chunks = [];
 		for (;;) {
@@ -313,7 +323,7 @@ window.gitStoryRoom = {state: 'none', joined: false, err: '', why: '', backend: 
   init: function() {
     if (this.state !== 'none' && this.state !== 'off') return;
     var inClaude = /claudeusercontent\.com$|claude\.ai$/.test(location.hostname);
-    if (!inClaude && window.WebSocket) { this.backend = 'peer'; this.state = 'ready'; this.why = 'party server link ready'; return; }
+    if (!inClaude && window.WebSocket) { this.backend = 'peer'; this.state = 'ready'; this.why = 'ready'; return; }
     this.backend = 'claude';
     this.state = 'checking'; this.why = 'asking the page for its party service';
     var self = this, t0 = Date.now();
@@ -452,6 +462,16 @@ window.gitStoryRoom = {state: 'none', joined: false, err: '', why: '', backend: 
       setTimeout(function(){ if (gen === self._gen && !self._leaving) self._relayJoin(self._code, self._host); }, 800);
     };
     ws.onerror = function() {};
+    if (!self._visHooked) {
+      self._visHooked = true;
+      document.addEventListener('visibilitychange', function() {
+        if (!self._mine || !self.joined) return;
+        self._mine.aw = document.hidden ? 1 : 0;
+        // Send now: once hidden, timers may not run again for a while.
+        try { if (self._ws && self._ws.readyState === 1) self._ws.send(self._mqPublish(self._topic + self._me, JSON.stringify(self._mine), true)); } catch (e) {}
+        self._dirty = true;
+      });
+    }
     if (this._tick) clearInterval(this._tick);
     var lastBeat = 0, lastPing = Date.now();
     this._tick = setInterval(function() {
@@ -462,7 +482,11 @@ window.gitStoryRoom = {state: 'none', joined: false, err: '', why: '', backend: 
         ws.send(self._mqPublish(self._topic + self._me, JSON.stringify(self._mine), true));
       }
       if (now - lastPing > 15000) { lastPing = now; ws.send(new Uint8Array([0xC0, 0])); }
-      for (var id in self._seen) { if (now - self._seen[id] > 9000) { delete self._seen[id]; delete self._all[id]; } }
+      for (var id in self._seen) {
+        // A phone that switched apps says so ('aw') and gets a minute; the host gets 20 s grace.
+        var st = self._all[id] || {}, keep = st.aw ? 60000 : (st.h ? 20000 : 9000);
+        if (now - self._seen[id] > keep) { delete self._seen[id]; delete self._all[id]; }
+      }
     }, 100);
   },
   _relayFailed: function(host) {
@@ -496,7 +520,7 @@ window.gitStoryRoom = {state: 'none', joined: false, err: '', why: '', backend: 
 <script src="index.js"></script>
 <script>
 {
-	const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":2571476,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":2593236,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 	const engine = new Engine(GODOT_CONFIG);
 	const missing = Engine.getMissingFeatures({ threads: false });
 	if (missing.length) {
