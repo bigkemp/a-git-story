@@ -17,6 +17,29 @@ func react(kind: String) -> void:
 	_react_t = 1.4
 
 
+## Name plates sit in front of the ground (the terrain is drawn after this node), so they get a
+## layer of their own just above it.
+var _plates: Array = []
+var _plate_layer: Node2D
+
+
+func _ready() -> void:
+	_plate_layer = Node2D.new()
+	_plate_layer.z_index = 2
+	_plate_layer.draw.connect(_draw_plates)
+	add_child(_plate_layer)
+
+
+func _draw_plates() -> void:
+	for p in _plates:
+		var name: String = p[0]
+		var tw := PixelFont.width(name)
+		var plate := Rect2(p[1] - round(tw * 0.5) - 2, p[2] - 1, tw + 4, 9)
+		_plate_layer.draw_rect(plate.grow(1), Color(Pal.INK, 0.5))
+		_plate_layer.draw_rect(plate, Color(Color("1c1830"), 0.85))
+		PixelFont.draw(_plate_layer, Vector2(plate.position.x + 2, p[2]), name, Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE)
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	_record_trail()
@@ -42,17 +65,32 @@ func _draw() -> void:
 	# Docs close together stack their names on two rows so the labels never run into each other.
 	var names: Array = def.docs.keys()
 	names.sort_custom(func(a, b): return def.docs[a].x < def.docs[b].x)
-	# Each name takes the lowest of three rows where it doesn't touch the name before it.
+	# Each name takes the lowest of four rows where it doesn't touch the name before it.
 	# Names near a screen edge slide in first, so the rows are packed where they're drawn.
-	var row_end := [-INF, -INF, -INF]
+	# A row is also skipped when the name would sit on the folder sign or the >_ waystone.
+	var row_end := [-INF, -INF, -INF, -INF]
+	var blocks := _label_blocks()
 	for f in names:
 		var at: Vector2 = def.docs[f]
 		var half := PixelFont.width(f) * 0.5
 		var x := _clamp_to_view(at.x, half + 2, 20)
 		_doc_x[f] = x
-		var row := 0
-		while row < 2 and x - half < float(row_end[row]) + 4.0:
-			row += 1
+		var row := -1
+		for k in 4:
+			if x - half < float(row_end[k]) + 4.0:
+				continue
+			var r := Rect2(x - half - 2, at.y - 26 - 10.0 * k, half * 2 + 4, 10)
+			var hit := false
+			for b in blocks:
+				if r.intersects(b):
+					hit = true
+			if not hit:
+				row = k
+				break
+		if row < 0:
+			row = 0
+			while row < 2 and x - half < float(row_end[row]) + 4.0:
+				row += 1
 		_doc_lift[f] = 10.0 * row
 		row_end[row] = x + half
 	for f in def.docs:
@@ -74,6 +112,7 @@ func _draw() -> void:
 		_vault(level.islands()[def.goal_island], def.goal_x, level.next_step() == "", def.get("vault_label", "LOCAL REPO"))
 	_goal_star()
 	_followers.clear()
+	_plates.clear()
 	for f in def.get("friends", []):
 		if f.size() > 2:
 			_companion(f[0], f[1], f[2])
@@ -81,6 +120,22 @@ func _draw() -> void:
 			_friend(f[0], f[1])
 	if def.get("guild", false):
 		_familiar_spark()
+
+
+## World rects that floating file names keep off: the folder sign's board and the next >_ waystone
+## (with its TYPE HERE arrow when that shows).
+func _label_blocks() -> Array:
+	var out: Array = []
+	var g := level.islands()[0].position.y
+	out.append(Rect2(4, g - 46, PixelFont.width("~/hello-world") + 14, 15))
+	var next := level.next_station()
+	if next >= 0:
+		var r: Rect2 = level.stand_rect(next)
+		var at := Vector2(r.end.x - 9, r.position.y)
+		out.append(Rect2(at.x - 9, at.y - 27, 20, 27))
+		if not (level._station_here() >= next or absf(level.player.position.x - at.x) < 40.0):
+			out.append(Rect2(at.x - 28, at.y - 54, 58, 27))
+	return out
 
 
 ## The main road on the valley floor: a faint dashed line under the gap, showing where the main
@@ -132,8 +187,18 @@ func _board_sign(board: Rect2, ground: float, text: String) -> void:
 	# Nails.
 	for n in [Vector2(board.position.x + 2, board.position.y + 2), Vector2(board.end.x - 3, board.position.y + 2), Vector2(board.position.x + 2, board.end.y - 3), Vector2(board.end.x - 3, board.end.y - 3)]:
 		draw_rect(Rect2(n, Vector2(1, 1)), Pal.STONE_LIGHT)
-	# Carved letters: a light lip under dark grooves.
-	var tp := Vector2(round(board.position.x + (board.size.x - PixelFont.width(text)) * 0.5), board.position.y + round((board.size.y - 7) * 0.5))
+	# Carved letters: a light lip under dark grooves. When the board runs off the edge of the view,
+	# the letters slide along it to stay readable, and go once too little of it is left to hold them.
+	var tw := PixelFont.width(text)
+	var tp := Vector2(round(board.position.x + (board.size.x - tw) * 0.5), board.position.y + round((board.size.y - 7) * 0.5))
+	var inv := get_viewport().get_canvas_transform().affine_inverse()
+	var vl := (inv * Vector2.ZERO).x + 3.0
+	var vr := (inv * Vector2(get_viewport_rect().size.x, 0)).x - 3.0
+	var room_l := maxf(board.position.x + 3.0, vl)
+	var room_r := minf(board.end.x - 3.0, vr)
+	if room_r - room_l < tw:
+		return
+	tp.x = round(clampf(tp.x, room_l, room_r - tw))
 	PixelFont.draw(self, tp + Vector2(0, 1), text, Pal.light(Pal.WOOD, 0.35))
 	PixelFont.draw(self, tp, text, Pal.SOIL)
 
@@ -159,12 +224,7 @@ func _friend(name: String, x: float) -> void:
 		pose = "idle2" if cyc < 0.15 else ("idle0" if pose == "idle" else "idle3")
 	Sprites.draw_char(self, name, pose, Vector2(x, ground + hop), facing_left)
 	var tag_y := ground - 28 + hop - (8.0 if name == "SAM" else 0.0)
-	# A small dark plate so the name reads against a roof or a sign behind it.
-	var tw := PixelFont.width(name)
-	# Keep the name tag on screen even when its owner stands at the edge of the view.
-	var tx := _clamp_to_view(x, tw * 0.5 + 4.0, 8.0)
-	draw_rect(Rect2(round(tx - tw * 0.5) - 2, tag_y - 1, tw + 4, 9), Color(Pal.INK, 0.65))
-	PixelFont.draw_centered(self, tx, tag_y, name, Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE, 1, Pal.INK)
+	_name_plate(name, x, ground)
 	if not reacting and _nearest_friend() == name and absf(level.player.position.x - x) < 44.0 and absf(level.player.position.y - ground) < 40.0:
 		_say_line(name, x, minf(tag_y, ground + hop - 36.0) - 4)
 	if reacting:
@@ -272,6 +332,9 @@ func _sign(at: Vector2, text: String) -> void:
 ## A hanging board with the GitHub repository's address, so the player can read and copy it.
 func _url_sign(at: Vector2) -> void:
 	var url := GitRepo.REMOTE_URL
+	if Layout.portrait:
+		_url_chip(url)
+		return
 	# On an upright phone the address is wider than the view: it hangs on two lines.
 	var rows: Array = [url]
 	if Layout.portrait and url.contains(".com/"):
@@ -302,6 +365,27 @@ func _url_sign(at: Vector2) -> void:
 	PixelFont.draw(self, board.position + Vector2(6, 3), "YOUR GITHUB REPO", Pal.LILAC)
 	for i in rows.size():
 		PixelFont.draw(self, board.position + Vector2(6, 14 + i * 10), rows[i], Pal.WHITE)
+
+
+## On an upright phone the address is a one-line chip under the git panel, pinned to the screen,
+## instead of a big board over the scene. It shows only until the repo knows its GitHub address
+## (remote added or cloned): after that the terminal has it and the chip would just be clutter.
+func _url_chip(url: String) -> void:
+	if level.repo.remotes.has("origin"):
+		return
+	var vw := get_viewport_rect().size.x
+	var tag := "REPO"
+	var room := vw - 8.0 - 12.0 - PixelFont.width_p(tag) - 6.0
+	if PixelFont.width_p(url) > room:
+		url = url.trim_prefix("https://")
+	var w := 12.0 + PixelFont.width_p(tag) + 6.0 + PixelFont.width_p(url)
+	var top := (_panel_screen.end.y + 4.0) if _panel_screen.size.x > 0.0 else 50.0
+	var r := Rect2(4, round(top), w, 13)
+	draw_set_transform_matrix(get_global_transform().affine_inverse() * get_viewport().get_canvas_transform().affine_inverse())
+	_slate(r)
+	PixelFont.draw_p(self, r.position + Vector2(6, 3), tag, Pal.LILAC)
+	PixelFont.draw_p(self, r.position + Vector2(12 + PixelFont.width_p(tag), 3), url, Pal.WHITE)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## When a post needs more than one spell, a row of rune pips over the stone shows how many and which
@@ -536,12 +620,15 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 	var gw := maxf(54.0, PixelFont.width(label) + 8.0)
 	var h := maxf(14.0 + 3 * 13.0, 14.0 + rows * 9.0)
 	# On an upright phone the view is narrow: the branch list goes under the commits instead.
-	var stacked := Layout.portrait and not names.is_empty()
+	# On a phone it is always that one compact row, so an early chapter's panel isn't mostly empty.
+	var stacked := Layout.portrait
 	var panel := Rect2(at.x - 10, at.y - 6, gw + list_w, h)
 	if stacked:
 		# One row of commits beside the label, then the branch list.
 		var row_w := PixelFont.width(label) + 8.0 + 3 * 12.0 + PixelFont.width("HEAD") + 16.0
 		panel = Rect2(at.x - 10, at.y - 10, maxf(row_w, list_w + 6.0), 16.0 + rows * 9.0 + 6.0)
+		if names.is_empty():
+			panel.size.y = 15.0
 	if Layout.portrait:
 		# On an upright phone the panel is pinned to the screen, top left under the narrator's lines
 		# (two or three, with the quest pill), at the screen's own pixel size: it never slides half
@@ -1143,14 +1230,21 @@ func _companion(name: String, x: float, branch: String) -> void:
 		pose = "cheer"
 	var left := (at.x < prev.x) if moving else level.player.facing < 0
 	Sprites.draw_char(self, name, pose, at.round(), left)
-	var tw2 := PixelFont.width(name)
-	var ty2 := at.y - 30.0 - 8.0 * order
-	var tx2 := _clamp_to_view(at.x, tw2 * 0.5 + 4.0, 8.0)
-	draw_rect(Rect2(round(tx2 - tw2 * 0.5) - 2, ty2 - 1, tw2 + 4, 9), Color(Pal.INK, 0.5))
-	PixelFont.draw_centered(self, tx2, ty2, name, col, 1, Pal.INK)
+	var ty2 := at.y - 30.0
+	_name_plate(name, at.x, at.y)
 	if _talker() == name and absf(_clamp_to_view(at.x, 6.0) - at.x) < 1.0:
 		# Only while the speaker is on screen: a bubble from someone you can't see reads as a bug.
 		_say_line(name, at.x, ty2 - 4)
+
+
+## A friend's name on a small dark plate just under their feet. Up over their heads the names piled
+## onto file names and signs; the ground strip under them is always clear. Sam's plate sits a row
+## lower than Mira's so the two never overlap when they walk close together.
+func _name_plate(name: String, x: float, feet_y: float) -> void:
+	var tw := PixelFont.width(name)
+	var tx := round(_clamp_to_view(x, tw * 0.5 + 4.0, 8.0))
+	_plates.append([name, tx, feet_y + 3.0 + (9.0 if name == "SAM" else 0.0)])
+	_plate_layer.queue_redraw()
 
 
 # --- Travelling companions talk ------------------------------------------------------------------

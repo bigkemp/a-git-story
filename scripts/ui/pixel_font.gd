@@ -162,6 +162,79 @@ static func draw_title(item: CanvasItem, center_x: float, top_y: float, text: St
 	item.draw_texture_rect_region(tex, Rect2(at, Vector2(tex.get_width(), split)), Rect2(0, 0, tex.get_width(), split), top)
 
 
+## Proportional text: each glyph trimmed to its own inked columns (a space is 3 wide), one pixel
+## between letters. Narrow letters (i l t . ,) stop leaving holes, so long lines read as words.
+## Used where reading matters most on a phone: the narrator and the repo chip.
+static var _glyph_cols := {}
+
+
+static func _cols(character: String) -> Vector2i:
+	if _glyph_cols.has(character):
+		return _glyph_cols[character]
+	var glyph: Array = GLYPHS.get(character, GLYPHS.get(character.to_upper(), []))
+	var lo := GLYPH_W
+	var hi := -1
+	for line in glyph:
+		for column in GLYPH_W:
+			if (line as String).unicode_at(column) == 35:
+				lo = mini(lo, column)
+				hi = maxi(hi, column)
+	var out := Vector2i(lo, hi - lo + 1) if hi >= 0 else Vector2i(0, 2)
+	_glyph_cols[character] = out
+	return out
+
+
+static func width_p(text: String, scale: int = 1) -> int:
+	if text.is_empty():
+		return 0
+	var w := 0
+	for character in text:
+		w += _cols(character).y + GAP
+	return (w - GAP) * scale
+
+
+static func draw_p(item: CanvasItem, at: Vector2, text: String, color: Color, scale: int = 1) -> void:
+	if text.is_empty():
+		return
+	item.draw_texture(_mask_p(text, scale), at.round(), color)
+
+
+## Proportional text with the same inked outline as draw_outlined.
+static func draw_p_outlined(item: CanvasItem, at: Vector2, text: String, color: Color, outline: Color = INK) -> void:
+	if text.is_empty():
+		return
+	at = at.round()
+	var tex := _mask_p(text, 1)
+	for offset in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)]:
+		item.draw_texture(tex, at + offset, outline)
+	item.draw_texture(tex, at, color)
+
+
+static func _mask_p(text: String, scale: int) -> ImageTexture:
+	var key := "p|%s|%d" % [text, scale]
+	var texture: ImageTexture = _masks.get(key)
+	if texture == null:
+		texture = _old_masks.get(key)
+		if texture != null:
+			_masks[key] = texture
+	if texture != null:
+		return texture
+	var image := Image.create(maxi(width_p(text, scale), 1), GLYPH_H * scale, false, Image.FORMAT_RGBA8)
+	var x := 0
+	for character in text:
+		var cols := _cols(character)
+		var glyph: Array = GLYPHS.get(character, GLYPHS.get(character.to_upper(), []))
+		for row in glyph.size():
+			var line: String = glyph[row]
+			for column in cols.y:
+				if line.unicode_at(cols.x + column) == 35:
+					image.fill_rect(Rect2i(x + column * scale, row * scale, scale, scale), Color.WHITE)
+		x += (cols.y + GAP) * scale
+	texture = ImageTexture.create_from_image(image)
+	_masks[key] = texture
+	return texture
+
+
 static var _old_masks := {}
 
 

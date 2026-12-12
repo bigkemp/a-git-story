@@ -272,45 +272,77 @@ func _draw_narrator(w: float, idle: bool = false) -> void:
 	if not Layout.portrait and repo != null:
 		right = w - _status_width() - 10.0
 	# Floating words, no panel: pale text with a dark outline so it reads over any sky.
-	var max_chars := int((right - left - (30.0 if idle else 8.0)) / PixelFont.ADVANCE)
-	var rows := _wrap_words(line, max_chars)
+	# On an upright phone the words sit on a solid dark slate instead, in proportional letters,
+	# because thin outlined text over a busy night sky was hard to scan on a small screen.
+	var phone := Layout.portrait
+	var rows: Array
+	if phone:
+		rows = _wrap_px(line, right - left - 24.0)
+	else:
+		rows = _wrap_words(line, int((right - left - (30.0 if idle else 8.0)) / PixelFont.ADVANCE))
 	var a := fade
 	var cx := (left + right) * 0.5
 	var y: float = top + 3.0
 	var left_chars := shown
 	var ink := Color(Pal.INK, 0.9 * a)
 	var col := Color(Pal.PAPER, a)
-	if idle and not rows.is_empty():
+	if (idle or phone) and not rows.is_empty():
 		# The standing clue sits in a quest pill: a dark slate band with a small scroll icon.
 		var pw := 0.0
 		for r in rows:
-			pw = maxf(pw, PixelFont.width(r))
+			pw = maxf(pw, _row_w(r, phone))
 		var pill := Rect2(round(cx - pw * 0.5) - 16, y - 4, pw + 22, rows.size() * 10 + 5)
-		draw_rect(pill.grow(1), Color(Color("0d0a14"), 0.7 * a))
-		draw_rect(pill, Color(Color("1c1830"), 0.72 * a))
-		draw_rect(Rect2(pill.position.x + 2, pill.position.y, pill.size.x - 4, 1), Color(Color("c9a25a"), 0.6 * a))
-		draw_rect(Rect2(pill.position.x + 2, pill.end.y - 1, pill.size.x - 4, 1), Color(Color("6a4a2a"), 0.6 * a))
+		var pa := a if idle else 1.0
+		var fill := 0.72 if not phone else 0.94
+		draw_rect(pill.grow(1), Color(Color("0d0a14"), 0.7 * pa if not phone else 0.95 * pa))
+		draw_rect(pill, Color(Color("1c1830"), fill * pa))
+		draw_rect(Rect2(pill.position.x + 2, pill.position.y, pill.size.x - 4, 1), Color(Color("c9a25a"), 0.6 * pa))
+		draw_rect(Rect2(pill.position.x + 2, pill.end.y - 1, pill.size.x - 4, 1), Color(Color("6a4a2a"), 0.6 * pa))
 		var sx: float = pill.position.x + 4
 		var sy: float = pill.position.y + floor(pill.size.y * 0.5) - 4
-		draw_rect(Rect2(sx, sy + 1, 7, 6), Color(Pal.INK, a))
-		draw_rect(Rect2(sx + 1, sy + 1, 5, 6), Color(Pal.PAPER, a))
-		draw_rect(Rect2(sx, sy, 7, 2), Color(Pal.WOOD, a))
-		draw_rect(Rect2(sx, sy + 7, 7, 2), Color(Pal.WOOD, a))
-		draw_rect(Rect2(sx + 2, sy + 3, 3, 1), Color(Pal.WOOD_DARK, a))
-		draw_rect(Rect2(sx + 2, sy + 5, 2, 1), Color(Pal.WOOD_DARK, a))
+		draw_rect(Rect2(sx, sy + 1, 7, 6), Color(Pal.INK, pa))
+		draw_rect(Rect2(sx + 1, sy + 1, 5, 6), Color(Pal.PAPER, pa))
+		draw_rect(Rect2(sx, sy, 7, 2), Color(Pal.WOOD, pa))
+		draw_rect(Rect2(sx, sy + 7, 7, 2), Color(Pal.WOOD, pa))
+		draw_rect(Rect2(sx + 2, sy + 3, 3, 1), Color(Pal.WOOD_DARK, pa))
+		draw_rect(Rect2(sx + 2, sy + 5, 2, 1), Color(Pal.WOOD_DARK, pa))
 		cx += 6.0
 	for r in rows:
 		var part: String = r.substr(0, clampi(left_chars, 0, r.length()))
 		# Centre on the full row so the words don't slide while they type.
-		var x: float = round(cx - PixelFont.width(r) * 0.5)
-		for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)]:
-			PixelFont.draw(self, Vector2(x, y) + o, part, ink)
-		PixelFont.draw(self, Vector2(x, y), part, col)
+		var x: float = round(cx - _row_w(r, phone) * 0.5)
+		if phone:
+			PixelFont.draw_p(self, Vector2(x, y + 1), part, ink)
+			PixelFont.draw_p(self, Vector2(x, y), part, col)
+		else:
+			for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)]:
+				PixelFont.draw(self, Vector2(x, y) + o, part, ink)
+			PixelFont.draw(self, Vector2(x, y), part, col)
 		left_chars -= r.length() + 1
 		y += 10
 	if shown >= line.length() and _say.size() > 1 and int(_time * 3.0) % 2 == 0:
 		PixelFont.draw_centered(self, cx, y, "...", Color(Pal.GOLD, a), 1, Pal.INK)
 	_say_bottom = y + 2
+
+
+static func _row_w(r: String, prop: bool) -> float:
+	return float(PixelFont.width_p(r) if prop else PixelFont.width(r))
+
+
+## Word wrap by pixel width in proportional letters.
+static func _wrap_px(text: String, max_w: float) -> Array:
+	var out: Array = []
+	var line := ""
+	for word in text.split(" "):
+		var trial := word if line == "" else line + " " + word
+		if line != "" and PixelFont.width_p(trial) > max_w:
+			out.append(line)
+			line = word
+		else:
+			line = trial
+	if line != "":
+		out.append(line)
+	return out
 
 
 static func _wrap_words(text: String, n: int) -> Array:

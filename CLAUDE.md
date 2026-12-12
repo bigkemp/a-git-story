@@ -172,3 +172,11 @@ portrait**, so check every UI change in both desktop and portrait.
   start and after ~9 s standing still (`decor._talker`). Later levels: friends stand left of the house (phone view).
   Ch12: Sam waits up his ladder; back:main and pop are cast at a new post on his ledge (before, switching back on the
   lower post removed the ladder and the house was unreachable). Ch8's "safe" wall moved left, clear of the friends.
+- v0.94 phone declutter (P's ch7 phone shot: names on files, URL board over the scene, clipped sign): friend name
+  tags sit on plates under their feet (`decor._name_plate`, own z layer `_plate_layer` above the terrain; Sam a row
+  lower); file names take the lowest of 4 rows that misses the folder sign and the >_ waystone (`_label_blocks`);
+  sign letters slide to the on-screen part of the board (`_board_sign`); on phones the GitHub board is a one-line
+  `REPO` chip under the git panel, only until origin is set (`_url_chip`); git panel is always one compact row on
+  phones; narrator on phones = solid slate + proportional letters (`PixelFont.width_p/draw_p`, `hud._wrap_px`);
+  portrait camera holds the ground lower (`level._cam_lift` -36 with the terminal away). Capture -21 = chapter starts
+  + walking to the ch7/ch2 posts.
