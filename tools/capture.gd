@@ -92,6 +92,48 @@ func _run() -> void:
 			await shot("PL%d_post" % id)
 		get_tree().quit()
 		return
+	if only == -22:
+		# -22: exploit replay (v0.95 audit): spells cast in odd orders that used to trap the player or
+		# let them win with broken work. Each line prints what the level thinks comes next.
+		var sc := [
+			["ch6 ours then commit", 6, ["git merge raise-bridge", "git checkout --ours bridge.js", "git add bridge.js", "git commit -m pick"], "fix"],
+			["ch6 then repair", 6, ["git merge raise-bridge", "git checkout --ours bridge.js", "git add bridge.js", "git commit -m pick", "echo \"height = 4\" > bridge.js", "git add bridge.js", "git commit -m raise"], ""],
+			["ch12 stash+pop on main", 12, ["git stash", "git stash pop"], "visit:ladder"],
+			["ch12 commit instead of stash", 12, ["git commit -am wip", "git switch ladder"], "back:main"],
+			["ch5 burn a branch", 5, ["git branch -D ladder"], "merge:ladder"],
+			["ch46 seal the curse", 46, ["git add .", "git commit -m checkpoint", "claude", "git add .", "git commit -m curse"], "aiclean:main"],
+			["ch46 claude first", 46, ["claude"], "grew:main"],
+			["ch15 deploy old first", 15, ["gh workflow run deploy", "git tag v1.2", "git push origin v1.2", "gh release create v1.2"], "deploy"],
+			["ch19 fix by hand", 19, ["echo \"height = 4\" > bridge.js", "git add .", "git commit -m mine"], "cherry"],
+			["ch20 fix on main", 20, ["echo \"power = 9\" > spell.js", "git add .", "git commit -m fix"], "switch"],
+			["ch45 burn the worktree branch", 45, ["claude -w lantern", "git diff worktree-lantern", "git branch -D worktree-lantern"], "merge:worktree-lantern"],
+			["ch11 reset to github", 11, ["git reset --hard origin/main"], "pull"],
+		]
+		var bad := 0
+		var skip := 0
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--skip="):
+				skip = int(a.substr(7))
+		for s in sc.slice(skip):
+			main.start_level(s[1])
+			await wait(1.5)
+			var lv: Level = main._screen
+			for c in s[2]:
+				var st := lv.next_station()
+				if st >= 0:
+					await _walk_to(lv, lv.stand_rect(st).end.x - 15.0)
+					await wait(0.2)
+				await cmd(lv, c)
+			await wait(0.6)
+			var got := lv.next_step()
+			var ok: bool = got == s[3]
+			if not ok:
+				bad += 1
+			print("exploit %s: next=[%s] want=[%s] %s | %s" % [s[0], got, s[3], "OK" if ok else "FAIL", lv.level_hint()])
+			await shot("X_%s" % str(s[0]).replace(" ", "_"))
+		print("exploits failing: %d" % bad)
+		get_tree().quit()
+		return
 	if only == -19:
 		# Every chapter start: is there a >_ post to walk to, and does standing there offer the terminal?
 		for id in [6, 8, 12, 18]:

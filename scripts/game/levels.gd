@@ -268,6 +268,7 @@ static func _hotfix() -> Dictionary:
 		{"switch": 0, "checkout": 0, "branch": 0, "add": 0, "commit": 0, "fix_bug": 0, "merge": 1, "merge_fix": 1, "push": 1, "tag": 2, "push_tag": 2, "gh": 3, "release": 3, "deploy": 3},
 		["git", "gh", "switch", "-c", "hotfix", "main", "add", "commit", "merge", "push", "tag", "v2.0.1", "origin", "release", "create", "workflow", "run", "deploy", "-m", "\"msg\""],
 		{"spell.js": Vector2(120, 224)}, [Pal.TEAL, Pal.BLUE, Pal.GOLD, Pal.GREEN], "THE REALM")
+	d["hotfix"] = true
 	d["solution"] = [["git switch -c hotfix", "echo \"power = 9\" > spell.js", "git add .", "git commit -m \"fix\""], ["git switch main", "git merge hotfix", "git push"], ["git tag v2.0.1", "git push origin v2.0.1"], ["gh release create v2.0.1", "gh workflow run deploy"]]
 	return d
 
@@ -594,7 +595,7 @@ static func _clone_it() -> Dictionary:
 		"welcome": [
 			["A GIT STORY  -  Level 3: Clone It", "title"],
 			["", "out"],
-			["This time, start from GitHub. Your empty repository is at:", "out"],
+			["This time, start from GitHub. Your repository is at:", "out"],
 			["    " + URL, "ok"],
 			["git clone copies it down with the remote already set up, so you", "out"],
 			["skip init and remote. Then add, commit and push as before.", "out"],
@@ -905,7 +906,8 @@ static func _behind() -> Dictionary:
 		"goal_island": -1, "goal_x": 650.0, "goal_kind": "cloud",
 		"repo_chain": Vector2(20, 60),
 		"chips": ["git", "push", "pull", "status", "log", "--oneline", "hint"],
-		"blocked": {"clone": "hint: your clone is already here.", "init": "hint: your clone is already here."},
+		"blocked": {"clone": "hint: your clone is already here.", "init": "hint: your clone is already here.",
+			"reset": "hint: no need to turn back time: your page is good. GitHub just has a newer one: bring it in with git pull."},
 		"welcome": [
 			["A GIT STORY  -  Level 11: Behind", "title"],
 			["", "out"],

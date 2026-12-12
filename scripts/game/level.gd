@@ -295,7 +295,9 @@ var _spells := 0
 
 
 static func _is_spell(words: Array) -> bool:
-	if words.is_empty() or words[0] in ["hint", "clear", "help", "ls", "cat", "pwd"]:
+	if words.is_empty() or words[0] in ["hint", "clear", "help", "ls", "cat", "pwd", "man"]:
+		return false
+	if _looking(words):
 		return false
 	if words.size() >= 2 and words[0] == "git" and words[1] == "worktree" and (words.size() == 2 or words[2] == "list"):
 		return false
@@ -430,7 +432,15 @@ func _physics_process(delta: float) -> void:
 	else:
 		_pit_t = 0.0
 	if not _done and next_step() == "" and player.is_on_floor() and _at_goal():
-		_win()
+		var broken := _broken_outcome()
+		if broken == "":
+			_goal_blocked = ""
+			_win()
+		elif broken != _goal_blocked:
+			_goal_blocked = broken
+			hud.toast(broken, Pal.RED, 2.4)
+			terminal.open()
+			terminal.print_line("hint: something you fixed came undone after you passed it. " + _rehint(), "hint")
 
 
 ## Where the goal star floats: in front of the house's door.
@@ -470,9 +480,9 @@ func _step_done(step: String) -> bool:
 
 func _step_check(step: String) -> bool:
 	if step.begins_with("visit:"):
-		return _visited.has(step.substr(6)) or repo.stash_pops > 0
+		return _visited.has(step.substr(6))
 	if step.begins_with("back:"):
-		return (_visited.size() > 0 and repo.head == step.substr(5)) or repo.stash_pops > 0
+		return _visited.size() > 0 and repo.head == step.substr(5)
 	var parts := step.split(":")
 	if parts.size() >= 2:
 		var br: String = parts[1]
@@ -527,14 +537,15 @@ func _step_check(step: String) -> bool:
 			"aiedit":
 				return repo.ai_edits > 0
 			"aiclean":
-				return repo.ai_edits > 0 and repo._local_changes().is_empty()
+				return repo.ai_edits > 0 and repo._local_changes().is_empty() and not repo.cursed(repo.tip(repo.head))
 			"prfrom":
 				return repo.prs.any(func(pr): return pr.head == br)
 	if step == "clean":
 		return repo._local_changes().is_empty() and repo.untracked_files().is_empty()
 	if step.begins_with("merge:"):
 		var br := step.substr(6)
-		return not repo.branches.has(br) or (repo.is_ancestor(repo.tip(br), repo.tip(repo.head)) and not repo.merging())
+		var bt := repo.tip(br) if repo.branches.has(br) else int(repo.deleted_tips.get(br, 0))
+		return bt > 0 and repo.is_ancestor(bt, repo.tip(repo.head)) and not repo.merging()
 	match step:
 		"init", "clone":
 			return repo.initialized
@@ -543,6 +554,8 @@ func _step_check(step: String) -> bool:
 		"branch":
 			return repo.branches.size() > 1 or repo.head != GitRepo.BRANCH
 		"switch":
+			if def.get("hotfix", false):
+				return repo.head != GitRepo.BRANCH or repo.branches.size() > _base_tips.size()
 			return repo.head != GitRepo.BRANCH or repo.commits.size() > _base_commits
 		"add":
 			return (repo.untracked_files().is_empty() and repo.modified_files().is_empty()) or repo.commits.size() > _base_commits
@@ -557,11 +570,11 @@ func _step_check(step: String) -> bool:
 		"conflict":
 			return repo.merging() or _merged_in()
 		"fix":
-			return _merged_in() or (repo.merging() and not _any_markers())
+			return (_merged_in() and file_bridge_target_ok()) or (repo.merging() and not _any_markers() and _bridge_target_in(repo.working))
 		"mark":
-			return _merged_in() or (repo.merging() and repo.unmerged.is_empty())
+			return (_merged_in() and file_bridge_target_ok()) or (repo.merging() and repo.unmerged.is_empty() and _bridge_target_in(repo.index))
 		"commit_merge":
-			return _merged_in()
+			return _merged_in() and file_bridge_target_ok()
 		"unstage":
 			return not repo.staged_files().any(func(f): return f in def.get("secrets", []))
 		"restore", "reset":
@@ -572,24 +585,30 @@ func _step_check(step: String) -> bool:
 		"pull":
 			return repo.is_ancestor(repo.remote_branches.get(GitRepo.BRANCH, 0), repo.tip(repo.head))
 		"stash":
-			return not repo.stash_stack.is_empty() or repo.stash_pops > 0
+			return not repo.stash_stack.is_empty() or repo.stash_pops > 0 or _parked_in_commit()
 		"pop":
-			return repo.stash_pops > 0
+			return repo.stash_pops > 0 or (_parked_in_commit() and repo.head == GitRepo.BRANCH)
 		"tag":
 			return repo.tags.size() > _base_tags
 		"push_tag":
 			return repo.remote_tags.size() > _base_remote_tags
 		"release":
 			return repo.releases.size() > _base_releases
-		"deploy", "rollback":
+		"deploy":
+			if repo.releases.size() > _base_releases and repo.deployed != repo.releases[repo.releases.size() - 1]:
+				return false
+			return repo.deploys.size() > _base_deploys and repo.deploy_healthy()
+		"rollback":
 			return repo.deploys.size() > _base_deploys and repo.deploy_healthy()
 		"ignore":
 			return repo.is_ignored(".env")
 		"commit_clean":
 			return repo.commits.size() > _base_commits and repo.head_tree().has(".gitignore") and not repo.head_tree().has(".env")
 		"cherry":
-			return parse_height(repo.head_tree().get("bridge.js", "")) == 4 and not repo.head_tree().has("wild.js")
+			return parse_height(repo.head_tree().get("bridge.js", "")) == 4 and not repo.head_tree().has("wild.js") and _has_msg_since_base(def.get("cherry_msg", "fix the bridge height"))
 		"fix_bug":
+			if def.get("hotfix", false) and repo.tip(GitRepo.BRANCH) != int(_base_tips.get(GitRepo.BRANCH, 0)):
+				return false
 			return repo.commits.size() > _base_commits and not repo.cursed(repo.tip(repo.head))
 		"push_fix":
 			return repo.remote_branches.get(repo.head, 0) == repo.tip(repo.head) and not repo.cursed(repo.tip(repo.head)) and repo.remote_branches != _base_remote
@@ -600,6 +619,30 @@ func _step_check(step: String) -> bool:
 		"merge_side":
 			return repo.head == GitRepo.BRANCH and repo.head_tree().has("jump.js") and not repo.merging()
 	return true
+
+
+## Work parked as a commit on main instead of a stash (chapter 12), with nothing stashed.
+func _parked_in_commit() -> bool:
+	return def.get("steps", []).has("pop") and repo.stash_stack.is_empty() and repo.stash_pops == 0 \
+		and repo.tip(GitRepo.BRANCH) != int(_base_tips.get(GitRepo.BRANCH, 0))
+
+
+## Does the file bridge's file in this snapshot (working or index) reach its target?
+func _bridge_target_in(tree: Dictionary) -> bool:
+	for fb in def.get("file_bridges", []):
+		if parse_height(tree.get(fb.file)) != fb.target:
+			return false
+	return true
+
+
+## A commit with this message on the current branch since the level began.
+func _has_msg_since_base(msg: String) -> bool:
+	var base := int(_base_tips.get(GitRepo.BRANCH, 0))
+	var old: Dictionary = repo.ancestors(base) if base > 0 else {}
+	for c in repo.ancestors(repo.tip(repo.head)):
+		if not old.has(c) and repo.commit_msg(c) == msg:
+			return true
+	return false
 
 
 func _merged_in() -> bool:
@@ -733,7 +776,17 @@ func _sid() -> int:
 ## Is the player standing by the next >_ post?
 func near_post() -> bool:
 	var next := next_station()
-	if next < 0 or _done:
+	if _done:
+		return false
+	if _goal_blocked != "" and _at_goal():
+		return true
+	if next < 0:
+		# Every step counts as done but you're not home: any post (or the goal) still opens the
+		# terminal, so a strange order of spells can never leave you without one.
+		for i in _stands.size():
+			var rr: Rect2 = stand_rect(i)
+			if absf(player.position.x - (rr.end.x - 9)) < 30.0 and absf(player.position.y - rr.position.y) < 6.0:
+				return true
 		return false
 	var r: Rect2 = stand_rect(next)
 	var post_x := r.end.x - 9
@@ -791,15 +844,24 @@ func _on_command(line: String) -> void:
 	var sub: String = words[1] if words.size() >= 2 and words[0] in ["git", "gh"] else ""
 	if words.size() >= 1 and words[0] == "git" and def.blocked.has(sub):
 		terminal.print_line(def.blocked[sub], "hint")
-		_strike(line)
+		Sfx.play("error")
+		return
+	var guard := _guard(words)
+	if guard != "":
+		for gl in guard.split("\n"):
+			terminal.print_line(gl, "hint")
+		Sfx.play("error")
+		_shake = 0.15
 		return
 	if sub == "commit" and words[0] == "git" and def.has("commit_off") and repo.head == def.commit_off and not repo.merging():
 		terminal.print_line("hint: you're on %s. In this level, new work goes on its own branch." % repo.head, "hint")
 		terminal.print_line("hint: make one and move onto it first: git switch -c <name>", "hint")
 		Sfx.play("error")
-		_strike(line)
 		return
 	var need := _station_for(words)
+	var pending := next_step()
+	if pending.begins_with("back:") and words.size() >= 3 and words[0] == "git" and words[1] in ["switch", "checkout"] and words[2] == pending.substr(5):
+		need = maxi(need, station_of_step(pending))
 	# Only stop a command that would really build something here: one git would reject anyway
 	# still gets git's own error, which is the lesson.
 	if need > _station_here() and not repo.copy().run(line).builds.is_empty():
@@ -818,16 +880,20 @@ func _on_command(line: String) -> void:
 	for l in result.lines:
 		terminal.print_line(l[0], l[1])
 	if not result.ok:
-		hud.errors += 1
 		Sfx.play("error")
 		_shake = 0.3
 		fx.fizzle(player.position + Vector2(0, -18))
 		Sfx.buzz(70)
 		decor.react("error")
 		player.flash()
-		if hud.errors == 3 or hud.errors == 6:
-			terminal.print_line(level_hint(), "hint")
-		_strike(line)
+		var first_slip: bool = _sid() <= 2 and result.lines.any(func(l): return "not a git repository" in str(l[0]))
+		if not _free_look(words) and not first_slip:
+			hud.errors += 1
+			if hud.errors == 2 or hud.errors == 5:
+				terminal.print_line(level_hint(), "hint")
+			_strike(line)
+		elif first_slip:
+			terminal.print_line("(no harm done: every journal starts with git init)", "hint")
 	var before := next_step()
 	if result.ok and not result.builds.is_empty():
 		# The wizard casts it: arms up, sparks in the colour of the spell.
@@ -837,11 +903,58 @@ func _on_command(line: String) -> void:
 		player.crystal = Pal.COMMAND.get(kind, Pal.LILAC)
 		Sfx.buzz(25)
 		decor.react("ok")
+	if result.ok and def.get("steps", []).has("unstage") and words.size() >= 2 and words[1] == "stash" and (words.size() == 2 or words[2] in ["push", "save"]):
+		terminal.print_line("hint: the secret is hidden in the stash, not gone. git stash drop throws it away;", "hint")
+		terminal.print_line("hint: next time git restore --staged <file> and git restore <file> undo just what you meant.", "hint")
 	for b in result.builds:
 		_apply_build(b)
 	_refresh_world(true)
 	if result.ok and not result.builds.is_empty() and (next_step() != before or _builds_piece(result.builds)):
 		_close_after_build()
+
+
+var _goal_blocked := ""
+const OUTCOMES := ["deploy", "rollback", "uncursed", "live", "commit_clean", "aiclean", "cherry", "neverfile", "clean"]
+
+
+## A sticky step that was passed but isn't true any more (the realm cursed again, a secret sealed
+## after the fix): the door stays shut until it's put right. "" when all is well.
+func _broken_outcome() -> String:
+	for st in def.get("steps", []):
+		var key := str(st).get_slice(":", 0)
+		if key in OUTCOMES and _sticky_done.has(st) and not _step_check(st):
+			return {"deploy": "THE REALM IS CURSED AGAIN", "rollback": "THE REALM IS CURSED AGAIN", "live": "THE REALM IS CURSED AGAIN",
+				"uncursed": "THE CURSE IS BACK", "aiclean": "THE CURSE IS BACK", "commit_clean": "THE SECRET IS SEALED IN",
+				"neverfile": "THE SECRET IS SEALED IN", "cherry": "THE FIX IS GONE", "clean": "LOOSE PAGES LEFT"}.get(key, "SOMETHING CAME UNDONE")
+	return ""
+
+
+func _rehint() -> String:
+	for st in def.get("steps", []):
+		var key := str(st).get_slice(":", 0)
+		if key in OUTCOMES and _sticky_done.has(st) and not _step_check(st):
+			_sticky_done.erase(st)
+			var h := level_hint()
+			_sticky_done[st] = true
+			return h.trim_prefix("hint: ")
+	return ""
+
+
+## Story rules checked before a command runs: "" to let it through, else the hint lines.
+func _guard(words: Array) -> String:
+	if words.is_empty():
+		return ""
+	var pending := next_step()
+	# A4: don't let a branch whose work a chapter still needs be burned.
+	if words.size() >= 4 and words[0] == "git" and words[1] == "branch" and (words[2] in ["-d", "-D", "--delete"]):
+		var br: String = words[3]
+		for st in def.get("steps", []):
+			if str(st) == "merge:" + br and not _step_done(st) and repo.branches.has(br) and not repo.is_ancestor(repo.tip(br), repo.tip(GitRepo.BRANCH)):
+				return "hint: %s still holds work this tale needs. Merge it first (git merge %s), then delete it." % [br, br]
+	# A13: the familiar only works after a checkpoint.
+	if words[0] == "claude" and pending.begins_with("grew:"):
+		return "hint: seal a checkpoint before the familiar touches anything: git add . and git commit -m \"checkpoint\""
+	return ""
 
 
 ## A right command closes the terminal a moment later, so you see what it built and can move on.
@@ -1295,10 +1408,36 @@ func show_terminal_prompt() -> bool:
 
 
 ## The next thing to try in this level, worded as a nudge.
+## When a step can't pass from where you are because of something already sealed, say how to
+## undo it instead of repeating the usual hint.
+func _recovery_hint(step: String) -> String:
+	var tree := repo.head_tree()
+	if step in ["fix", "mark", "commit_merge"] and _merged_in() and not file_bridge_target_ok():
+		for fb in def.get("file_bridges", []):
+			return "hint: the merge is sealed, but %s still says height = %d. Write the height that reaches: echo \"height = %d\" > %s, then git add %s and git commit -m \"raise it\"" % [fb.file, parse_height(tree.get(fb.file)), fb.target, fb.file, fb.file]
+	if step in ["fix", "mark"] and repo.merging() and not _any_markers() and not _bridge_target_in(repo.working):
+		for fb in def.get("file_bridges", []):
+			return "hint: that side leaves %s at height %d, too low to reach. Take the other side: git checkout --theirs %s" % [fb.file, parse_height(repo.working.get(fb.file)), fb.file]
+	if step == "commit_clean" and tree.has(".env"):
+		return "hint: .env is already sealed in a page. Take it out of git but keep the file: git rm --cached .env, then git commit -m \"forget the key\""
+	if step == "cherry" and tree.has("wild.js"):
+		return "hint: that page brought wild.js along. It isn't pushed, so undo it: git reset --hard HEAD~1, then cherry-pick only the fix (git log --oneline --all)"
+	if step == "fix_bug" and def.get("hotfix", false) and repo.tip(GitRepo.BRANCH) != int(_base_tips.get(GitRepo.BRANCH, 0)):
+		return "hint: the fix went straight onto main. A hotfix gets its own path: git switch main, git reset --hard HEAD~1, then git switch -c hotfix and fix it there"
+	if step.begins_with("aiclean") and repo.ai_edits > 0 and repo.cursed(repo.tip(repo.head)):
+		return "hint: the familiar's curse got sealed in a commit. Go back to your checkpoint: git reset --hard HEAD~1 (git log shows it)"
+	if step == "deploy" and repo.releases.size() > _base_releases and repo.deployed != repo.releases[repo.releases.size() - 1]:
+		return "hint: the realm is running %s. Ship the new release: gh workflow run deploy -f version=%s" % [repo.deployed, repo.releases[repo.releases.size() - 1]]
+	return ""
+
+
 func level_hint() -> String:
 	var step := next_step()
 	var station: int = station_of_step(step) if step != "" else -1
 	var walk := " (walk to the >_ post first)" if station > _station_here() else ""
+	var fix := _recovery_hint(step)
+	if fix != "":
+		return fix
 	if def.get("hint_cmds", {}).has(step):
 		return "hint: " + def.hint_cmds[step] + walk
 	if step.begins_with("visit:"):
@@ -1415,7 +1554,29 @@ static func _free_look(words: Array) -> bool:
 		return true
 	if words[0] in ["hint", "help", "clear", "ls", "pwd", "cat", "man"]:
 		return true
-	return words[0] == "git" and words.size() >= 2 and words[1] in ["status", "log", "help"]
+	return _looking(words)
+
+
+## Commands that only list or show things: they never cost a heart or a spell.
+static func _looking(words: Array) -> bool:
+	if words.size() < 2:
+		return false
+	var w: Array = words.map(func(x): return str(x))
+	if w[0] == "git":
+		if w[1] in ["status", "log", "help", "diff", "show", "--version", "version", "fetch"]:
+			return true
+		if w[1] == "remote":
+			return w.size() == 2 or w[2] in ["-v", "show", "get-url"]
+		if w[1] in ["branch", "tag"]:
+			return w.size() == 2 or w.slice(2).all(func(x): return x in ["-a", "-r", "-l", "--list", "-v", "-vv", "--all"])
+		if w[1] == "stash":
+			return w.size() >= 3 and w[2] in ["list", "show"]
+		if w[1] == "worktree":
+			return w.size() == 2 or w[2] == "list"
+		return false
+	if w[0] == "gh":
+		return w.size() >= 3 and w[2] in ["list", "view", "status", "checks", "watch"] or w[1] in ["help", "--help", "auth", "repo"]
+	return false
 
 
 func _strike(line: String) -> void:
