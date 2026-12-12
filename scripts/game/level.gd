@@ -773,6 +773,20 @@ func _sid() -> int:
 	return int(def.get("base_id", def.id))
 
 
+## Standing on a raft or lift deck that is carrying you.
+func riding_mover() -> bool:
+	if player == null:
+		return false
+	for m in movers.values():
+		var mv: Mover = m
+		if not mv.built:
+			continue
+		var top := mv.position.y
+		if player.position.x >= mv.position.x - 2.0 and player.position.x <= mv.position.x + mv.size.x + 2.0 and absf(player.position.y - top) < 3.0:
+			return true
+	return false
+
+
 ## Is the player standing by the next >_ post?
 func near_post() -> bool:
 	var next := next_station()

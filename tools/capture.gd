@@ -728,7 +728,7 @@ func _level_7() -> void:
 	await wait(0.3)
 	await shot("L7_b_push")
 	await close(level)
-	await _ride(level, level.movers["lift"], 740.0)
+	await _ride(level, level.movers["lift"], 740.0, "L7_b2_lift")
 	await cmd(level, "gh pr create")
 	await wait(0.3)
 	await shot("L7_c_pr")
@@ -869,12 +869,16 @@ func _walk_to(level: Level, x: float) -> void:
 
 
 ## Waits for a raft or lift to be at its start, steps on, rides to its end, steps off to x.
-func _ride(level: Level, mover: Mover, off_x: float) -> void:
+func _ride(level: Level, mover: Mover, off_x: float, mid := "") -> void:
 	while mover.position.distance_to(mover.point_a) > 1.0:
 		await get_tree().physics_frame
 	await _walk_to(level, mover.point_a.x + 14.0)
 	await wait(0.1)
+	var half := mover.point_a.distance_to(mover.point_b) * 0.5
 	while mover.position.distance_to(mover.point_b) > 1.0:
+		if mid != "" and mover.position.distance_to(mover.point_b) < half:
+			await shot(mid)
+			mid = ""
 		await get_tree().physics_frame
 	await wait(0.1)
 	await _walk_to(level, off_x)

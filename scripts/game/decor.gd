@@ -49,6 +49,8 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	_last_signs = _signs_now
+	_signs_now = []
 	var repo := level.repo
 	var def := level.def
 	_sign(Vector2(6, level.islands()[0].position.y), "~/hello-world")
@@ -157,7 +159,17 @@ func _signpost(at: Vector2, text: String) -> void:
 
 ## One look for every sign: a planked board with a bevel, iron nails and carved letters, standing on
 ## posts that always sit the same way under it (one in the middle, or one near each end when wide).
+var _signs_now: Array[Rect2] = []
+var _last_signs: Array[Rect2] = []
+
+
+## Signs drawn last frame (speech bubbles keep off them).
+func _sign_rects() -> Array[Rect2]:
+	return _last_signs
+
+
 func _board_sign(board: Rect2, ground: float, text: String) -> void:
+	_signs_now.append(board)
 	var posts: Array = [board.position.x + 7, board.end.x - 9] if board.size.x > 56 else [round(board.position.x + board.size.x * 0.5) - 1]
 	for px in posts:
 		var post := Rect2(px, board.end.y, 3, ground - board.end.y)
@@ -978,6 +990,22 @@ func _pennant(foot: Vector2, height: float, up: bool, label: String, col: Color)
 	var w := maxf(22.0, PixelFont.width(label) + 8)
 	var fy := top + 2 if up else foot.y - 14
 	var t := _time * 5.0
+	# Near the right edge of the view the flag flies the other way, so its name stays readable.
+	var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+	if foot.x + w + 4.0 > view.end.x and foot.x - w - 4.0 > view.position.x:
+		for i in int(w):
+			var off2 := round(sin(t - i * 0.35) * (i / w) * 2.0)
+			var xx := foot.x - 1 - i
+			draw_rect(Rect2(xx, fy + off2 - 1, 1, 12), Pal.INK)
+			if i > w - 5:
+				var n2 := (i - (w - 5)) * 1.0
+				draw_rect(Rect2(xx, fy + off2, 1, 4 - n2 * 0.6), c)
+				draw_rect(Rect2(xx, fy + off2 + 6 + n2 * 0.6, 1, 4 - n2 * 0.6), c)
+			else:
+				draw_rect(Rect2(xx, fy + off2, 1, 10), c if i % 6 != 5 else c.darkened(0.15))
+				draw_rect(Rect2(xx, fy + off2, 1, 1), c.lightened(0.25))
+		PixelFont.draw(self, Vector2(foot.x - w + 2, fy + 2), label, Pal.WHITE if up else Pal.STONE_HI)
+		return
 	# The cloth in vertical strips, each a little behind the one before, so it ripples.
 	for i in int(w):
 		var off := round(sin(t - i * 0.35) * (i / w) * 2.0)
@@ -1097,11 +1125,22 @@ func _say_line(name: String, x: float, bottom: float) -> void:
 	if level.next_step() == "":
 		# Done: the friends cheer with a hop; a bubble here would cover the house's sign.
 		return
+	if level.riding_mover():
+		# Speech while you ride would hang in the shaft, over the lift and its plaque.
+		return
 	var rows := Hud._wrap_words(line, 18)
 	var w := 0.0
 	for r in rows:
 		w = maxf(w, PixelFont.width(r))
 	var box := Rect2(round(x - w * 0.5 - 4), bottom - rows.size() * 9 - 6, w + 8, rows.size() * 9 + 4)
+	# Never over a raft or lift (or its rail and plaque), a sign, or the next post.
+	for m in level.movers.values():
+		var lane := Rect2(Vector2(minf(m.point_a.x, m.point_b.x), minf(m.point_a.y, m.point_b.y) - 22.0), Vector2(absf(m.point_a.x - m.point_b.x) + m.size.x, absf(m.point_a.y - m.point_b.y) + m.size.y + 30.0))
+		if box.grow(2).intersects(lane):
+			return
+	for ob in _sign_rects():
+		if box.grow(2).intersects(ob):
+			return
 	# Keep the whole bubble on screen; the tail still points at the speaker.
 	var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
 	box.position.x = round(clampf(box.position.x, view.position.x + 3.0, maxf(view.position.x + 3.0, view.end.x - box.size.x - 3.0)))
@@ -1132,6 +1171,7 @@ func _familiar_spark() -> void:
 const TRAIL_STEP := 4.0    # trail points are this far apart, however fast frames come
 const FOLLOW_GAP := 6       # trail points between one follower and the next (about 24 px)
 var _trail: Array[Vector2] = []
+var _trail_paused := false
 var _joined := {}           # name -> order they joined in
 var _followers: Array = []
 
@@ -1140,6 +1180,18 @@ func _record_trail() -> void:
 	if level == null or level.player == null:
 		return
 	var p := level.player.position
+	# Riding a raft or lift: friends wait at the foot of it instead of walking up the air behind
+	# you; when you step off they catch up in a puff.
+	if level.riding_mover():
+		_trail_paused = true
+		return
+	if _trail_paused and not _trail.is_empty() and p.distance_to(_trail[_trail.size() - 1]) > 20.0:
+		_trail_paused = false
+		_trail = [p]
+		for f in _joined:
+			level.fx.burst(p + Vector2(-14.0 * (int(_joined[f]) + 1) * level.player.facing, -10), Pal.LILAC if f == "MIRA" else Pal.SKY_BLUE, 10)
+		return
+	_trail_paused = false
 	if _trail.is_empty() or p.distance_to(_trail[_trail.size() - 1]) > 64.0:
 		_trail = [p]   # a respawn or a lift jump: start the trail afresh
 		return

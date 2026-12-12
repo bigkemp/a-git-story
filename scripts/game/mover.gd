@@ -145,7 +145,9 @@ func _draw() -> void:
 				draw_rect(Rect2(ax - 1, ay + 1, 3, 1), Pal.WHITE)
 		if label != "":
 			var w := PixelFont.width(label)
-			_plaque(Vector2(round(size.x * 0.5 - w * 0.5), -16), w, label, color)
+			# A lift's plaque hangs under its deck: on top, the rider stood right in front of it.
+			var py := size.y + 3.0 if kind == "lift" else -16.0
+			_plaque(Vector2(round(size.x * 0.5 - w * 0.5), py), w, label, color)
 	if _time - _built_at < 0.3:
 		draw_rect(grow, Color(1, 1, 1, (0.3 - (_time - _built_at)) * 3.0))
 
