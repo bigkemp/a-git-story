@@ -15,7 +15,7 @@ const PROJECT := "hello-world"
 const REMOTE_URL := "https://github.com/you/hello-world.git"
 const BRANCH := "main"
 const KNOWN_SUBCOMMANDS := ["init", "clone", "remote", "add", "commit", "push", "status", "log", "help", "branch", "checkout", "switch", "merge", "pull", "fetch", "reset", "restore", "rebase", "diff", "stash", "config", "rm", "mv", "tag", "revert", "cherry-pick", "show", "worktree"]
-const LATER_LEVELS := ["rebase", "rm", "mv", "show"]
+const LATER_LEVELS := ["rebase", "mv", "show", "reflog", "blame", "bisect", "clean", "describe", "grep", "shortlog", "notes", "submodule", "sparse-checkout", "archive", "gc", "am", "apply", "format-patch", "range-diff", "whatchanged", "citool", "gui", "instaweb", "maintenance", "bundle", "rerere", "fsck", "prune", "ls-files", "ls-tree", "cat-file", "rev-parse", "rev-list", "for-each-ref", "symbolic-ref", "update-ref", "hash-object", "switch-branch"]
 const MARKER := "<<<<<<<"
 const DEFAULT_FILES := {
 	"README.md": "# hello-world\nMy first project on GitHub.\n",
@@ -37,6 +37,9 @@ var index := {}
 var working := {}
 ## On GitHub: branch -> tip commit id, and which branches only take changes through a PR.
 var remote_branches := {}
+## What this computer last heard from GitHub: refs/remotes/origin/<branch>. Only fetch, pull,
+## push and clone move it, so origin/main can be stale until you fetch.
+var tracking := {}
 var protected: Array = []
 ## branch -> "origin/<branch>"
 var upstreams := {}
@@ -71,6 +74,8 @@ var needs_secret := ""
 var secrets: Array = []
 ## Git + AI: worktrees ({path: branch}), work the familiar (Claude Code) was asked to do, and what it did.
 var worktrees := {}
+## Branches you deleted, and the commit each pointed at.
+var deleted_tips := {}
 var ai_tasks := {}
 var ai_edit := {}
 var ai_sessions: Array = []
@@ -143,6 +148,8 @@ func copy() -> GitRepo:
 	g.index = index.duplicate()
 	g.working = working.duplicate()
 	g.remote_branches = remote_branches.duplicate()
+	g.tracking = tracking.duplicate()
+	g.deleted_tips = deleted_tips.duplicate()
 	g.protected = protected.duplicate()
 	g.upstreams = upstreams.duplicate()
 	g.merge_head = merge_head
@@ -177,6 +184,7 @@ func copy() -> GitRepo:
 ##  initialized, working {file: content}, history [{branch, from, msg, files {file: content|null}}],
 ##  head, remote (origin set up), pushed [branches], protected [branches], after {file: content}.
 func setup(s: Dictionary) -> void:
+	id_salt = (str(s.get("history", [])).hash() & 0xfff) if s.has("history") else 0
 	if s.has("working"):
 		working = s.working.duplicate()
 	if not s.get("initialized", false):
@@ -204,6 +212,7 @@ func setup(s: Dictionary) -> void:
 	# Commits made after the last push: on this computer only.
 	for b in s.get("pushed", []):
 		remote_branches[b] = branches[b]
+		tracking[b] = branches[b]
 	for c in s.get("local", []):
 		var lb: String = c.get("branch", BRANCH)
 		var ltree: Dictionary = _tree_of(branches[lb]).duplicate()
@@ -407,6 +416,12 @@ func staged_files() -> Array:
 	return f.keys().filter(func(k): return f[k] == "staged")
 
 
+## Tracked files taken out of the next commit (git rm, git rm --cached).
+func staged_removals() -> Array:
+	var tree := head_tree()
+	return tree.keys().filter(func(f): return not index.has(f))
+
+
 func untracked_files() -> Array:
 	var f := files
 	return f.keys().filter(func(k): return f[k] == "untracked" and not is_ignored(k))
@@ -422,6 +437,58 @@ func is_ignored(f: String) -> bool:
 		if l != "" and (l == f or (l.begins_with("*") and f.ends_with(l.substr(1)))):
 			return true
 	return false
+
+
+## origin/<b> as this computer knows it (falls back to GitHub's for refs it never tracked).
+func origin_tip(b: String) -> int:
+	return int(tracking.get(b, remote_branches.get(b, 0)))
+
+
+func has_origin(b: String) -> bool:
+	return tracking.has(b) or remote_branches.has(b)
+
+
+func _origin_names() -> Array:
+	var out: Array = tracking.keys()
+	for b in remote_branches:
+		if not b in out:
+			out.append(b)
+	return out
+
+
+## [lines added, lines removed] between two versions of a file (null = no file).
+static func line_delta(old, new) -> Array:
+	var a: Array = [] if old == null else Array(str(old).strip_edges().split("\n"))
+	var b: Array = [] if new == null else Array(str(new).strip_edges().split("\n"))
+	var left: Array = a.duplicate()
+	var added := 0
+	for l in b:
+		var k := left.find(l)
+		if k >= 0:
+			left.remove_at(k)
+		else:
+			added += 1
+	return [added, left.size()]
+
+
+static func _stat_line(f: String, old, new) -> String:
+	var d := line_delta(old, new)
+	return " %s | %d %s%s" % [f, d[0] + d[1], "+".repeat(mini(d[0], 12)), "-".repeat(mini(d[1], 12))]
+
+
+## Diff lines for one file: removed lines, added lines, and unchanged ones as context.
+func _say_file_diff(f: String, old, new) -> void:
+	_say("diff --git a/%s b/%s" % [f, f], "hint")
+	var a: Array = [] if old == null else Array(str(old).strip_edges().split("\n"))
+	var b: Array = [] if new == null else Array(str(new).strip_edges().split("\n"))
+	for l in a:
+		if not l in b:
+			_say("-" + l, "err")
+	for l in b:
+		if l in a:
+			_say(" " + l)
+		else:
+			_say("+" + l, "ok")
 
 
 ## Does this commit's snapshot carry the curse (a bug)?
@@ -479,7 +546,7 @@ func _git(args: Array) -> bool:
 	if sub == "--version" or sub == "version":
 		_say("git version 2.47.0 (a git story)")
 		return true
-	if not sub in KNOWN_SUBCOMMANDS:
+	if not sub in KNOWN_SUBCOMMANDS and not sub in LATER_LEVELS:
 		_say("git: '%s' is not a git command. See 'git --help'." % sub, "err")
 		var near := _closest(sub, ["init", "clone", "remote", "add", "commit", "push", "status", "log", "branch", "switch", "checkout", "merge", "restore"])
 		if near != "":
@@ -541,11 +608,36 @@ func _git(args: Array) -> bool:
 		"pull":
 			return _pull(rest)
 		"fetch":
-			_say("From github.com:you/%s" % PROJECT)
-			_say("(origin's branches are up to date in this world)", "hint")
-			return true
+			return _fetch(args.slice(1))
 		"stash":
 			return _stash(rest)
+		"rm":
+			return _rm(rest)
+	return true
+
+
+## git rm <file> (gone from disk and the next commit) / git rm --cached <file> (kept on disk,
+## no longer tracked: how a sealed secret leaves the journal).
+func _rm(args: Array) -> bool:
+	var cached := "--cached" in args
+	var files_in: Array = args.filter(func(a): return not str(a).begins_with("-"))
+	if files_in.is_empty():
+		_say("usage: git rm [--cached] <file>", "err")
+		return false
+	for f in files_in:
+		if not index.has(f):
+			_say("fatal: pathspec '%s' did not match any files" % f, "err")
+			if working.has(f):
+				_say("hint: %s isn't tracked, so there's nothing to remove from git." % f, "hint")
+			return false
+	for f in files_in:
+		index.erase(f)
+		if not cached:
+			working.erase(f)
+		_say("rm '%s'" % f)
+	if cached:
+		_say("(still on disk, no longer tracked: commit to seal that)", "hint")
+	_builds.append({"kind": "rm", "files": files_in, "cached": cached})
 	return true
 
 
@@ -568,8 +660,8 @@ func resolve(rev: String) -> int:
 		id = tip(head)
 	elif branches.has(base):
 		id = tip(base)
-	elif base.begins_with("origin/") and remote_branches.has(base.substr(7)):
-		id = remote_branches[base.substr(7)]
+	elif base.begins_with("origin/") and has_origin(base.substr(7)):
+		id = origin_tip(base.substr(7))
 	elif base.length() >= 4:
 		for i in range(1, objects.size() + 1):
 			if short_hash(i).begins_with(base.to_lower()):
@@ -685,16 +777,49 @@ func _reset(args: Array) -> bool:
 		pass
 	elif mode == "mixed":
 		index = tree.duplicate()
-		_say("Unstaged changes after reset:")
+		var changed: Array = []
 		for f in _all_names([working, tree]):
-			if working.get(f) != tree.get(f) and (working.has(f) and tree.has(f) or old_tree.has(f)):
+			if working.has(f) and tree.has(f) and working.get(f) != tree.get(f):
+				changed.append(f)
+		if not changed.is_empty():
+			_say("Unstaged changes after reset:")
+			for f in changed:
 				_say("M\t%s" % f)
+		var loose: Array = _all_names([working]).filter(func(f): return old_tree.has(f) and not tree.has(f))
+		if not loose.is_empty():
+			_say("(%s no longer tracked: they're untracked files now)" % ", ".join(loose), "hint")
 	else:
 		# --hard: tracked files go back to the commit; untracked files stay.
 		for f in _all_names([old_tree, tree, index]):
 			_set_file(f, tree.get(f))
 		_say("HEAD is now at %s %s" % [short_hash(id), commit_msg(id)], "ok")
 	_builds.append({"kind": "reset", "mode": mode, "id": id})
+	return true
+
+
+## git fetch: hear what GitHub has without touching your branches.
+func _fetch(_args: Array) -> bool:
+	if remotes.is_empty():
+		_say("fatal: 'origin' does not appear to be a git repository", "err")
+		return false
+	var news: Array = []
+	for b in remote_branches:
+		var old := int(tracking.get(b, 0))
+		var now := int(remote_branches[b])
+		if old != now:
+			news.append([b, old, now])
+		tracking[b] = now
+	_say("From github.com:you/%s" % PROJECT)
+	if news.is_empty():
+		_say("(nothing new: origin's branches are as you last saw them)", "hint")
+	for n in news:
+		if int(n[1]) == 0:
+			_say(" * [new branch]      %s -> origin/%s" % [n[0], n[0]], "ok")
+		else:
+			_say("   %s..%s  %s -> origin/%s" % [short_hash(n[1]), short_hash(n[2]), n[0], n[0]], "ok")
+	if not news.is_empty():
+		_say("(your own branches didn't move: merge origin/<branch> or git pull to bring the pages in)", "hint")
+	_builds.append({"kind": "fetch"})
 	return true
 
 
@@ -718,7 +843,10 @@ func _pull(args: Array) -> bool:
 		_say("fatal: couldn't find remote ref %s" % branch, "err")
 		return false
 	var theirs: int = remote_branches[branch]
+	tracking[branch] = theirs
 	_say("From github.com:you/%s" % PROJECT)
+	if "--rebase" in args or "-r" in args:
+		_say("(this tale doesn't replay commits: git pull merges here, even with --rebase)", "hint")
 	_say(" * branch            %s     -> FETCH_HEAD" % branch)
 	if is_ancestor(theirs, tip(head)):
 		_say("Already up to date.")
@@ -816,6 +944,9 @@ func _clone(args: Array) -> bool:
 		_say("hint: cloning is the other way to start. You already began with git init here.", "hint")
 		return false
 	var url: String = positional[0]
+	if positional.size() > 1:
+		_say("hint: in this tale you clone right into your camp. Leave out the folder name: git clone %s" % url, "hint")
+		return false
 	if not _url_matches(url):
 		_say("Cloning into '%s'..." % _repo_name(url))
 		_say("remote: Repository not found.", "err")
@@ -825,9 +956,11 @@ func _clone(args: Array) -> bool:
 	initialized = true
 	cloned = true
 	remotes["origin"] = url
+	tracking = remote_branches.duplicate()
 	upstreams[BRANCH] = "origin/" + BRANCH
 	_say("Cloning into '%s'..." % PROJECT)
-	_say("warning: You appear to have cloned an empty repository.", "hint")
+	if remote_branches.is_empty():
+		_say("warning: You appear to have cloned an empty repository.", "hint")
 	_say("(origin is set up and main tracks origin/main)", "ok")
 	_builds.append({"kind": "clone"})
 	return true
@@ -916,6 +1049,15 @@ func _add(args: Array) -> bool:
 					targets.append(f)
 		elif str(a).begins_with("-"):
 			continue
+		elif str(a).contains("*") or str(a).contains("?"):
+			var hit := false
+			for f in known:
+				if str(f).match(a) and not f in targets and not (is_ignored(f) and not index.has(f)):
+					targets.append(f)
+					hit = true
+			if not hit:
+				_say("fatal: pathspec '%s' did not match any files" % a, "err")
+				return false
 		elif a in known:
 			if is_ignored(a) and not index.has(a) and not "-f" in args:
 				_say("The following paths are ignored by one of your .gitignore files:", "err")
@@ -969,7 +1111,8 @@ func _commit(args: Array) -> bool:
 			if i + 1 >= args.size():
 				_say("error: switch `m' requires a value", "err")
 				return false
-			message = args[i + 1]
+			if message == "":
+				message = args[i + 1]
 			i += 2
 			continue
 		if a == "-a" or a == "--all":
@@ -993,6 +1136,7 @@ func _commit(args: Array) -> bool:
 		for f in modified_files():
 			index[f] = working[f]
 	var staged := staged_files()
+	staged.append_array(staged_removals())
 	if staged.is_empty() and not merging():
 		_say("On branch %s" % head)
 		if commits.is_empty():
@@ -1032,7 +1176,19 @@ func _commit(args: Array) -> bool:
 	_pre_merge = {}
 	_say("[%s%s %s] %s" % [head, root, short_hash(id), message], "ok")
 	if count > 0:
-		_say(" %d file%s changed, %d insertions(+)" % [count, "" if count == 1 else "s", count * 12])
+		var ins := 0
+		var dels := 0
+		var prev := _tree_of(parents[0]) if not parents.is_empty() else {}
+		for f in staged:
+			var d := line_delta(prev.get(f), index.get(f))
+			ins += d[0]
+			dels += d[1]
+		var stat := " %d file%s changed" % [count, "" if count == 1 else "s"]
+		if ins > 0:
+			stat += ", %d insertion%s(+)" % [ins, "" if ins == 1 else "s"]
+		if dels > 0:
+			stat += ", %d deletion%s(-)" % [dels, "" if dels == 1 else "s"]
+		_say(stat)
 	_builds.append({"kind": "commit", "count": commits.size(), "id": id, "message": message, "branch": head, "merge": was_merge})
 	return true
 
@@ -1101,6 +1257,7 @@ func _push(args: Array) -> bool:
 	var local_tip := tip(branch)
 	var remote_tip: int = remote_branches.get(branch, 0)
 	if remote_tip == local_tip:
+		tracking[branch] = local_tip
 		_say("Everything up-to-date")
 		if set_upstream:
 			upstreams[branch] = "%s/%s" % [remote_name, branch]
@@ -1116,6 +1273,7 @@ func _push(args: Array) -> bool:
 		_say("To %s" % url)
 		_say(" + %s...%s %s -> %s (forced update)" % [short_hash(remote_tip), short_hash(local_tip), branch, branch], "ok")
 		remote_branches[branch] = local_tip
+		tracking[branch] = local_tip
 		_builds.append({"kind": "push", "branch": branch})
 		return true
 	if not is_ancestor(remote_tip, local_tip) and is_ancestor(local_tip, remote_tip):
@@ -1157,6 +1315,7 @@ func _push(args: Array) -> bool:
 		upstreams[branch] = "%s/%s" % [remote_name, branch]
 		_say("branch '%s' set up to track '%s/%s'." % [branch, remote_name, branch])
 	remote_branches[branch] = local_tip
+	tracking[branch] = local_tip
 	_builds.append({"kind": "push", "branch": branch})
 	return true
 
@@ -1166,11 +1325,18 @@ func _status() -> void:
 	var up := upstream
 	if up != "":
 		var rb: String = up.get_slice("/", 1)
-		var rt: int = remote_branches.get(rb, 0)
+		var rt: int = origin_tip(rb)
 		if rt > 0 or is_pushed():
 			var ahead := history(tip(head)).size() - history(rt).size()
 			if tip(head) == rt:
 				_say("Your branch is up to date with '%s'." % up)
+			elif is_ancestor(tip(head), rt):
+				var behind := history(rt).size() - history(tip(head)).size()
+				_say("Your branch is behind '%s' by %d commit%s, and can be fast-forwarded." % [up, behind, "" if behind == 1 else "s"])
+				_say("  (use \"git pull\" to update your local branch)")
+			elif not is_ancestor(rt, tip(head)):
+				_say("Your branch and '%s' have diverged." % up)
+				_say("  (use \"git pull\" to merge the remote branch into yours)")
 			elif ahead > 0:
 				_say("Your branch is ahead of '%s' by %d commit%s." % [up, ahead, "" if ahead == 1 else "s"])
 				_say("  (use \"git push\" to publish your local commits)")
@@ -1194,6 +1360,12 @@ func _status() -> void:
 		_say("  (use \"git restore --staged <file>...\" to unstage)")
 		for f in staged:
 			_say("        %s   %s" % ["modified:" if tree.has(f) else "new file:", f], "ok")
+	for f in staged_removals():
+		if staged.is_empty():
+			_say("")
+			_say("Changes to be committed:")
+		staged.append(f)
+		_say("        deleted:    %s" % f, "ok")
 	if not unmerged.is_empty():
 		_say("")
 		_say("Unmerged paths:")
@@ -1225,8 +1397,8 @@ func _refs_at(id: int) -> String:
 	for b in branches:
 		if branches[b] == id:
 			refs.append("HEAD -> " + b if b == head else b)
-	for b in remote_branches:
-		if remote_branches[b] == id:
+	for b in _origin_names():
+		if origin_tip(b) == id:
 			refs.append("origin/" + b)
 	# HEAD -> first.
 	refs.sort_custom(func(a, b): return str(a).begins_with("HEAD") and not str(b).begins_with("HEAD"))
@@ -1243,8 +1415,8 @@ func _log(args: Array) -> bool:
 			if branches.has(a):
 				start = tip(a)
 				which = a
-			elif a.begins_with("origin/") and remote_branches.has(a.substr(7)):
-				start = remote_branches[a.substr(7)]
+			elif a.begins_with("origin/") and has_origin(a.substr(7)):
+				start = origin_tip(a.substr(7))
 				which = a
 			else:
 				_say("fatal: ambiguous argument '%s': unknown revision or path not in the working tree." % a, "err")
@@ -1294,11 +1466,17 @@ func _branch(args: Array) -> bool:
 		if name == head:
 			_say("error: cannot delete branch '%s' used by worktree at '/home/you/%s'" % [name, PROJECT], "err")
 			return false
+		for wp in worktrees:
+			if worktrees[wp] == name:
+				_say("error: cannot delete branch '%s' used by worktree at '/home/you/%s/%s'" % [name, PROJECT, wp], "err")
+				_say("hint: remove the worktree first: git worktree remove %s" % wp, "hint")
+				return false
 		if not ("-D" in flags) and not is_ancestor(tip(name), tip(head)):
 			_say("error: the branch '%s' is not fully merged." % name, "err")
 			_say("hint: If you are sure you want to delete it, run 'git branch -D %s'" % name, "hint")
 			return false
 		_say("Deleted branch %s (was %s)." % [name, short_hash(tip(name))])
+		deleted_tips[name] = tip(name)
 		branches.erase(name)
 		upstreams.erase(name)
 		_builds.append({"kind": "branch_deleted", "name": name})
@@ -1440,7 +1618,7 @@ func _switch_to(target: String, how: String) -> bool:
 	head = target
 	_say("Switched to branch '%s'" % target, "ok")
 	var up := upstream
-	if up != "" and remote_branches.get(target, 0) == tip(target):
+	if up != "" and origin_tip(target) == tip(target):
 		_say("Your branch is up to date with '%s'." % up)
 	_builds.append({"kind": "switch", "branch": target, "how": how})
 	return true
@@ -1570,8 +1748,8 @@ func _merge(args: Array) -> bool:
 	var theirs_id := 0
 	if branches.has(name):
 		theirs_id = tip(name)
-	elif name.begins_with("origin/") and remote_branches.has(name.substr(7)):
-		theirs_id = remote_branches[name.substr(7)]
+	elif name.begins_with("origin/") and has_origin(name.substr(7)):
+		theirs_id = origin_tip(name.substr(7))
 	else:
 		_say("merge: %s - not something we can merge" % name, "err")
 		var near := _closest(name, branches.keys())
@@ -1612,7 +1790,7 @@ func _merge_id(theirs_id: int, name: String, no_ff: bool, merge_msg: String) -> 
 		_say("Updating %s..%s" % [short_hash(ours_id), short_hash(theirs_id)])
 		_say("Fast-forward", "ok")
 		for f in changed:
-			_say(" %s | 3 +++" % f)
+			_say(_stat_line(f, ours.get(f), theirs.get(f)))
 		_say(" %d file%s changed" % [changed.size(), "" if changed.size() == 1 else "s"])
 		for f in changed:
 			_set_file(f, theirs.get(f))
@@ -1649,7 +1827,7 @@ func _merge_id(theirs_id: int, name: String, no_ff: bool, merge_msg: String) -> 
 	_say("Merge made by the 'ort' strategy.", "ok")
 	for f in changed:
 		if ours.get(f) != index.get(f):
-			_say(" %s | 3 +++" % f)
+			_say(_stat_line(f, ours.get(f), index.get(f)))
 	var id := _new_commit(merge_msg, [ours_id, theirs_id], index)
 	branches[head] = id
 	merge_head = 0
@@ -1671,11 +1849,7 @@ func _set_file(f: String, content) -> void:
 func _diff() -> void:
 	for f in working:
 		if index.has(f) and index[f] != working[f]:
-			_say("diff --git a/%s b/%s" % [f, f], "hint")
-			for l in str(index[f]).strip_edges().split("\n"):
-				_say("-" + l, "err")
-			for l in str(working[f]).strip_edges().split("\n"):
-				_say("+" + l, "ok")
+			_say_file_diff(f, index[f], working[f])
 
 
 # --- GitHub CLI ---------------------------------------------------------------------------------
@@ -1686,6 +1860,8 @@ func _gh(args: Array) -> bool:
 		_say("  gh pr create      open a pull request for this branch")
 		_say("  gh pr status | gh pr view | gh pr checks")
 		_say("  gh pr merge       merge an approved pull request")
+		_say("  gh release create | list    gh workflow run deploy | list")
+		_say("  gh run list | view          gh secret set | list")
 		return true
 	if args[0] == "auth":
 		_say("github.com")
@@ -1702,6 +1878,9 @@ func _gh(args: Array) -> bool:
 	if args[0] == "secret":
 		if args.size() > 1 and args[1] == "set" and args.size() > 2:
 			var name := str(args[2]).to_upper()
+			if not ("--body" in args or "-b" in args or "<" in args):
+				_say("? Paste your secret: ********  (no prompts here: the value was taken for you)", "hint")
+				_say("(next time: gh secret set %s --body <value>)" % name, "hint")
 			if not name in secrets:
 				secrets.append(name)
 			_say("✓ Set Actions secret %s for you/%s" % [name, PROJECT], "ok")
@@ -1715,6 +1894,12 @@ func _gh(args: Array) -> bool:
 			return true
 		_say("usage: gh secret set <NAME>  |  gh secret list", "err")
 		return false
+	if args[0] == "run" and args.size() > 1 and args[1] in ["watch", "view"]:
+		if deploys.is_empty():
+			_say("no runs found", "err")
+			return false
+		_say("✓ deploy  %s  completed" % deploys[deploys.size() - 1], "ok")
+		return true
 	if args[0] == "run" and args.size() > 1 and args[1] == "list":
 		for d in deploys:
 			_say("✓ deploy  %s" % d, "hint")
@@ -1793,7 +1978,10 @@ func _pr_create(args: Array) -> bool:
 		return false
 	var rt: int = remote_branches.get(hb, 0)
 	if rt == 0:
-		_say("aborted: you must first push the current branch to a remote, or use the --head flag", "err")
+		if pr_head != "":
+			_say("aborted: branch %s isn't on GitHub yet" % hb, "err")
+		else:
+			_say("aborted: you must first push the current branch to a remote, or use the --head flag", "err")
 		_say("hint: git push -u origin %s" % hb, "hint")
 		return false
 	if is_ancestor(rt, remote_branches.get(base, 0)):
@@ -1842,6 +2030,10 @@ func _pr_merge(args: Array) -> bool:
 		_say("! Pull request you/%s#%d was already merged" % [PROJECT, p.num], "err")
 		return false
 	if p.checks != "pass" or not p.approved:
+		if "--auto" in args:
+			_say("✓ Pull request you/%s#%d will be merged when its checks pass and it's approved" % [PROJECT, p.num], "ok")
+			_say("(this tale still wants you to merge it yourself once it's green: gh pr merge)", "hint")
+			return true
 		_say("X Pull request you/%s#%d is not mergeable: the base branch policy prohibits the merge." % [PROJECT, p.num], "err")
 		_say("To have the pull request merged after all the requirements have been met, add the `--auto` flag.")
 		_say("hint: wait for the checks and a reviewer's approval (gh pr status)", "hint")
@@ -1937,7 +2129,20 @@ func _help() -> void:
 	_say("  git switch [-c] <branch>          move to a branch")
 	_say("  git merge <branch>                bring a branch into this one")
 	_say("  git checkout --ours|--theirs <f>  pick a side in a conflict")
+	_say("  git restore [--staged] <file>     undo an edit / unstage a file")
+	_say("  git revert <commit>               a new commit that undoes one")
+	_say("  git reset [--hard] <commit>       move the branch back (unpushed work only)")
+	_say("  git fetch | git pull              hear / bring in GitHub's new commits")
+	_say("  git stash | git stash pop         park work, bring it back")
+	_say("  git tag <name> | git push origin <tag>   name a commit, send the tag")
+	_say("  git cherry-pick <commit>          copy one commit onto this branch")
+	_say("  git rm [--cached] <file>          stop tracking a file")
+	_say("  git worktree list|add|remove      extra checkouts of the repo")
 	_say("  gh pr create | gh pr merge        pull requests on GitHub")
+	_say("  gh release create <tag>           announce a version")
+	_say("  gh workflow run deploy -f version=<tag> [-f env=staging]")
+	_say("  gh secret set <NAME> --body <v>   keys for the workflow")
+	_say("  claude [-w <name>]                the familiar (AI) at work")
 	_say("  git status | git log | git diff | git remote -v")
 	_say("  ls   cat <file>   echo <text> > <file>   clear   hint")
 
@@ -1961,9 +2166,13 @@ func _repo_name(url: String) -> String:
 	return url.trim_suffix("/").get_file().trim_suffix(".git")
 
 
+## Mixed into commit ids so each tale's history gets its own ids (set from the level's setup).
+static var id_salt := 0
+
+
 static func short_hash(n: int) -> String:
 	# Stable, hash-looking ids for commit n.
-	return ("%07x" % ((n * 2654435761 + 0x5a17c3) & 0xfffffff)).substr(0, 7)
+	return ("%07x" % (((n + id_salt) * 2654435761 + 0x5a17c3) & 0xfffffff)).substr(0, 7)
 
 
 func _say(text: String, kind: String = "out") -> void:
@@ -2108,8 +2317,16 @@ func _release(args: Array) -> bool:
 		for r in releases:
 			_say("%s  %s" % [r, "Latest" if r == releases[releases.size() - 1] else ""], "hint")
 		return true
+	if sub == "delete":
+		_say("(the herald won't unsay a release in this tale: make a new one instead)", "hint")
+		return false
+	if sub == "view":
+		for r in releases:
+			if args.size() < 2 or r == args[1]:
+				_say("%s  published" % r, "hint")
+		return true
 	if sub != "create":
-		_say("usage: gh release create <tag> [--notes \"...\"]", "err")
+		_say("usage: gh release create <tag> [--notes \"...\"]  |  gh release list", "err")
 		return false
 	var tag: String = args[1] if args.size() > 1 and not str(args[1]).begins_with("-") else ""
 	if tag == "":
@@ -2146,6 +2363,8 @@ func _workflow(args: Array) -> bool:
 	for i in args.size():
 		if args[i] in ["-f", "-F", "--field"] and i + 1 < args.size() and str(args[i + 1]).begins_with("version="):
 			version = str(args[i + 1]).get_slice("=", 1)
+		if args[i] == "--ref" and i + 1 < args.size() and str(args[i + 1]) in releases:
+			version = str(args[i + 1])
 		if args[i] in ["-f", "-F", "--field"] and i + 1 < args.size() and str(args[i + 1]).begins_with("env="):
 			env = str(args[i + 1]).get_slice("=", 1)
 	if not env in ["production", "staging"]:
@@ -2389,13 +2608,7 @@ func _diff_args(args: Array) -> bool:
 		if ta.get(f) == tb.get(f):
 			continue
 		any = true
-		_say("diff --git a/%s b/%s" % [f, f], "hint")
-		if ta.has(f):
-			for l in str(ta[f]).strip_edges().split("\n"):
-				_say("-" + l, "err")
-		if tb.has(f):
-			for l in str(tb[f]).strip_edges().split("\n"):
-				_say("+" + l, "ok")
+		_say_file_diff(f, ta.get(f), tb.get(f))
 	if not any:
 		_say("(no differences)", "hint")
 	elif cursed(b_id) and not cursed(a_id):

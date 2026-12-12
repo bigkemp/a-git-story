@@ -34,6 +34,8 @@ var docked: bool:
 ## Lines of [text, colour] pairs drawn under the title bar when docked (set by the level).
 var status: Array = []
 var words: Array = []
+## Whole command lines that solve this chapter (Levels def.solution); suggest() offers their next word.
+var solve_lines: Array = []
 var touch_mode := false
 var lines: Array = []  # [text, kind]
 var _clear_rect := Rect2()
@@ -71,7 +73,8 @@ func panel_height() -> int:
 		var vh := size.y if size.y > 100.0 else get_viewport_rect().size.y
 		if docked:
 			return int(vh - Layout.game_h(vh))
-		return maxi(TOUCH_PANEL_H, int(vh * 0.78))
+		# Landscape phones: about 60% so the wizard and the post stay in sight above it.
+		return maxi(TOUCH_PANEL_H, int(vh * 0.6))
 	return PANEL_H
 
 
@@ -177,28 +180,66 @@ func suggest() -> Array:
 	var w := GitRepo.tokenize(_line.text)
 	var files: Array = words.filter(func(x): return str(x).contains("."))
 	var branch_names: Array = words.filter(func(x): return not str(x).contains("."))
-	var subs: Array = chips.filter(func(c): return c in ["init", "clone", "remote", "add", "commit", "push", "status", "log", "branch", "switch", "checkout", "merge", "restore"])
+	# Lines this chapter is solved with: the next word of any line that starts like what's typed
+	# comes first, so every chapter (tags, stash, gh release, claude -w...) has the chips it needs.
+	var from_lines: Array = []
+	for l in solve_lines:
+		var t := GitRepo.tokenize(str(l))
+		if t.size() <= w.size():
+			continue
+		var same := true
+		for i in w.size():
+			if t[i] != w[i]:
+				same = false
+				break
+		if same and not t[w.size()] in from_lines:
+			from_lines.append(t[w.size()])
 	if w.is_empty():
 		var first: Array = ["git"]
-		if "gh" in chips:
-			first.append("gh")
-		if "cat" in chips:
-			first.append("cat")
+		for f in ["gh", "cat", "echo", "claude"]:
+			if f in chips or f in from_lines:
+				first.append(f)
 		first.append_array(["hint", "clear"])
 		return first
+	var rules := _suggest_rules(w, files, branch_names)
+	var out: Array = from_lines.duplicate()
+	for r in rules:
+		if not r in out:
+			out.append(r)
+	return out
+
+
+const GIT_SUBS := ["init", "clone", "remote", "add", "commit", "push", "pull", "fetch", "status", "log", "diff",
+	"branch", "switch", "checkout", "merge", "restore", "rm", "stash", "revert", "reset", "tag", "cherry-pick", "worktree"]
+
+
+func _suggest_rules(w: Array, files: Array, branch_names: Array) -> Array:
 	var last: String = w[w.size() - 1]
 	if w[0] == "gh":
 		if w.size() == 1:
-			return ["pr"]
+			var g: Array = chips.filter(func(c): return c in ["pr", "release", "workflow", "run", "secret", "repo"])
+			return g if not g.is_empty() else ["pr"]
 		if w.size() == 2:
-			return ["create", "merge", "status"]
+			match w[1]:
+				"pr":
+					return ["create", "merge", "status", "checks", "list"]
+				"release":
+					return ["create", "list"]
+				"workflow":
+					return ["run"]
+				"run":
+					return ["list", "watch"]
+				"secret":
+					return ["set", "list"]
 		return []
 	if w[0] == "cat":
 		return files if w.size() == 1 else []
+	if w[0] == "echo":
+		return [">"] + files if w.size() == 2 else (files if last == ">" else [])
 	if w[0] != "git":
-		return chips
+		return []
 	if w.size() == 1:
-		var s: Array = subs.duplicate()
+		var s: Array = chips.filter(func(c): return c in GIT_SUBS)
 		for extra in ["status", "log"]:
 			if not extra in s:
 				s.append(extra)
@@ -244,10 +285,22 @@ func suggest() -> Array:
 		"merge":
 			return branch_names + ["--abort"] if w.size() == 2 else []
 		"log":
-			return ["--oneline"] if w.size() == 2 else []
+			return ["--oneline", "--all"] if w.size() == 2 else []
+		"stash":
+			return ["pop", "list"] if w.size() == 2 else []
+		"restore":
+			return ["--staged"] + files if w.size() == 2 else files
+		"rm":
+			return ["--cached"] + files if w.size() == 2 else files
+		"reset":
+			if w.size() == 2:
+				return ["--hard", "HEAD~1"]
+			return ["HEAD~1", "HEAD~2"] if last == "--hard" else []
+		"revert":
+			return ["HEAD", "HEAD~1"] if w.size() == 2 else []
 		"init", "status":
 			return []
-	return chips
+	return []
 
 
 ## Tab completes the last word against the words this level knows.

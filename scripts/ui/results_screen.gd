@@ -28,7 +28,7 @@ func _ready() -> void:
 	var again := PixelButton.new("PLAY AGAIN", Pal.YELLOW, 1)
 	again.pressed.connect(func(): replay.emit())
 	_buttons.append(again)
-	var back := PixelButton.new("LEVELS", Pal.ORANGE, 1)
+	var back := PixelButton.new("CHAPTERS", Pal.ORANGE, 1)
 	back.pressed.connect(func(): menu.emit())
 	_buttons.append(back)
 	var share := PixelButton.new("SHARE", Pal.LILAC, 1)
@@ -50,17 +50,10 @@ func share_text() -> String:
 	var lv: int = result.get("level", 1)
 	var stars: int = result.get("stars", 0)
 	var t: float = result.get("time", 0.0)
-	var where := "Chapter %d" % lv
-	if lv >= Levels.GUILD_FROM:
-		where = "Git + AI %d" % (lv - Levels.GUILD_FROM + 1)
-	elif lv >= Levels.ACADEMY_FROM:
-		where = "Academy %d" % (lv - Levels.ACADEMY_FROM + 1)
-	elif lv >= Levels.RIDDLES_FROM:
-		where = "Riddle %d" % (lv - Levels.RIDDLES_FROM + 1)
-	elif lv >= Levels.TRIALS_FROM:
-		where = "Dungeon trial %d" % (lv - Levels.TRIALS_FROM + 1)
-	return "A Git Story - %s, %s: %s%s in %d:%02d. Learning git, one spell at a time." % [
-		where, str(result.get("name", "")).capitalize(), "★".repeat(stars), "☆".repeat(3 - stars), int(t) / 60, int(t) % 60]
+	var where := Levels.place_name(lv)
+	t = t
+	return "A Git Story - %s, %s: %s%s. Learning git, one spell at a time. https://bigkemp.github.io/a-git-story/" % [
+		where, str(result.get("name", "")).capitalize(), "★".repeat(stars), "☆".repeat(3 - stars)]
 
 
 func _share() -> void:
@@ -75,6 +68,22 @@ func _share() -> void:
 
 ## Where everything goes, worked out once from the screen size and the result, so the drawing and
 ## the buttons always agree: a tome sized to its contents, centred, with the buttons inside it.
+## The results title: one big line, or two big lines when one would have to shrink to small print.
+func _title_rows(title: String, panel_w: float) -> Array:
+	if PixelFont.width(title, 2) + 40 < panel_w:
+		return [[title], 2]
+	if title.contains(" "):
+		var words := title.split(" ")
+		var best := 1
+		for k in range(1, words.size()):
+			if absi(" ".join(words.slice(0, k)).length() - " ".join(words.slice(k)).length()) < absi(" ".join(words.slice(0, best)).length() - " ".join(words.slice(best)).length()):
+				best = k
+		var two := [" ".join(words.slice(0, best)), " ".join(words.slice(best))]
+		if PixelFont.width(two[0], 2) + 40 < panel_w and PixelFont.width(two[1], 2) + 40 < panel_w:
+			return [two, 2]
+	return [[title], 1]
+
+
 func _geom() -> Dictionary:
 	var vp := get_viewport_rect().size
 	var portrait := Layout.portrait
@@ -83,6 +92,8 @@ func _geom() -> Dictionary:
 	var inner := pw - pad * 2
 	var g := {"vp": vp, "pw": pw, "pad": pad, "inner": inner}
 	var y := 20.0                               # below the ribbon, which overhangs the top edge
+	var t_rows: Array = _title_rows(result.get("title", "PUSHED TO GITHUB!" if result.get("goal_kind", "cloud") == "cloud" else "COMMIT SAVED!"), pw)[0]
+	y += (PixelFont.height(2) + 3.0) * (t_rows.size() - 1)
 	g.stars_y = y + 12.0
 	y += 28.0
 	g.name_y = y
@@ -169,9 +180,7 @@ func _tip() -> String:
 func _rule() -> String:
 	if int(result.get("budget", 0)) > 0:
 		return "3 stars: within %d spells, no errors. Looking (status, log) is free." % int(result.get("budget", 0))
-	if float(result.get("par", 0.0)) > 0.0:
-		return "3 stars: under %d:%02d with no errors." % [int(result.par) / 60, int(result.par) % 60]
-	return "3 stars: no errors. 2 stars: 3 or fewer."
+	return "3 stars: no hearts lost. 2 stars: one lost."
 
 
 func _layout() -> void:
@@ -237,10 +246,16 @@ func _draw() -> void:
 		draw_rect(Rect2(corner + Vector2(1, 1), Vector2(2, 1)), Pal.WHITE)
 	# The title on a red ribbon that overhangs the top edge, notched tails behind it.
 	var title: String = result.get("title", "PUSHED TO GITHUB!" if result.get("goal_kind", "cloud") == "cloud" else "COMMIT SAVED!")
-	var ts := 2 if PixelFont.width(title, 2) + 40 < panel.size.x else 1
-	var rw := minf(float(PixelFont.width(title, ts)) + 36.0, panel.size.x + 12.0)
-	var rh := 22.0 if ts == 2 else 16.0
-	var rb := Rect2(round(cx - rw * 0.5), panel.position.y - rh * 0.5 + 2.0, rw, rh)
+	var tr2 := _title_rows(title, panel.size.x)
+	var rows: Array = tr2[0]
+	var ts: int = tr2[1]
+	var widest := 0
+	for r in rows:
+		widest = maxi(widest, PixelFont.width(r, ts))
+	var rw := minf(float(widest) + 36.0, panel.size.x + 12.0)
+	var rh := (22.0 if ts == 2 else 16.0) + (PixelFont.height(2) + 3.0) * (rows.size() - 1)
+	# Two lines grow the ribbon down into the tome (_geom leaves room), never up over the verdict.
+	var rb := Rect2(round(cx - rw * 0.5), panel.position.y - (11.0 if rows.size() > 1 else rh * 0.5) + 2.0, rw, rh)
 	for side in [-1, 1]:
 		var tx: float = rb.position.x - 12.0 if side < 0 else rb.end.x
 		var tr := Rect2(tx, rb.position.y + 5, 12, rb.size.y)
@@ -254,7 +269,9 @@ func _draw() -> void:
 	draw_rect(Rect2(rb.position, Vector2(rb.size.x, 2)), Pal.RED.lightened(0.25))
 	draw_rect(Rect2(rb.position.x, rb.end.y - 2, rb.size.x, 2), Pal.RED.darkened(0.35))
 	var th := PixelFont.height(ts)
-	PixelFont.draw_title(self, cx, round(rb.position.y + (rh - th) * 0.5), title, Pal.WHITE, Pal.GOLD, ts)
+	var block := th * rows.size() + 3.0 * (rows.size() - 1)
+	for i in rows.size():
+		PixelFont.draw_title(self, cx, round(rb.position.y + (rh - block) * 0.5 + i * (th + 3.0)), rows[i], Pal.WHITE, Pal.GOLD, ts)
 	# Stars pop in one by one.
 	var stars: int = result.get("stars", 1)
 	var sy: float = panel.position.y + g.stars_y

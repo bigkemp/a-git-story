@@ -133,11 +133,11 @@ func _build() -> void:
 			j.position = Vector2(round(cx - bw * 0.5), y + gap + 30)
 		"host_setup":
 			var half := (bw - 6) * 0.5
-			var race := _btn("RACE", Pal.ORANGE if Net.party_mode == "race" else Pal.STONE_LIGHT, func():
+			var race := _btn("RACE", Pal.ORANGE if Net.party_mode == "race" else Pal.shade(Pal.GOLD, 0.55), func():
 				Net.party_mode = "race"
 				_build(), half, bh)
 			race.position = Vector2(round(cx - bw * 0.5), y)
-			var coop := _btn("TOGETHER", Pal.TEAL if Net.party_mode == "coop" else Pal.STONE_LIGHT, func():
+			var coop := _btn("TOGETHER", Pal.TEAL if Net.party_mode == "coop" else Pal.shade(Pal.GOLD, 0.55), func():
 				Net.party_mode = "coop"
 				_build(), half, bh)
 			coop.position = Vector2(round(cx - bw * 0.5 + half + 6), y)
@@ -471,7 +471,7 @@ func _draw() -> void:
 					body.append("OPENING YOUR PARTY...")
 			elif _kind == "rtc":
 				head = "INVITE YOUR FRIENDS"
-				body = ["THE CLAUDE.AI PARTY SERVICE ISN'T OPEN TO YOU HERE, SO THIS FALLS BACK TO DIRECT INVITES, WHICH ONLY WORK OUTSIDE CLAUDE.AI. ONE INVITE PER FRIEND."]
+				body = ["THE PARTY RELAY CAN'T BE REACHED, SO THIS FALLS BACK TO DIRECT INVITES. ONE INVITE PER FRIEND."]
 			else:
 				head = "PARTY OPEN ON YOUR NETWORK"
 				body = [Net.status.to_upper()]
@@ -484,7 +484,7 @@ func _draw() -> void:
 			elif _kind == "lan":
 				body = ["TYPE THE HOST'S IP ADDRESS (SAME NETWORK)."]
 			elif _kind == "rtc":
-				body = ["SHORT CODES NEED THE CLAUDE.AI PARTY SERVICE, AND IT ISN'T OPEN TO YOU HERE. SIGN IN, AND ASK THE HOST TO SHARE THE GAME WITH YOU FROM ITS SHARE MENU. OR TRY A DIRECT INVITE (IT ONLY WORKS OUTSIDE CLAUDE.AI)."]
+				body = ["SHORT CODES NEED THE PARTY RELAY, AND IT CAN'T BE REACHED RIGHT NOW. CHECK YOUR CONNECTION AND TRY AGAIN, OR USE A DIRECT INVITE."]
 		"join_connecting":
 			head = "CONNECTING..."
 			body = [Net.status.to_upper(), "", "THIS TAKES A FEW SECONDS."]
@@ -524,12 +524,17 @@ func _draw() -> void:
 	# What went wrong, in plain words, in red.
 	if Net.error != "":
 		t += 4
-		for line in _wrap(Net.error.to_upper(), wrap):
-			PixelFont.draw_centered(self, cx, t, line, Pal.RED, 1, Pal.INK)
+		# Light text on a dark plate: red on purple couldn't be read.
+		var rows := _wrap(Net.error.to_upper(), wrap)
+		var plate := Rect2(cx - wrap * 3.0 - 6.0, t - 3, wrap * 6.0 + 12.0, rows.size() * 9 + 5)
+		draw_rect(plate.grow(1), Pal.INK)
+		draw_rect(plate, Color("2a1018"))
+		for line in rows:
+			PixelFont.draw_centered(self, cx, t, line, Color("ffb0a0"), 1, Pal.INK)
 			t += 9
 	# Which way this page links up, and why (helps when parties don't connect).
 	if _step in ["choose", "host_setup", "join_code", "host_lobby", "join_connecting"] and OS.has_feature("web"):
-		var why := "PARTY SERVICE: " + Net.room_why().to_upper()
+		var why := "CONNECTION: " + Net.room_why().to_upper()
 		var wy := pr.end.y - 6.0 - _wrap(why, wrap).size() * 8
 		for line in _wrap(why, wrap):
 			PixelFont.draw_centered(self, cx, wy, line, Color(Pal.PAPER_SHADE, 0.75), 1, Pal.INK)

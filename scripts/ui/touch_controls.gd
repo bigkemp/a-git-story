@@ -20,6 +20,8 @@ var bottom_inset := 0.0
 ## The terminal button shows only while standing at a >_ post.
 var show_terminal := true
 var enabled := true
+## While the docked scroll is open the hint rings stay hidden (the stick still works).
+var quiet := false
 var _stick_finger := -1
 var _stick_origin := Vector2.ZERO
 var _stick_pos := Vector2.ZERO
@@ -165,7 +167,7 @@ func _draw() -> void:
 		_disc(knob, 12, Color(Pal.PAPER, 0.55))
 		draw_circle(knob + Vector2(-3, -3), 3, Color(Pal.WHITE, 0.35))
 	var ab := _area().end.y
-	if _stick_finger < 0 and (not _used or _time < 6.0):
+	if _stick_finger < 0 and not quiet and (not _used or _time < 6.0):
 		# Until the first touch: show where things are.
 		var c := Vector2(58, ab - 40)
 		_ring(c, 30, Color(Pal.PAPER, 0.18))

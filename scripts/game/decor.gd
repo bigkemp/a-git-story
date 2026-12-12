@@ -49,6 +49,8 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	_last_signs = _signs_now
+	_signs_now = []
 	var repo := level.repo
 	var def := level.def
 	_sign(Vector2(6, level.islands()[0].position.y), "~/hello-world")
@@ -157,7 +159,17 @@ func _signpost(at: Vector2, text: String) -> void:
 
 ## One look for every sign: a planked board with a bevel, iron nails and carved letters, standing on
 ## posts that always sit the same way under it (one in the middle, or one near each end when wide).
+var _signs_now: Array[Rect2] = []
+var _last_signs: Array[Rect2] = []
+
+
+## Signs drawn last frame (speech bubbles keep off them).
+func _sign_rects() -> Array[Rect2]:
+	return _last_signs
+
+
 func _board_sign(board: Rect2, ground: float, text: String) -> void:
+	_signs_now.append(board)
 	var posts: Array = [board.position.x + 7, board.end.x - 9] if board.size.x > 56 else [round(board.position.x + board.size.x * 0.5) - 1]
 	for px in posts:
 		var post := Rect2(px, board.end.y, 3, ground - board.end.y)
@@ -629,6 +641,11 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 		panel = Rect2(at.x - 10, at.y - 10, maxf(row_w, list_w + 6.0), 16.0 + rows * 9.0 + 6.0)
 		if names.is_empty():
 			panel.size.y = 15.0
+	# Later chapters keep more than branches: tags, what's live, worktree rooms. One line for them.
+	var extra := _repo_extras(repo)
+	if extra != "":
+		panel.size.x = maxf(panel.size.x, PixelFont.width(extra) + 10.0)
+		panel.size.y += 10.0
 	if Layout.portrait:
 		# On an upright phone the panel is pinned to the screen, top left under the narrator's lines
 		# (two or three, with the quest pill), at the screen's own pixel size: it never slides half
@@ -690,7 +707,25 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 			y += 9
 		if repo.merging():
 			PixelFont.draw(self, Vector2(lx, y), "MERGING", Pal.RED)
+	if extra != "":
+		var ey := panel.end.y - 10.0
+		draw_rect(Rect2(panel.position.x + 3, ey - 2, panel.size.x - 6, 1), Color("3a3456"))
+		PixelFont.draw(self, Vector2(panel.position.x + 5, ey), extra, Color("ffd76a"))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _repo_extras(repo: GitRepo) -> String:
+	var bits: Array = []
+	if not repo.tags.is_empty():
+		var t: Array = repo.tags.keys()
+		bits.append("TAG " + str(t[t.size() - 1]) + (" +%d" % (t.size() - 1) if t.size() > 1 else ""))
+	if repo.deployed != "":
+		bits.append("LIVE " + repo.deployed)
+	if repo.staging != "":
+		bits.append("STAGING " + repo.staging)
+	if not repo.worktrees.is_empty():
+		bits.append("ROOMS %d" % repo.worktrees.size())
+	return "  ".join(bits)
 
 
 ## Level 1's goal: a stone vault for the local repository, lit once a commit is saved.
@@ -703,7 +738,16 @@ func _vault(island: Rect2, goal_x: float, saved: bool, title: String) -> void:
 	var wood_l := Color("6b4a32")
 	var plaster := Color("5a5060")
 	var plaster_l := Color("6c6274")
+	# Halls, vaults and the realm are built of stone with a turret, so the goal matches its name.
+	var stone := title.contains("HALL") or title.contains("VAULT") or title.contains("REALM")
+	if stone:
+		plaster = Color("4a4e64")
+		plaster_l = Color("5e6278")
+		wood_d = Color("2a2c3a")
+		wood = Color("3e4054")
 	var warm := Color("ffb84d")
+	if stone:
+		_turret(Rect2(body.position.x - 13, base - 46, 12, 46), saved)
 	var glow := 0.75 + 0.25 * sin(_time * 7.0) * sin(_time * 3.1)
 	# A warm pool of light on the ground once the tale is sealed.
 	if saved:
@@ -864,6 +908,28 @@ func _vault(island: Rect2, goal_x: float, saved: bool, title: String) -> void:
 	PixelFont.draw_centered(self, cx, face.position.y + 2, title, Color("ffd76a") if saved else Color("f0d8a0"))
 
 
+## A round stone turret beside a hall: coursed blocks, an arrow slit that lights up, a cone roof and a pennant.
+func _turret(t: Rect2, lit: bool) -> void:
+	draw_rect(t.grow(1), Pal.INK)
+	draw_rect(t, Color("444860"))
+	for y in range(int(t.position.y) + 2, int(t.end.y) - 1, 4):
+		var off := 0 if (y / 4) % 2 == 0 else 3
+		for x in range(int(t.position.x) + off, int(t.end.x) - 1, 6):
+			draw_rect(Rect2(x, y, 4, 1), Color("565a74"))
+	draw_rect(Rect2(t.position.x, t.position.y, 2, t.size.y), Color("363a4e"))
+	var slit := Rect2(t.get_center().x - 1, t.position.y + 12, 2, 7)
+	draw_rect(slit.grow(1), Pal.INK)
+	draw_rect(slit, Color(Color("ffb84d"), 0.8) if lit else Color("1c2236"))
+	for i in 12:
+		var half := 8.0 - i * 0.66
+		draw_rect(Rect2(round(t.get_center().x - half), t.position.y - 1 - i, round(half * 2.0), 1), Color("5a2a3a") if i % 3 else Color("7a3a4a"))
+	var top := Vector2(t.get_center().x, t.position.y - 13)
+	draw_rect(Rect2(top.x, top.y - 8, 1, 8), Color("2a2a34"))
+	var wave := round(sin(_time * 4.0) * 1.0)
+	draw_rect(Rect2(top.x + 1, top.y - 8, 5, 2), Pal.GOLD)
+	draw_rect(Rect2(top.x + 6, top.y - 7 + wave, 2, 1), Pal.GOLD)
+
+
 func _cloud(r: Rect2, goal_x: float, pushed: bool) -> void:
 	var puffs := [[14, 6, 14], [40, 12, 18], [74, 8, 16], [108, 14, 20], [146, 8, 16], [176, 12, 14]]
 	for p in puffs:
@@ -978,6 +1044,22 @@ func _pennant(foot: Vector2, height: float, up: bool, label: String, col: Color)
 	var w := maxf(22.0, PixelFont.width(label) + 8)
 	var fy := top + 2 if up else foot.y - 14
 	var t := _time * 5.0
+	# Near the right edge of the view the flag flies the other way, so its name stays readable.
+	var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+	if foot.x + w + 4.0 > view.end.x and foot.x - w - 4.0 > view.position.x:
+		for i in int(w):
+			var off2 := round(sin(t - i * 0.35) * (i / w) * 2.0)
+			var xx := foot.x - 1 - i
+			draw_rect(Rect2(xx, fy + off2 - 1, 1, 12), Pal.INK)
+			if i > w - 5:
+				var n2 := (i - (w - 5)) * 1.0
+				draw_rect(Rect2(xx, fy + off2, 1, 4 - n2 * 0.6), c)
+				draw_rect(Rect2(xx, fy + off2 + 6 + n2 * 0.6, 1, 4 - n2 * 0.6), c)
+			else:
+				draw_rect(Rect2(xx, fy + off2, 1, 10), c if i % 6 != 5 else c.darkened(0.15))
+				draw_rect(Rect2(xx, fy + off2, 1, 1), c.lightened(0.25))
+		PixelFont.draw(self, Vector2(foot.x - w + 2, fy + 2), label, Pal.WHITE if up else Pal.STONE_HI)
+		return
 	# The cloth in vertical strips, each a little behind the one before, so it ripples.
 	for i in int(w):
 		var off := round(sin(t - i * 0.35) * (i / w) * 2.0)
@@ -1097,11 +1179,22 @@ func _say_line(name: String, x: float, bottom: float) -> void:
 	if level.next_step() == "":
 		# Done: the friends cheer with a hop; a bubble here would cover the house's sign.
 		return
+	if level.riding_mover():
+		# Speech while you ride would hang in the shaft, over the lift and its plaque.
+		return
 	var rows := Hud._wrap_words(line, 18)
 	var w := 0.0
 	for r in rows:
 		w = maxf(w, PixelFont.width(r))
 	var box := Rect2(round(x - w * 0.5 - 4), bottom - rows.size() * 9 - 6, w + 8, rows.size() * 9 + 4)
+	# Never over a raft or lift (or its rail and plaque), a sign, or the next post.
+	for m in level.movers.values():
+		var lane := Rect2(Vector2(minf(m.point_a.x, m.point_b.x), minf(m.point_a.y, m.point_b.y) - 22.0), Vector2(absf(m.point_a.x - m.point_b.x) + m.size.x, absf(m.point_a.y - m.point_b.y) + m.size.y + 30.0))
+		if box.grow(2).intersects(lane):
+			return
+	for ob in _sign_rects():
+		if box.grow(2).intersects(ob):
+			return
 	# Keep the whole bubble on screen; the tail still points at the speaker.
 	var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
 	box.position.x = round(clampf(box.position.x, view.position.x + 3.0, maxf(view.position.x + 3.0, view.end.x - box.size.x - 3.0)))
@@ -1122,7 +1215,54 @@ func _familiar_spark() -> void:
 	var want := level.player.position + Vector2(-14.0 * level.player.facing, -30.0 + sin(_time * 2.5) * 3.0)
 	_fam = want if _fam == Vector2.ZERO else _fam.lerp(want, 0.08)
 	var at := _fam.round()
-	Sprites.draw_char(self, "FAM", "f%d" % (int(_time * 6.0) % 4), at + Vector2(0, 8), level.player.facing < 0)
+	_owl(at, level.player.facing < 0)
+
+
+## The familiar: a little arcane owl with glowing eyes and beating wings, trailing motes
+## (it used to be a plain spark beside the hand-drawn cast).
+const OWL := [
+	"..k.....k..",
+	"..kk...kk..",
+	"..kbbbbbk..",
+	".kbwwbwwbk.",
+	".kbeLbLebk.",
+	".kbbbybbbk.",
+	".kbffbffbk.",
+	".kbfffffbk.",
+	"..kbfffbk..",
+	"...kbbbk...",
+	"....y.y....",
+]
+
+
+func _owl(at: Vector2, left: bool) -> void:
+	var cols := {"k": Pal.INK, "b": Color("3a6aa8"), "w": Color("cfe8ff"), "e": Color("38bdf8"),
+		"L": Color("ffd76a"), "y": Color("ffb84d"), "f": Color("8ab8e8")}
+	var o := at - Vector2(5, 6)
+	# Glow and motes.
+	_disc(at, 9, Color(Color("38bdf8"), 0.10 + 0.04 * sin(_time * 5.0)))
+	for i in 3:
+		var t := fmod(_time * 0.8 + i * 0.33, 1.0)
+		draw_rect(Rect2(at.x + (6.0 if left else -6.0) * t * 2.0, at.y + 4 + t * 8.0, 1, 1), Color(Color("38bdf8"), 1.0 - t))
+	var blink := fmod(_time, 3.1) < 0.12
+	for y in OWL.size():
+		var row: String = OWL[y]
+		for x in row.length():
+			var ch: String = row[x if not left else row.length() - 1 - x]
+			if ch == ".":
+				continue
+			var c: Color = cols[ch]
+			if blink and ch in ["L", "e"]:
+				c = cols["b"]
+			draw_rect(Rect2(o.x + x, o.y + y, 1, 1), c)
+	# Wings beat: up, level, down.
+	var f := int(_time * 10.0) % 4
+	var wy: float = [-2.0, 0.0, 2.0, 0.0][f]
+	for side in [-1, 1]:
+		var wx: float = at.x + side * 6.0
+		var r := Rect2(wx - (3.0 if side < 0 else 0.0), at.y - 1 + wy, 3, 4 - absf(wy) * 0.5)
+		draw_rect(r.grow(1), Pal.INK)
+		draw_rect(r, Color("5a8ac8"))
 
 
 
@@ -1132,6 +1272,7 @@ func _familiar_spark() -> void:
 const TRAIL_STEP := 4.0    # trail points are this far apart, however fast frames come
 const FOLLOW_GAP := 6       # trail points between one follower and the next (about 24 px)
 var _trail: Array[Vector2] = []
+var _trail_paused := false
 var _joined := {}           # name -> order they joined in
 var _followers: Array = []
 
@@ -1140,6 +1281,18 @@ func _record_trail() -> void:
 	if level == null or level.player == null:
 		return
 	var p := level.player.position
+	# Riding a raft or lift: friends wait at the foot of it instead of walking up the air behind
+	# you; when you step off they catch up in a puff.
+	if level.riding_mover():
+		_trail_paused = true
+		return
+	if _trail_paused and not _trail.is_empty() and p.distance_to(_trail[_trail.size() - 1]) > 20.0:
+		_trail_paused = false
+		_trail = [p]
+		for f in _joined:
+			level.fx.burst(p + Vector2(-14.0 * (int(_joined[f]) + 1) * level.player.facing, -10), Pal.LILAC if f == "MIRA" else Pal.SKY_BLUE, 10)
+		return
+	_trail_paused = false
 	if _trail.is_empty() or p.distance_to(_trail[_trail.size() - 1]) > 64.0:
 		_trail = [p]   # a respawn or a lift jump: start the trail afresh
 		return

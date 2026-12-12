@@ -71,7 +71,7 @@ func _show_title() -> void:
 	if next > 1:
 		play.pressed.connect(func(): play_level.emit(next))
 		var ch := Story.chapter(next) if next <= Levels.STORY else ""
-		play.flat_sub = ("ch %d" % next) if next <= Levels.STORY else ("#%d" % next)
+		play.flat_sub = ("ch %d" % next) if next <= Levels.STORY else ("%s\n%s" % [Levels.place_name(next).to_lower(), Levels.get_level(next).name.to_lower()])
 		if ch != "":
 			# The whole chapter name, wrapped onto at most two lines inside a small framed card.
 			var title := ch.to_lower()
@@ -204,6 +204,21 @@ static func next_chapter() -> int:
 		if is_unlocked(i) and Save.best_stars(i) == 0:
 			return i
 	return 1
+
+
+## What opens a locked card, in the words of that page.
+static func lock_text(lid: int) -> String:
+	if lid == Levels.GUILD_FROM or lid == Levels.RIDDLES_FROM:
+		return "finish chapter 12 to unlock"
+	if lid == Levels.ACADEMY_FROM:
+		return "finish chapter 20 to unlock"
+	if lid > Levels.GUILD_FROM:
+		return "finish git + ai %d to unlock" % (lid - Levels.GUILD_FROM)
+	if lid > Levels.ACADEMY_FROM:
+		return "finish academy %d to unlock" % (lid - Levels.ACADEMY_FROM)
+	if lid > Levels.RIDDLES_FROM:
+		return "solve riddle %d to unlock" % (lid - Levels.RIDDLES_FROM)
+	return "finish chapter %d to unlock" % (lid - Levels.TRIALS_FROM + 1 if lid >= Levels.TRIALS_FROM else lid - 1)
 
 
 static func is_unlocked(id: int) -> bool:
@@ -357,10 +372,11 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 	var name: String = l[1]
 	if trial and not riddle and not academy:
 		name = Levels.get_level(id - Levels.TRIALS_FROM + 1).name
-	var lines := _card_lines(name, int(sheet.size.x / PixelFont.ADVANCE))
+	# Proportional letters fit whole names ("FAMILIAR'S ROOM") where the fixed font cut them.
+	var lines := _card_lines_p(name, sheet.size.x - 4.0)
 	var ny := sheet.position.y + 44
 	for i in lines.size():
-		PixelFont.draw_centered(b, cx, ny + i * 9, lines[i], ink)
+		PixelFont.draw_p(b, Vector2(round(cx - PixelFont.width_p(lines[i]) * 0.5), ny + i * 9), lines[i], ink)
 	var fy2 := sheet.position.y + 61
 	if locked:
 		# A cord tied across the sheet with a padlock on the knot.
@@ -388,9 +404,6 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 		var stars := Save.best_stars(id)
 		for s in 3:
 			b.draw_texture(Sprites.star(), Vector2(cx - 13 + s * 9, fy2 + 1), Color.WHITE if s < stars else Color(0.25, 0.18, 0.12, 0.55))
-		var bt := Save.best_time(id)
-		if trial and not riddle and not academy and bt > 0.0:
-			PixelFont.draw_centered(b, cx, fy2 + 11, "BEST %d:%02d" % [int(bt) / 60, int(bt) % 60], Color("8a4a1a"))
 	# The chapter to play next wears a gold corner and glints.
 	if not locked and id == next_chapter() and Save.best_stars(id) == 0:
 		var ex := sheet.end.x
@@ -584,7 +597,7 @@ func _draw() -> void:
 			var info: String = _shown[i][2]
 			var lid: int = int(_shown[i][0])
 			if _buttons[i].disabled:
-				info = "finish chapter 12 to unlock" if lid == Levels.GUILD_FROM else "finish chapter 20 to unlock" if lid == Levels.ACADEMY_FROM else "finish chapter 12 to unlock" if lid == Levels.RIDDLES_FROM else ("solve the riddle before" if lid > Levels.RIDDLES_FROM else "finish chapter %d to unlock" % (lid - Levels.TRIALS_FROM + 1 if lid >= Levels.TRIALS_FROM else lid - 1))
+				info = lock_text(lid)
 			var info_y := _buttons[_shown.size()].position.y - 13
 			PixelFont.draw_centered(self, vp.x * 0.5, info_y, info, Pal.LILAC, 1, Pal.INK)
 		# What this part of the map is about, in a line or two under the buttons.
@@ -602,7 +615,7 @@ func _draw() -> void:
 		PixelFont.draw_centered(self, vp.x * 0.5, my, msg, Color("ffd76a"), 1, Pal.INK)
 	# On an upright phone the logo fills the top, so the version moves to the bottom corner.
 	if not (Layout.portrait and _mode == "title"):
-		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.94 - PHONE DECLUTTER", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
+		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.95 - AUDIT FIXES", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
 
 
 ## A dark translucent ribbon under the subtitle, with gold filigree running out from both ends.
@@ -661,6 +674,29 @@ func _draw_parade(vp: Vector2) -> void:
 		i += 1
 	var pose := "run%d" % (int(_time * 11.0) % 6)
 	Sprites.draw_char(self, "", pose, Vector2(round(vp.x * 0.3) + 6, ground))
+
+
+static func _card_lines_p(name: String, px: float) -> Array:
+	var t := name.trim_prefix("THE ").replace("-", "- ")
+	var out: Array = []
+	var line := ""
+	for w in t.split(" ", false):
+		var joined: String = w if line == "" else (line + w if line.ends_with("-") else line + " " + w)
+		if line != "" and PixelFont.width_p(joined) > px:
+			out.append(line)
+			line = w
+		else:
+			line = joined
+	if line != "":
+		out.append(line)
+	if out.size() > 2:
+		out = [out[0], " ".join(out.slice(1))]
+	for i in out.size():
+		var l: String = out[i]
+		while l.length() > 2 and PixelFont.width_p(l) > px:
+			l = l.substr(0, l.length() - 2) + "."
+		out[i] = l
+	return out
 
 
 static func _card_lines(name: String, width: int) -> Array:

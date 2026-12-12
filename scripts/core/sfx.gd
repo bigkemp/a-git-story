@@ -13,9 +13,30 @@ var muted := false:
 		_music_db = -80.0 if v else MUSIC_DB
 		if v:
 			stop_voice()
-var voice_on := true
+		_keep("sound_off", v)
+var voice_on := true:
+	set(v):
+		voice_on = v
+		_keep("voice_off", not v)
 ## Little phone buzzes on landings, spells and fizzles (web: navigator.vibrate, Android/iOS where allowed).
-var haptics := true
+var haptics := true:
+	set(v):
+		haptics = v
+		_keep("buzz_off", not v)
+var _prefs_loaded := false
+
+
+## The sound, voice and buzz switches are kept in the save, so they survive a reload.
+func _keep(key: String, v: bool) -> void:
+	if _prefs_loaded:
+		Save.set_flag(key, 1 if v else 0)
+
+
+func _load_prefs() -> void:
+	muted = int(Save.get_flag("sound_off", 0)) == 1
+	voice_on = int(Save.get_flag("voice_off", 0)) == 0
+	haptics = int(Save.get_flag("buzz_off", 0)) == 0
+	_prefs_loaded = true
 var _music: AudioStreamPlayer
 var _music_name := ""
 var _voice_id := ""
@@ -33,6 +54,7 @@ const FILES := ["step", "jump", "land", "appear", "block", "key", "click", "ok",
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_load_prefs.call_deferred()
 	for i in 8:
 		var p := AudioStreamPlayer.new()
 		p.volume_db = -10.0

@@ -647,7 +647,7 @@ func _room_tick(delta: float) -> void:
 				return
 		match jerr:
 			"not_granted", "not_permitted":
-				_fail("The party service turned you away (%s). Sign in to claude.ai, and ask the host to share the game with you, then open it again." % jerr)
+				_fail("The party relay turned you away (%s). Check your connection and open the game again." % jerr)
 			"limit_reached":
 				_fail("Too many parties are open right now. Try again in a minute.")
 			_:
@@ -701,11 +701,15 @@ func _room_tick(delta: float) -> void:
 			if not _room_in and _host_seen_t > 8.0:
 				_fail("No party with code %s. Check the numbers with your host, and that their party screen is still open." % code)
 				return
-			if _room_in and _host_seen_t > 6.0:
+			if _room_in and _host_seen_t > 3.0:
+				status = "the host is away..."
+			if _room_in and _host_seen_t > 30.0:
 				_fail("The host left the party.")
 				return
 		else:
 			_host_seen_t = 0.0
+			if int(host_p.get("aw", 0)) == 1:
+				status = "the host is away..."
 			var seats = host_p.get("seats", {})
 			_label_seat = seats if seats is Dictionary else {}
 			_label_seat[host_label] = 1
