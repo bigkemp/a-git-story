@@ -647,7 +647,7 @@ func _room_tick(delta: float) -> void:
 				return
 		match jerr:
 			"not_granted", "not_permitted":
-				_fail("The party service turned you away (%s). Sign in to claude.ai, and ask the host to share the game with you, then open it again." % jerr)
+				_fail("The party relay turned you away (%s). Check your connection and open the game again." % jerr)
 			"limit_reached":
 				_fail("Too many parties are open right now. Try again in a minute.")
 			_:

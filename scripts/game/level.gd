@@ -210,7 +210,7 @@ func _ready() -> void:
 	hud.level_id = def.id
 	hud.budget = int(def.get("max_cmds", 0))
 	hud.goal = def.goal
-	hud.level_name = Story.chapter(def.id) if Story.chapter(def.id) != "" else "LEVEL %d - %s" % [def.id, def.name]
+	hud.level_name = Story.chapter(def.id) if Story.chapter(def.id) != "" else "%s - %s" % [Levels.place_name(def.id).to_upper(), def.name]
 	hud.github_url = GitRepo.REMOTE_URL if def.github else ""
 	hud.ghosts = ghosts
 	ui.add_child(hud)
@@ -242,7 +242,17 @@ func _ready() -> void:
 	terminal.opened.connect(_on_terminal_opened)
 	terminal.closed.connect(_on_terminal_closed)
 	if def.has("chips"):
-		terminal.chips = def.chips
+		var seen: Array = []
+		for c in def.chips:
+			if not c in seen:
+				seen.append(c)
+		terminal.chips = seen
+	# Riddles are puzzles about which spells to spend: no solution chips there.
+	var riddle: bool = def.id >= Levels.RIDDLES_FROM and def.id < Levels.ACADEMY_FROM
+	for g in ([] if riddle else def.get("solution", [])):
+		for c in g:
+			if c != "WAIT":
+				terminal.solve_lines.append(c)
 	_refresh_world(false)
 	_welcome.call_deferred()
 
@@ -978,7 +988,8 @@ var _close_token := 0
 func _close_after_build() -> void:
 	_close_token += 1
 	var token := _close_token
-	get_tree().create_timer(0.7).timeout.connect(func():
+	# 1.5 s: long enough to read what the spell printed before the scroll rolls up.
+	get_tree().create_timer(1.5).timeout.connect(func():
 		if token == _close_token and terminal.is_open and not _done and terminal._line.text.is_empty():
 			terminal.close()
 			# Still at the post with more to do here? Pop back up after a moment.
@@ -1325,6 +1336,8 @@ func _win() -> void:
 	_done = true
 	player.stop()
 	terminal.close()
+	if touch:
+		touch.set_moving_visible(false)
 	star_taken = true
 	_play_star_pickup()
 	hud.toast("GOAL REACHED!", Pal.GOLD, 2.0)
@@ -1332,10 +1345,9 @@ func _win() -> void:
 	Net.shout("finished " + (Story.chapter(def.id) if Story.chapter(def.id) != "" else def.name))
 	if not def.get("dungeon", false):
 		hud.narrate([Story.win(_sid())])
-	var stars := 3 if hud.errors == 0 else (2 if hud.errors <= 3 else 1)
-	if def.has("par"):
-		# Trials: beat the par time with no errors for three stars.
-		stars = 3 if hud.elapsed <= def.par and hud.errors == 0 else (2 if hud.elapsed <= def.par * 1.5 else 1)
+	# Stars follow the hearts: none lost = 3, one lost = 2, two lost = 1 (a third is a rewind).
+	# Trials used to be timed; time no longer counts anywhere.
+	var stars := 3 if hud.errors == 0 else (2 if hud.errors == 1 else 1)
 	if def.has("max_cmds"):
 		# Riddles: solve it within the spell budget, with no errors, for three stars.
 		var budget: int = def.max_cmds

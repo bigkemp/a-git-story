@@ -13,7 +13,10 @@ var _buttons: Array[PixelButton] = []
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var labels := [["RESUME", Pal.GREEN, resume], ["RESTART LEVEL", Pal.YELLOW, restart], ["MAIN MENU", Pal.ORANGE, quit]]
+	var labels := [["RESUME", Pal.GREEN, resume], ["RESTART CHAPTER", Pal.YELLOW, restart], ["MAIN MENU", Pal.ORANGE, quit]]
+	if Net.coop() and Net.follower():
+		# In co-op the shared world belongs to the host: a friend restarting alone would split it.
+		labels.remove_at(1)
 	for l in labels:
 		var b := PixelButton.new(l[0], l[1], 1)
 		b.size = Vector2(120, 18)

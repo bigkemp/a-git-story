@@ -127,8 +127,21 @@ static func _trial(id: int) -> Dictionary:
 	d["name"] = "TRIAL %d" % n
 	d["brief"] = "beat %ds, no hints" % PAR[n - 1]
 	d["goal"] = "%s IN %dS" % [d.goal, PAR[n - 1]]
-	d["welcome"] = [["THE DUNGEON  -  Trial %d" % n, "title"], ["", "out"], ["No narrator down here, and hint only gives riddles. Beat %d seconds for 3 stars." % PAR[n - 1], "out"]]
+	d["welcome"] = [["THE DUNGEON  -  Trial %d" % n, "title"], ["", "out"], ["No narrator down here, and hint only gives riddles. Lose no hearts for 3 stars.", "out"]]
 	return d
+
+
+## What players call a level: "Chapter 7", "Dungeon trial 3", "Riddle 2", "Academy 1", "Git + AI 4".
+static func place_name(lv: int) -> String:
+	if lv >= GUILD_FROM:
+		return "Git + AI %d" % (lv - GUILD_FROM + 1)
+	if lv >= ACADEMY_FROM:
+		return "Academy %d" % (lv - ACADEMY_FROM + 1)
+	if lv >= RIDDLES_FROM:
+		return "Riddle %d" % (lv - RIDDLES_FROM + 1)
+	if lv >= TRIALS_FROM:
+		return "Dungeon trial %d" % (lv - TRIALS_FROM + 1)
+	return "Chapter %d" % lv
 
 
 ## A chain of islands, one per group of steps; each group's last step bridges to the next island.
@@ -164,7 +177,7 @@ static func _chain(id: int, name: String, goal: String, brief: String, groups: A
 		"repo_chain": Vector2(last.position.x + 20.0, last.position.y - 60.0),
 		"chips": chips + ["status", "log", "hint"],
 		"blocked": {},
-		"welcome": [["A GIT STORY  -  Chapter %d" % id, "title"], ["", "out"]],
+		"welcome": [["A GIT STORY  -  %s" % place_name(id), "title"], ["Goal: " + goal, "out"], ["", "out"]],
 		"win_title": CHAIN_WINS.get(id, "QUEST DONE!"),
 	}
 
@@ -892,7 +905,7 @@ static func _behind() -> Dictionary:
 		"docs": {"bridge.js": Vector2(96, 224), "ladder.js": Vector2(150, 224)},
 		"setup": {"initialized": true, "remote": true, "pushed": ["main"], "history": [FIRST],
 			"local": [{"msg": "add a bridge", "files": {"bridge.js": "bridge(96);\n"}}],
-			"remote_ahead": [{"msg": "add a ladder (maya)", "files": {"ladder.js": "ladder(4);\n"}}]},
+			"remote_ahead": [{"msg": "add a ladder (mira)", "files": {"ladder.js": "ladder(4);\n"}}]},
 		"pieces": [
 			{"id": "bridge", "while": {"file": "bridge.js"}, "rects": [Rect2(176, 224, 96, 8)], "color": Pal.SKY_BLUE, "style": "bridge", "label": "bridge.js", "layer": "bridge.js"},
 			{"id": "ladder", "while": {"file": "ladder.js"}, "rects": [Rect2(336, 208, 24, 8), Rect2(360, 192, 24, 8), Rect2(384, 176, 24, 8), Rect2(408, 160, 24, 8)], "color": Pal.GOLD, "style": "steps", "label": "ladder.js", "layer": "ladder.js"},
@@ -911,7 +924,7 @@ static func _behind() -> Dictionary:
 		"welcome": [
 			["A GIT STORY  -  Level 11: Behind", "title"],
 			["", "out"],
-			["You committed a bridge. Meanwhile Maya pushed a ladder to GitHub.", "out"],
+			["You committed a bridge. Meanwhile Mira pushed a ladder to GitHub.", "out"],
 			["Your clone doesn't have her commit yet.", "out"],
 			["Goal: get your bridge onto GitHub. (Try git push and see what happens.)", "out"],
 			["git pull brings GitHub's new commits down and merges them in.", "hint"],

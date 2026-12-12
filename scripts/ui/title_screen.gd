@@ -71,7 +71,7 @@ func _show_title() -> void:
 	if next > 1:
 		play.pressed.connect(func(): play_level.emit(next))
 		var ch := Story.chapter(next) if next <= Levels.STORY else ""
-		play.flat_sub = ("ch %d" % next) if next <= Levels.STORY else ("#%d" % next)
+		play.flat_sub = ("ch %d" % next) if next <= Levels.STORY else ("%s\n%s" % [Levels.place_name(next).to_lower(), Levels.get_level(next).name.to_lower()])
 		if ch != "":
 			# The whole chapter name, wrapped onto at most two lines inside a small framed card.
 			var title := ch.to_lower()
@@ -388,9 +388,6 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 		var stars := Save.best_stars(id)
 		for s in 3:
 			b.draw_texture(Sprites.star(), Vector2(cx - 13 + s * 9, fy2 + 1), Color.WHITE if s < stars else Color(0.25, 0.18, 0.12, 0.55))
-		var bt := Save.best_time(id)
-		if trial and not riddle and not academy and bt > 0.0:
-			PixelFont.draw_centered(b, cx, fy2 + 11, "BEST %d:%02d" % [int(bt) / 60, int(bt) % 60], Color("8a4a1a"))
 	# The chapter to play next wears a gold corner and glints.
 	if not locked and id == next_chapter() and Save.best_stars(id) == 0:
 		var ex := sheet.end.x

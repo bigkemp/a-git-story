@@ -194,10 +194,16 @@ func _on_finished(result: Dictionary) -> void:
 			show_title()
 			return
 		if current_level >= Levels.TRIALS_FROM:
-			if current_level < Levels.COUNT:
-				play_story(current_level + 1)
-			else:
+			if current_level >= Levels.COUNT:
 				show_credits()
+				return
+			# The next one may still be locked (the academy waits for chapter 20): then the map.
+			var nxt := current_level + 1
+			if TitleScreen.is_unlocked(nxt):
+				play_story(nxt)
+			else:
+				show_title()
+				(_screen as TitleScreen)._show_levels()
 		elif current_level < Levels.STORY:
 			play_story(current_level + 1)
 		else:

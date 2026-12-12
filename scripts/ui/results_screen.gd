@@ -28,7 +28,7 @@ func _ready() -> void:
 	var again := PixelButton.new("PLAY AGAIN", Pal.YELLOW, 1)
 	again.pressed.connect(func(): replay.emit())
 	_buttons.append(again)
-	var back := PixelButton.new("LEVELS", Pal.ORANGE, 1)
+	var back := PixelButton.new("CHAPTERS", Pal.ORANGE, 1)
 	back.pressed.connect(func(): menu.emit())
 	_buttons.append(back)
 	var share := PixelButton.new("SHARE", Pal.LILAC, 1)
@@ -50,17 +50,10 @@ func share_text() -> String:
 	var lv: int = result.get("level", 1)
 	var stars: int = result.get("stars", 0)
 	var t: float = result.get("time", 0.0)
-	var where := "Chapter %d" % lv
-	if lv >= Levels.GUILD_FROM:
-		where = "Git + AI %d" % (lv - Levels.GUILD_FROM + 1)
-	elif lv >= Levels.ACADEMY_FROM:
-		where = "Academy %d" % (lv - Levels.ACADEMY_FROM + 1)
-	elif lv >= Levels.RIDDLES_FROM:
-		where = "Riddle %d" % (lv - Levels.RIDDLES_FROM + 1)
-	elif lv >= Levels.TRIALS_FROM:
-		where = "Dungeon trial %d" % (lv - Levels.TRIALS_FROM + 1)
-	return "A Git Story - %s, %s: %s%s in %d:%02d. Learning git, one spell at a time." % [
-		where, str(result.get("name", "")).capitalize(), "★".repeat(stars), "☆".repeat(3 - stars), int(t) / 60, int(t) % 60]
+	var where := Levels.place_name(lv)
+	t = t
+	return "A Git Story - %s, %s: %s%s. Learning git, one spell at a time. https://bigkemp.github.io/a-git-story/" % [
+		where, str(result.get("name", "")).capitalize(), "★".repeat(stars), "☆".repeat(3 - stars)]
 
 
 func _share() -> void:
@@ -169,9 +162,7 @@ func _tip() -> String:
 func _rule() -> String:
 	if int(result.get("budget", 0)) > 0:
 		return "3 stars: within %d spells, no errors. Looking (status, log) is free." % int(result.get("budget", 0))
-	if float(result.get("par", 0.0)) > 0.0:
-		return "3 stars: under %d:%02d with no errors." % [int(result.par) / 60, int(result.par) % 60]
-	return "3 stars: no errors. 2 stars: 3 or fewer."
+	return "3 stars: no hearts lost. 2 stars: one lost."
 
 
 func _layout() -> void:
