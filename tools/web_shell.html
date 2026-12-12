@@ -321,7 +321,7 @@ window.gitStoryRoom = {state: 'none', joined: false, err: '', why: '', backend: 
   init: function() {
     if (this.state !== 'none' && this.state !== 'off') return;
     var inClaude = /claudeusercontent\.com$|claude\.ai$/.test(location.hostname);
-    if (!inClaude && window.WebSocket) { this.backend = 'peer'; this.state = 'ready'; this.why = 'party server link ready'; return; }
+    if (!inClaude && window.WebSocket) { this.backend = 'peer'; this.state = 'ready'; this.why = 'ready'; return; }
     this.backend = 'claude';
     this.state = 'checking'; this.why = 'asking the page for its party service';
     var self = this, t0 = Date.now();

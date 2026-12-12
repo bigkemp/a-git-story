@@ -328,7 +328,10 @@ func _welcome() -> void:
 	for l in def.welcome:
 		if l[1] != "hint":
 			terminal.print_line(l[0], l[1])
-	terminal.print_line("Listen to the narrator. Stuck? Type hint.", "out")
+	if def.get("dungeon", false):
+		terminal.print_line("Stuck? Type hint for a riddle.", "out")
+	else:
+		terminal.print_line("Listen to the narrator. Stuck? Type hint.", "out")
 
 
 func islands() -> Array[Rect2]:
@@ -842,12 +845,16 @@ func _try_open_terminal() -> void:
 func _on_terminal_opened() -> void:
 	_terminal_seen = true
 	player.beam()
+	if touch:
+		touch.quiet = true
 	if touch and not terminal.docked:
 		touch.set_moving_visible(false)
 
 
 func _on_terminal_closed() -> void:
 	player.wait_release = true
+	if touch:
+		touch.quiet = false
 	if touch and not terminal.docked:
 		touch.set_moving_visible(true)
 
@@ -1402,6 +1409,9 @@ func _toggle_pause() -> void:
 		get_tree().paused = false
 		return
 	get_tree().paused = true
+	# The chapter banner would stay frozen behind the pause book.
+	hud._intro = minf(hud._intro, 0.0)
+	hud.queue_redraw()
 	_pause_layer = CanvasLayer.new()
 	_pause_layer.layer = 20
 	_pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS

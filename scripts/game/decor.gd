@@ -641,6 +641,11 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 		panel = Rect2(at.x - 10, at.y - 10, maxf(row_w, list_w + 6.0), 16.0 + rows * 9.0 + 6.0)
 		if names.is_empty():
 			panel.size.y = 15.0
+	# Later chapters keep more than branches: tags, what's live, worktree rooms. One line for them.
+	var extra := _repo_extras(repo)
+	if extra != "":
+		panel.size.x = maxf(panel.size.x, PixelFont.width(extra) + 10.0)
+		panel.size.y += 10.0
 	if Layout.portrait:
 		# On an upright phone the panel is pinned to the screen, top left under the narrator's lines
 		# (two or three, with the quest pill), at the screen's own pixel size: it never slides half
@@ -702,7 +707,25 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 			y += 9
 		if repo.merging():
 			PixelFont.draw(self, Vector2(lx, y), "MERGING", Pal.RED)
+	if extra != "":
+		var ey := panel.end.y - 10.0
+		draw_rect(Rect2(panel.position.x + 3, ey - 2, panel.size.x - 6, 1), Color("3a3456"))
+		PixelFont.draw(self, Vector2(panel.position.x + 5, ey), extra, Color("ffd76a"))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _repo_extras(repo: GitRepo) -> String:
+	var bits: Array = []
+	if not repo.tags.is_empty():
+		var t: Array = repo.tags.keys()
+		bits.append("TAG " + str(t[t.size() - 1]) + (" +%d" % (t.size() - 1) if t.size() > 1 else ""))
+	if repo.deployed != "":
+		bits.append("LIVE " + repo.deployed)
+	if repo.staging != "":
+		bits.append("STAGING " + repo.staging)
+	if not repo.worktrees.is_empty():
+		bits.append("ROOMS %d" % repo.worktrees.size())
+	return "  ".join(bits)
 
 
 ## Level 1's goal: a stone vault for the local repository, lit once a commit is saved.
@@ -715,7 +738,16 @@ func _vault(island: Rect2, goal_x: float, saved: bool, title: String) -> void:
 	var wood_l := Color("6b4a32")
 	var plaster := Color("5a5060")
 	var plaster_l := Color("6c6274")
+	# Halls, vaults and the realm are built of stone with a turret, so the goal matches its name.
+	var stone := title.contains("HALL") or title.contains("VAULT") or title.contains("REALM")
+	if stone:
+		plaster = Color("4a4e64")
+		plaster_l = Color("5e6278")
+		wood_d = Color("2a2c3a")
+		wood = Color("3e4054")
 	var warm := Color("ffb84d")
+	if stone:
+		_turret(Rect2(body.position.x - 13, base - 46, 12, 46), saved)
 	var glow := 0.75 + 0.25 * sin(_time * 7.0) * sin(_time * 3.1)
 	# A warm pool of light on the ground once the tale is sealed.
 	if saved:
@@ -874,6 +906,28 @@ func _vault(island: Rect2, goal_x: float, saved: bool, title: String) -> void:
 		draw_rect(Rect2(n, Vector2.ONE), Color("d0c0a0"))
 	PixelFont.draw_centered(self, cx + 1, face.position.y + 3, title, Color("3a2214"))
 	PixelFont.draw_centered(self, cx, face.position.y + 2, title, Color("ffd76a") if saved else Color("f0d8a0"))
+
+
+## A round stone turret beside a hall: coursed blocks, an arrow slit that lights up, a cone roof and a pennant.
+func _turret(t: Rect2, lit: bool) -> void:
+	draw_rect(t.grow(1), Pal.INK)
+	draw_rect(t, Color("444860"))
+	for y in range(int(t.position.y) + 2, int(t.end.y) - 1, 4):
+		var off := 0 if (y / 4) % 2 == 0 else 3
+		for x in range(int(t.position.x) + off, int(t.end.x) - 1, 6):
+			draw_rect(Rect2(x, y, 4, 1), Color("565a74"))
+	draw_rect(Rect2(t.position.x, t.position.y, 2, t.size.y), Color("363a4e"))
+	var slit := Rect2(t.get_center().x - 1, t.position.y + 12, 2, 7)
+	draw_rect(slit.grow(1), Pal.INK)
+	draw_rect(slit, Color(Color("ffb84d"), 0.8) if lit else Color("1c2236"))
+	for i in 12:
+		var half := 8.0 - i * 0.66
+		draw_rect(Rect2(round(t.get_center().x - half), t.position.y - 1 - i, round(half * 2.0), 1), Color("5a2a3a") if i % 3 else Color("7a3a4a"))
+	var top := Vector2(t.get_center().x, t.position.y - 13)
+	draw_rect(Rect2(top.x, top.y - 8, 1, 8), Color("2a2a34"))
+	var wave := round(sin(_time * 4.0) * 1.0)
+	draw_rect(Rect2(top.x + 1, top.y - 8, 5, 2), Pal.GOLD)
+	draw_rect(Rect2(top.x + 6, top.y - 7 + wave, 2, 1), Pal.GOLD)
 
 
 func _cloud(r: Rect2, goal_x: float, pushed: bool) -> void:
@@ -1161,7 +1215,54 @@ func _familiar_spark() -> void:
 	var want := level.player.position + Vector2(-14.0 * level.player.facing, -30.0 + sin(_time * 2.5) * 3.0)
 	_fam = want if _fam == Vector2.ZERO else _fam.lerp(want, 0.08)
 	var at := _fam.round()
-	Sprites.draw_char(self, "FAM", "f%d" % (int(_time * 6.0) % 4), at + Vector2(0, 8), level.player.facing < 0)
+	_owl(at, level.player.facing < 0)
+
+
+## The familiar: a little arcane owl with glowing eyes and beating wings, trailing motes
+## (it used to be a plain spark beside the hand-drawn cast).
+const OWL := [
+	"..k.....k..",
+	"..kk...kk..",
+	"..kbbbbbk..",
+	".kbwwbwwbk.",
+	".kbeLbLebk.",
+	".kbbbybbbk.",
+	".kbffbffbk.",
+	".kbfffffbk.",
+	"..kbfffbk..",
+	"...kbbbk...",
+	"....y.y....",
+]
+
+
+func _owl(at: Vector2, left: bool) -> void:
+	var cols := {"k": Pal.INK, "b": Color("3a6aa8"), "w": Color("cfe8ff"), "e": Color("38bdf8"),
+		"L": Color("ffd76a"), "y": Color("ffb84d"), "f": Color("8ab8e8")}
+	var o := at - Vector2(5, 6)
+	# Glow and motes.
+	_disc(at, 9, Color(Color("38bdf8"), 0.10 + 0.04 * sin(_time * 5.0)))
+	for i in 3:
+		var t := fmod(_time * 0.8 + i * 0.33, 1.0)
+		draw_rect(Rect2(at.x + (6.0 if left else -6.0) * t * 2.0, at.y + 4 + t * 8.0, 1, 1), Color(Color("38bdf8"), 1.0 - t))
+	var blink := fmod(_time, 3.1) < 0.12
+	for y in OWL.size():
+		var row: String = OWL[y]
+		for x in row.length():
+			var ch: String = row[x if not left else row.length() - 1 - x]
+			if ch == ".":
+				continue
+			var c: Color = cols[ch]
+			if blink and ch in ["L", "e"]:
+				c = cols["b"]
+			draw_rect(Rect2(o.x + x, o.y + y, 1, 1), c)
+	# Wings beat: up, level, down.
+	var f := int(_time * 10.0) % 4
+	var wy: float = [-2.0, 0.0, 2.0, 0.0][f]
+	for side in [-1, 1]:
+		var wx: float = at.x + side * 6.0
+		var r := Rect2(wx - (3.0 if side < 0 else 0.0), at.y - 1 + wy, 3, 4 - absf(wy) * 0.5)
+		draw_rect(r.grow(1), Pal.INK)
+		draw_rect(r, Color("5a8ac8"))
 
 
 

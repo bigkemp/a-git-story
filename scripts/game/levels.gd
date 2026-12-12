@@ -124,9 +124,8 @@ static func _trial(id: int) -> Dictionary:
 	d["base_id"] = n
 	d["dungeon"] = true
 	d["par"] = float(PAR[n - 1])
-	d["name"] = "TRIAL %d" % n
-	d["brief"] = "beat %ds, no hints" % PAR[n - 1]
-	d["goal"] = "%s IN %dS" % [d.goal, PAR[n - 1]]
+	# Keep the chapter's own name: the header already says TRIAL n ("TRIAL 1  TRIAL 1" before).
+	d["brief"] = "no narrator, no hints"
 	d["welcome"] = [["THE DUNGEON  -  Trial %d" % n, "title"], ["", "out"], ["No narrator down here, and hint only gives riddles. Lose no hearts for 3 stars.", "out"]]
 	return d
 
@@ -144,6 +143,34 @@ static func place_name(lv: int) -> String:
 	return "Chapter %d" % lv
 
 
+## Bridge plaques name the spell a step needs, not its raw id ("push_tag" read like a bug).
+## Riddle outcome steps ("synced:main") describe the result instead, so they don't give the answer.
+const STEP_LABELS := {
+	"tag": "git tag", "push_tag": "push the tag", "release": "gh release", "deploy": "deploy",
+	"rollback": "roll back", "ignore": ".gitignore", "commit_clean": "clean commit", "cherry": "cherry-pick",
+	"fix_bug": "lift the curse", "push_fix": "push the fix", "merge_fix": "merge the fix", "pr": "gh pr create",
+	"pr_merge": "gh pr merge", "push": "git push", "switch": "new branch", "clean": "all sealed",
+}
+
+
+static func step_label(step: String) -> String:
+	if STEP_LABELS.has(step):
+		return STEP_LABELS[step]
+	if step.contains(":"):
+		var kind := step.get_slice(":", 0)
+		var arg := step.get_slice(":", step.get_slice_count(":") - 1)
+		var words := {"on": "on %s", "grew": "%s grew", "same": "%s unchanged", "file": "%s back", "nofile": "no %s",
+			"uncursed": "%s uncursed", "kept": "%s kept", "synced": "%s synced", "tagat": "tag %s", "rtag": "tag %s sent",
+			"neverfile": "%s never sealed", "dirty": "%s edited", "tagtip": "tag on %s", "live": "%s live",
+			"staged": "%s staged", "tried": "%s tried", "released": "%s released", "secret": "secret %s",
+			"aiwork": "familiar at work", "aifork": "a second future", "reviewed": "reviewed", "wtgone": "room cleared",
+			"aiedit": "familiar's edit", "aiclean": "curse undone", "prfrom": "PR from %s"}
+		if words.has(kind):
+			var w: String = words[kind]
+			return w % arg if w.contains("%s") else w
+	return step.replace("_", " ")
+
+
 ## A chain of islands, one per group of steps; each group's last step bridges to the next island.
 ## groups: [[step, ...], ...]. The last island is the goal.
 static func _chain(id: int, name: String, goal: String, brief: String, groups: Array, setup: Dictionary,
@@ -151,7 +178,9 @@ static func _chain(id: int, name: String, goal: String, brief: String, groups: A
 	var islands: Array = []
 	var pieces: Array = []
 	var x := 0.0
-	var ys := [224.0, 208.0, 192.0, 208.0, 192.0, 176.0]
+	# Three skylines, so chain chapters don't all share one silhouette (never more than 16 px up).
+	var shapes := [[224.0, 208.0, 192.0, 208.0, 192.0, 176.0], [208.0, 192.0, 208.0, 224.0, 208.0, 192.0], [224.0, 224.0, 208.0, 192.0, 192.0, 176.0]]
+	var ys: Array = shapes[id % 3]
 	var steps: Array = []
 	for i in groups.size() + 1:
 		var w := 176.0 if i == 0 else (112.0 if i < groups.size() else 208.0)
@@ -163,14 +192,23 @@ static func _chain(id: int, name: String, goal: String, brief: String, groups: A
 			var gap_x := x + w
 			var c: Color = colors[i % colors.size()]
 			pieces.append({"id": "bridge%d" % i, "while": {"step": g[g.size() - 1]}, "rects": [Rect2(gap_x, y, 96, 8)],
-				"color": c, "style": "bridge", "label": str(g[g.size() - 1]).replace("_", " "), "layer": "path %d" % (i + 1)})
+				"color": c, "style": "bridge", "label": step_label(str(g[g.size() - 1])), "layer": "path %d" % (i + 1)})
 			x = gap_x + 96.0
 		else:
 			x += w
 	var last: Rect2 = islands[islands.size() - 1]
+	# Files rest on whichever island they lie over (the skyline varies by chapter).
+	var placed := {}
+	for f in docs:
+		var at: Vector2 = docs[f]
+		for r in islands:
+			if at.x >= r.position.x and at.x <= r.end.x:
+				at.y = r.position.y
+		placed[f] = at
+	docs = placed
 	return {
 		"id": id, "name": name, "goal": goal, "brief": brief, "sticky": true,
-		"world_w": x, "start": Vector2(40, 224), "github": setup.get("remote", false),
+		"world_w": x, "start": Vector2(40, ys[0]), "github": setup.get("remote", false),
 		"islands": islands, "docs": docs, "setup": setup, "pieces": pieces, "movers": [],
 		"stations": stations, "steps": steps,
 		"goal_island": islands.size() - 1, "goal_x": last.position.x + 100.0, "goal_kind": "vault", "vault_label": vault,

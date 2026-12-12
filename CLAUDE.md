@@ -180,3 +180,15 @@ portrait**, so check every UI change in both desktop and portrait.
   phones; narrator on phones = solid slate + proportional letters (`PixelFont.width_p/draw_p`, `hud._wrap_px`);
   portrait camera holds the ground lower (`level._cam_lift` -36 with the terminal away). Capture -21 = chapter starts
   + walking to the ch7/ch2 posts.
+- v0.95 audit fixes (P: "fix all" after the v0.93 audit): `git_repo` keeps `tracking` (origin/* as last fetched:
+  behind/diverged status, real fetch), `deleted_tips`, `git rm --cached`, globs, real diff counts, `id_salt`. `level`:
+  outcome checks at the goal (`_broken_outcome`: a cursed/old deploy etc. can't win), `_recovery_hint` for known
+  traps, `_guard` stops deleting a branch with a pending merge, safety net opens any post once all steps are done,
+  auto-hint at 2 and 5 errors, stars by hearts lost (time counts nowhere, trials too). Capture -22 replays 12 exploit
+  scenarios ("exploits failing: 0"). Terminal chips: `terminal.solve_lines` (def.solution, not in riddles) give the
+  next word first, `GIT_SUBS` + gh subcommands; output stays 1.5 s. Friends wait at a lift's foot
+  (`level.riding_mover`), lift plaques hang under the deck, pennants flip at the view edge. `Levels.place_name`,
+  `step_label`, 3 chain skylines (`shapes[id % 3]`), `TitleScreen.lock_text`, NEXT checks unlocks. Sfx keeps
+  sound/voice/buzz in Save flags. Party: host away grace (web 'aw' flag, 30 s), no RESTART for co-op followers.
+  Familiar = code-drawn owl (`decor._owl`), halls/vault/realm goals are stone with a turret, git panel extras row
+  (tags, LIVE, STAGING, ROOMS). No narrator text changed (no new clips needed).

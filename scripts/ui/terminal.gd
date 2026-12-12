@@ -73,7 +73,8 @@ func panel_height() -> int:
 		var vh := size.y if size.y > 100.0 else get_viewport_rect().size.y
 		if docked:
 			return int(vh - Layout.game_h(vh))
-		return maxi(TOUCH_PANEL_H, int(vh * 0.78))
+		# Landscape phones: about 60% so the wizard and the post stay in sight above it.
+		return maxi(TOUCH_PANEL_H, int(vh * 0.6))
 	return PANEL_H
 
 
