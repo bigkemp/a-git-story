@@ -23,7 +23,28 @@ var _plates: Array = []
 var _plate_layer: Node2D
 
 
+## Where the panel helpers draw: this node, or (phones) the pinned-HUD layer above every world piece,
+## so lift ropes and rafts never cross the git panel.
+var _ci: CanvasItem = self
+var _hud_layer: Node2D
+
+
+func _draw_hud_layer() -> void:
+	if level == null or level.repo == null:
+		return
+	_ci = _hud_layer
+	var def := level.def
+	if def.has("url_sign"):
+		_url_chip(GitRepo.REMOTE_URL)
+	_repo_chain(def.repo_chain, level.repo.commits.size(), Pal.ORANGE, "LOCAL" if level.repo.branches.size() <= 1 else level.repo.head)
+	_ci = self
+
+
 func _ready() -> void:
+	_hud_layer = Node2D.new()
+	_hud_layer.z_index = 40
+	_hud_layer.draw.connect(_draw_hud_layer)
+	add_child(_hud_layer)
 	_plate_layer = Node2D.new()
 	_plate_layer.z_index = 2
 	_plate_layer.draw.connect(_draw_plates)
@@ -114,7 +135,10 @@ func _draw() -> void:
 		draw_rect(Rect2(p + Vector2(0, 12), Vector2(1, 1)), Color("0d0a14"))
 		PixelFont.draw_centered(self, p.x, p.y, text, Pal.GREEN)
 	_station_marker()
-	_repo_chain(def.repo_chain, repo.commits.size(), Pal.ORANGE, "LOCAL" if repo.branches.size() <= 1 else repo.head)
+	if Layout.portrait:
+		_hud_layer.queue_redraw()
+	else:
+		_repo_chain(def.repo_chain, repo.commits.size(), Pal.ORANGE, "LOCAL" if repo.branches.size() <= 1 else repo.head)
 	if def.goal_kind == "cloud":
 		_cloud(def.cloud, def.goal_x, repo.is_pushed())
 	else:
@@ -360,8 +384,7 @@ func _sign(at: Vector2, text: String) -> void:
 func _url_sign(at: Vector2) -> void:
 	var url := GitRepo.REMOTE_URL
 	if Layout.portrait:
-		_url_chip(url)
-		return
+		return   # the pinned-HUD layer draws the one-line chip
 	# On an upright phone the address is wider than the view: it hangs on two lines.
 	var rows: Array = [url]
 	if Layout.portrait and url.contains(".com/"):
@@ -408,11 +431,11 @@ func _url_chip(url: String) -> void:
 	var w := 12.0 + PixelFont.width_p(tag) + 6.0 + PixelFont.width_p(url)
 	var top := (_panel_screen.end.y + 4.0) if _panel_screen.size.x > 0.0 else 50.0
 	var r := Rect2(4, round(top), w, 13)
-	draw_set_transform_matrix(get_global_transform().affine_inverse() * get_viewport().get_canvas_transform().affine_inverse())
+	_ci.draw_set_transform_matrix(get_global_transform().affine_inverse() * get_viewport().get_canvas_transform().affine_inverse())
 	_slate(r)
-	PixelFont.draw_p(self, r.position + Vector2(6, 3), tag, Pal.LILAC)
-	PixelFont.draw_p(self, r.position + Vector2(12 + PixelFont.width_p(tag), 3), url, Pal.WHITE)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+	PixelFont.draw_p(_ci, r.position + Vector2(6, 3), tag, Pal.LILAC)
+	PixelFont.draw_p(_ci, r.position + Vector2(12 + PixelFont.width_p(tag), 3), url, Pal.WHITE)
+	_ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## When a post needs more than one spell, a row of rune pips over the stone shows how many and which
@@ -608,15 +631,15 @@ func _station_marker() -> void:
 ## A framed slate panel with a copper border and corner studs, shared by the world's git boards.
 func _slate(r: Rect2) -> void:
 	r.position = r.position.round()
-	draw_rect(Rect2(r.position + Vector2(1, 2), r.size), Color(Pal.INK, 0.6))
-	draw_rect(r.grow(1), Color("0d0a14"))
-	draw_rect(r, Color("1c1830", 0.9))
-	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color("c9a25a"))
-	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Color("6a4a2a"))
-	draw_rect(Rect2(r.position.x, r.position.y + 1, 1, r.size.y - 2), Color("8a6a3a"))
-	draw_rect(Rect2(r.end.x - 1, r.position.y + 1, 1, r.size.y - 2), Color("6a4a2a"))
+	_ci.draw_rect(Rect2(r.position + Vector2(1, 2), r.size), Color(Pal.INK, 0.6))
+	_ci.draw_rect(r.grow(1), Color("0d0a14"))
+	_ci.draw_rect(r, Color("1c1830", 0.9))
+	_ci.draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color("c9a25a"))
+	_ci.draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Color("6a4a2a"))
+	_ci.draw_rect(Rect2(r.position.x, r.position.y + 1, 1, r.size.y - 2), Color("8a6a3a"))
+	_ci.draw_rect(Rect2(r.end.x - 1, r.position.y + 1, 1, r.size.y - 2), Color("6a4a2a"))
 	for c in [r.position, Vector2(r.end.x - 2, r.position.y), Vector2(r.position.x, r.end.y - 2), r.end - Vector2(2, 2)]:
-		draw_rect(Rect2(c, Vector2(2, 2)), Color("e0b15a"))
+		_ci.draw_rect(Rect2(c, Vector2(2, 2)), Color("e0b15a"))
 
 
 ## The branch board sits right next to the commit chain in some chapters: then both share one panel.
@@ -632,6 +655,8 @@ func _graph_joined() -> bool:
 var _panel_top := 0.0
 ## Where the pinned phone panel was drawn on screen last frame (so the GitHub sign can dodge it).
 var _panel_screen := Rect2()
+## Desktop: where the world git panel was drawn last frame (bubbles keep off it).
+var _panel_world := Rect2()
 
 
 func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
@@ -668,7 +693,7 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 	if not Layout.portrait and level.terminal.is_open:
 		# Desktop with the scroll open: the world shrinks to a strip and the panel would sit on the
 		# hero. The scroll's own header and the status panel say the same, so it steps aside.
-		draw_set_transform_matrix(Transform2D.IDENTITY)
+		_ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 		return
 	if not Layout.portrait:
 		# Desktop: when the camera drops (the terminal opens) the panel slid up under the hearts and
@@ -681,6 +706,7 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 			panel.position.y = maxf(panel.position.y, round(vtop))
 			if panel.position.x < vl and panel.end.x > vl + panel.size.x * 0.5:
 				panel.position.x = round(vl)
+	_panel_world = panel if not Layout.portrait else Rect2()
 	if Layout.portrait:
 		# On an upright phone the panel is pinned to the screen, top left under the narrator's lines
 		# (two or three, with the quest pill), at the screen's own pixel size: it never slides half
@@ -689,9 +715,9 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 		_panel_top = want if _panel_top == 0.0 or want > _panel_top else lerpf(_panel_top, want, 0.05)
 		panel.position = Vector2(4, round(_panel_top))
 		_panel_screen = panel
-		draw_set_transform_matrix(get_global_transform().affine_inverse() * get_viewport().get_canvas_transform().affine_inverse())
+		_ci.draw_set_transform_matrix(get_global_transform().affine_inverse() * get_viewport().get_canvas_transform().affine_inverse())
 	_slate(panel)
-	PixelFont.draw(self, panel.position + Vector2(5, 3), label, line_col)
+	PixelFont.draw(_ci, panel.position + Vector2(5, 3), label, line_col)
 	var dirty := false
 	for f in repo.files:
 		if str(repo.files[f]) != "committed":
@@ -703,14 +729,14 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 		if stacked:
 			p = Vector2(panel.position.x + PixelFont.width(label) + 13 + i * 12, panel.position.y + 7)
 			if i < 2:
-				draw_rect(Rect2(p.x + 3, p.y, 9, 1), line_col if i + 1 < count else Color(line_col, 0.25))
+				_ci.draw_rect(Rect2(p.x + 3, p.y, 9, 1), line_col if i + 1 < count else Color(line_col, 0.25))
 		elif i < 2:
-			draw_rect(Rect2(p.x - 0.0, p.y + 3, 1, 9), line_col if i + 1 < count else Color(line_col, 0.25))
+			_ci.draw_rect(Rect2(p.x - 0.0, p.y + 3, 1, 9), line_col if i + 1 < count else Color(line_col, 0.25))
 		_disc(p, 4, Color("0d0a14"))
 		if i < count:
 			_disc(p, 3, line_col.darkened(0.25))
 			_disc(p, 2, line_col)
-			draw_rect(Rect2(p.x - 1, p.y - 2, 1, 1), Color(1, 1, 1, 0.7))
+			_ci.draw_rect(Rect2(p.x - 1, p.y - 2, 1, 1), Color(1, 1, 1, 0.7))
 		else:
 			_disc(p, 3, Color("3a3456"))
 			_disc(p, 2, Color("1c1830"))
@@ -719,9 +745,9 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 			var b := Rect2(p.x + 7, p.y - 4, PixelFont.width("HEAD") + 4, 9)
 			if stacked:
 				b.position.x = panel.position.x + PixelFont.width(label) + 13 + 2 * 12 + 7
-			draw_rect(b.grow(1), Color(Color("38bdf8"), 0.25 + 0.2 * pulse))
-			draw_rect(b, Color("0e3a52"))
-			PixelFont.draw(self, b.position + Vector2(2, 1), "HEAD", Color("bdeeff"))
+			_ci.draw_rect(b.grow(1), Color(Color("38bdf8"), 0.25 + 0.2 * pulse))
+			_ci.draw_rect(b, Color("0e3a52"))
+			PixelFont.draw(_ci, b.position + Vector2(2, 1), "HEAD", Color("bdeeff"))
 			if dirty:
 				_disc(Vector2(b.end.x + 4, p.y), 2, Color("ffb84d"))
 	if not names.is_empty():
@@ -730,23 +756,23 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 		if stacked:
 			lx = panel.position.x + 5
 			ly = panel.position.y + 17
-			draw_rect(Rect2(panel.position.x + 3, ly - 3, panel.size.x - 6, 1), Color("3a3456"))
+			_ci.draw_rect(Rect2(panel.position.x + 3, ly - 3, panel.size.x - 6, 1), Color("3a3456"))
 		else:
-			draw_rect(Rect2(lx - 4, panel.position.y + 3, 1, panel.size.y - 6), Color("3a3456"))
-		PixelFont.draw(self, Vector2(lx, ly), "BRANCHES", Pal.DUSK)
+			_ci.draw_rect(Rect2(lx - 4, panel.position.y + 3, 1, panel.size.y - 6), Color("3a3456"))
+		PixelFont.draw(_ci, Vector2(lx, ly), "BRANCHES", Pal.DUSK)
 		var y := ly + 10
 		for n in names:
 			var cur: bool = n == repo.head
 			var nc := (Color("4ade80") if str(n) == GitRepo.BRANCH else Color("ffb84d")) if cur else Pal.PAPER_SHADE
-			PixelFont.draw(self, Vector2(lx, y), ("* " if cur else "  ") + str(n), nc)
+			PixelFont.draw(_ci, Vector2(lx, y), ("* " if cur else "  ") + str(n), nc)
 			y += 9
 		if repo.merging():
-			PixelFont.draw(self, Vector2(lx, y), "MERGING", Pal.RED)
+			PixelFont.draw(_ci, Vector2(lx, y), "MERGING", Pal.RED)
 	if extra != "":
 		var ey := panel.end.y - 10.0
-		draw_rect(Rect2(panel.position.x + 3, ey - 2, panel.size.x - 6, 1), Color("3a3456"))
-		PixelFont.draw(self, Vector2(panel.position.x + 5, ey), extra, Color("ffd76a"))
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+		_ci.draw_rect(Rect2(panel.position.x + 3, ey - 2, panel.size.x - 6, 1), Color("3a3456"))
+		PixelFont.draw(_ci, Vector2(panel.position.x + 5, ey), extra, Color("ffd76a"))
+	_ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 func _repo_extras(repo: GitRepo) -> String:
@@ -1172,7 +1198,7 @@ func _branch_cloud(r: Rect2) -> void:
 func _disc(center: Vector2, rad: int, c: Color) -> void:
 	for dy in range(-rad, rad + 1):
 		var half := int(sqrt(float(rad * rad - dy * dy)))
-		draw_rect(Rect2(center.x - half, center.y + dy, half * 2 + 1, 1), c)
+		_ci.draw_rect(Rect2(center.x - half, center.y + dy, half * 2 + 1, 1), c)
 
 
 ## What Mira and Sam say when you walk up to them, by chapter, then generic lines.
@@ -1255,6 +1281,8 @@ func _say_line(name: String, x: float, bottom: float) -> void:
 		var inv2 := get_viewport().get_canvas_transform().affine_inverse()
 		var pr2 := Rect2(inv2 * _panel_screen.position, Vector2.ZERO).expand(inv2 * _panel_screen.end)
 		lifted_ok = not (box.intersects(pr2) or box.position.y < pr2.position.y)
+	if lifted_ok and _panel_world.size.x > 0.0 and box.grow(2).intersects(_panel_world):
+		lifted_ok = false
 	if not lifted_ok:
 		box = low
 	x = clampf(x, box.position.x + 3.0, box.end.x - 4.0)
