@@ -29,6 +29,8 @@ var ghost_label := ""
 var chained := false
 var ghost_color := Color(0, 0, 0, 0)
 var conflict := false
+## The hero, so a plaque over the deck can step out from behind them.
+var hero: Node2D
 
 
 func setup(piece_rects: Array[Rect2], piece_color: Color, piece_style: String = "bridge") -> void:
@@ -164,6 +166,16 @@ func _draw() -> void:
 			else:
 				# Wider than the close-up view: at least its first words stay readable.
 				pos.x = round(view.position.x + 7.0)
+		if not chained and style != "steps" and is_instance_valid(hero):
+			# The hero standing on the deck hid the words: the plaque rises over their head instead.
+			var hp: Vector2 = get_global_transform().affine_inverse() * hero.global_position
+			var hr := Rect2(hp.x - 9.0, hp.y - 34.0, 18.0, 34.0)
+			if hr.intersects(Rect2(pos.x - 7.0, pos.y - 3.0, w + 14.0, 13.0)):
+				var lift := 16.0
+				var lv := hero.get_parent()
+				if lv != null and lv.has_method("show_terminal_prompt") and lv.show_terminal_prompt():
+					lift += 22.0   # and over the TAP >_ slate floating above the hero
+				pos.y = minf(pos.y, round(hr.position.y - lift))
 		var k2 := clampf((_time - _build_start - 0.3) / 0.3, 0.0, 1.0)
 		if chained and k2 > 0.0:
 			_draw_chains(k2)

@@ -89,23 +89,40 @@ func _draw() -> void:
 	var along := (box.size.y - 40.0) if down else (box.size.x - 90.0)
 	var step := clampf(along / maxf(1.0, n - 1), 8.0, 44.0 if down else 80.0)
 	var across := 22.0
-	var origin := box.position + (Vector2(34, 24) if down else Vector2(40, 64))
-	if not down:
-		# Centre a short history in the frame.
+	var origin := box.position + (Vector2(26, 24) if down else Vector2(40, 64))
+	# Centre a short history in the space above the legend.
+	var free_top := box.position.y + (24.0 if down else 30.0)
+	var free_bot := box.end.y - 44.0
+	if down:
+		origin.y = maxf(origin.y, round((free_top + free_bot) * 0.5 - step * (n - 1) * 0.5))
+	else:
 		origin.x = maxf(origin.x, box.get_center().x - step * (n - 1) * 0.5)
+		origin.y = maxf(free_top + 20.0, round((free_top + free_bot) * 0.5 - across * (lanes_n - 1) * 0.5))
 	var pos := {}
 	for i in n:
 		var c: int = ids[i]
 		var a := i * step
 		var b: float = lane[c] * across
 		pos[c] = origin + (Vector2(b, a) if down else Vector2(a, b))
+	_lanes_right = origin.x + (lanes_n - 1) * across
 	# Lines from each page to its parents.
 	for c in ids:
 		for p in repo.commit_parents(c):
 			if pos.has(p):
-				var col: Color = _lane_col(lane[c])
-				draw_line(pos[p], pos[c], MAP_INK, 4.0)
-				draw_line(pos[p], pos[c], col, 2.0)
+				var col: Color = _lane_col(maxi(lane[c], lane[p]))
+				# Bend into the other lane over half a step, then run straight along it.
+				var pts := PackedVector2Array([pos[p]])
+				if lane[c] != lane[p]:
+					var h := minf(step * 0.5, 14.0)
+					var a: Vector2 = pos[p]
+					var b: Vector2 = pos[c]
+					if lane[c] > lane[p]:
+						pts.append(Vector2(b.x, a.y + h) if down else Vector2(a.x + h, b.y))
+					else:
+						pts.append(Vector2(a.x, b.y - h) if down else Vector2(b.x - h, a.y))
+				pts.append(pos[c])
+				draw_polyline(pts, MAP_INK, 4.0)
+				draw_polyline(pts, col, 2.0)
 	# The pages themselves; the newest pulses gently.
 	var head_tip := repo.tip(repo.head)
 	for c in ids:
@@ -125,6 +142,7 @@ func _draw() -> void:
 			PixelFont.draw_centered(self, at.x, at.y + 8, msg, MAP_INK)
 	# Labels: branch tips, origin copies, tags.
 	var stacks := {}
+	_label_x = {}
 	for b in repo.branches:
 		var c := repo.tip(b)
 		if pos.has(c):
@@ -138,15 +156,35 @@ func _draw() -> void:
 		var c: int = repo.tags[t]
 		if pos.has(c):
 			_label(pos[c], t, Pal.GOLD, stacks, c, down)
+	# Upright phones: each page's message on its row, right of its labels.
+	if down:
+		var lx := origin.x + (lanes_n - 1) * across
+		for c in ids:
+			var at: Vector2 = pos[c]
+			var x: float = maxf(lx + 9.0, _label_x.get(c, 0.0) + 6.0) if _label_x.has(c) else lx + 9.0
+			var room := int((box.end.x - 8.0 - x) / PixelFont.ADVANCE)
+			var msg := repo.commit_msg(c)
+			if room >= 4 and msg != "":
+				if msg.length() > room:
+					msg = msg.substr(0, room - 1) + "."
+				PixelFont.draw(self, Vector2(x, at.y - 4), msg, MAP_INK)
 	_legend(box)
+
+
+var _label_x := {}
+var _lanes_right := 0.0
 
 
 func _label(at: Vector2, text: String, col: Color, stacks: Dictionary, c: int, down: bool) -> void:
 	var k: int = stacks.get(c, 0)
 	stacks[c] = k + 1
 	var p := at + (Vector2(9, -4 + k * 9) if down else Vector2(-PixelFont.width(text) * 0.5, -16 - k * 9))
+	if down:
+		p.x = maxf(p.x, _lanes_right + 9.0)
 	draw_rect(Rect2(p - Vector2(2, 1), Vector2(PixelFont.width(text) + 4, 9)), Color(Pal.INK, 0.85))
 	PixelFont.draw(self, p, text, col)
+	if k == 0:
+		_label_x[c] = p.x + PixelFont.width(text) + 2
 
 
 func _legend(box: Rect2) -> void:

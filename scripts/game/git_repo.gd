@@ -2495,7 +2495,7 @@ func _claude(args: Array) -> bool:
 	_say("Created worktree at %s on branch %s" % [path, br], "out")
 	var task: Dictionary = ai_tasks.get(name, {})
 	if task.is_empty():
-		_say("> The familiar waits in its room. (No quest for '%s' in this level.)" % name, "hint")
+		_say("> The familiar waits in its room. (No quest for '%s' in this chapter.)" % name, "hint")
 	else:
 		var tree := _tree_of(tip(br)).duplicate()
 		for f in task.files:

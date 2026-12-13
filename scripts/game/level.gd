@@ -182,6 +182,8 @@ func _ready() -> void:
 	player.position = def.start
 	_checkpoint = def.start
 	add_child(player)
+	for pc in pieces.values():
+		pc.hero = player
 	player.landed.connect(_on_landed)
 	player.hard_landed.connect(func():
 		_shake = maxf(_shake, 0.12)
@@ -885,7 +887,7 @@ func _on_command(line: String) -> void:
 		_shake = 0.15
 		return
 	if sub == "commit" and words[0] == "git" and def.has("commit_off") and repo.head == def.commit_off and not repo.merging():
-		terminal.print_line("hint: you're on %s. In this level, new work goes on its own branch." % repo.head, "hint")
+		terminal.print_line("hint: you're on %s. In this chapter, new work goes on its own branch." % repo.head, "hint")
 		terminal.print_line("hint: make one and move onto it first: git switch -c <name>", "hint")
 		Sfx.play("error")
 		return

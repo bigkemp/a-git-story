@@ -212,7 +212,9 @@ static func _chain(id: int, name: String, goal: String, brief: String, groups: A
 		"islands": islands, "docs": docs, "setup": setup, "pieces": pieces, "movers": [],
 		"stations": stations, "steps": steps,
 		"goal_island": islands.size() - 1, "goal_x": last.position.x + 100.0, "goal_kind": "vault", "vault_label": vault,
-		"repo_chain": Vector2(last.position.x + 20.0, last.position.y - 60.0),
+		# One compact row ending just short of the house (beside the goal, the tall panel sat on
+		# the house's roof and sign); it reaches back over the last gap.
+		"repo_chain": Vector2(last.position.x + 34.0, last.position.y - 66.0), "compact_panel": true,
 		"chips": chips + ["status", "log", "hint"],
 		"blocked": {},
 		"welcome": [["A GIT STORY  -  %s" % place_name(id), "title"], ["Goal: " + goal, "out"], ["", "out"]],
@@ -567,12 +569,12 @@ static func _first_commit() -> Dictionary:
 		"goal_island": 3, "goal_x": 760.0, "goal_kind": "vault",
 		"repo_chain": Vector2(668, 170),
 		"blocked": {
-			"remote": "hint: no GitHub in this level. Everything stays on your computer for now.",
-			"push": "hint: no GitHub in this level. Pushing comes in level 2.",
-			"clone": "hint: no GitHub in this level. Start a repository here with git init.",
+			"remote": "hint: no GitHub in this chapter. Everything stays on your computer for now.",
+			"push": "hint: no GitHub in this chapter. Pushing comes in chapter 2.",
+			"clone": "hint: no GitHub in this chapter. Start a repository here with git init.",
 		}.merged(NO_BRANCHES),
 		"welcome": [
-			["A GIT STORY  -  Level 1: First Commit", "title"],
+			["A GIT STORY  -  Chapter 1: First Commit", "title"],
 			["", "out"],
 			["Your project ~/hello-world has two files: README.md and app.js.", "out"],
 			["Goal: save them in a commit, a snapshot git keeps for you.", "out"],
@@ -606,7 +608,7 @@ static func _first_push() -> Dictionary:
 			"clone": "hint: your repository is already here. Connect it to GitHub with git remote add.",
 		}.merged(NO_BRANCHES),
 		"welcome": [
-			["A GIT STORY  -  Level 2: First Push", "title"],
+			["A GIT STORY  -  Chapter 2: First Push", "title"],
 			["", "out"],
 			["~/hello-world is a git repository with one commit.", "out"],
 			["On GitHub you made an empty repository. Its address is:", "out"],
@@ -641,10 +643,10 @@ static func _clone_it() -> Dictionary:
 		"goal_island": -1, "goal_x": 1060.0, "goal_kind": "cloud",
 		"repo_chain": Vector2(864, 170),
 		"blocked": {
-			"init": "hint: this level starts from GitHub. Copy the repo down with git clone <url>.",
+			"init": "hint: this chapter starts from GitHub. Copy the repo down with git clone <url>.",
 		}.merged(NO_BRANCHES),
 		"welcome": [
-			["A GIT STORY  -  Level 3: Clone It", "title"],
+			["A GIT STORY  -  Chapter 3: Clone It", "title"],
 			["", "out"],
 			["This time, start from GitHub. Your repository is at:", "out"],
 			["    " + URL, "ok"],
@@ -723,12 +725,12 @@ static func _merge() -> Dictionary:
 		"branch_board": Vector2(8, 100),
 		"chips": ["git", "merge", "ladder", "bridge", "switch", "main", "branch", "log", "--oneline", "status", "hint"],
 		"blocked": {
-			"remote": "hint: no GitHub in this level.",
-			"push": "hint: no GitHub in this level.",
+			"remote": "hint: no GitHub in this chapter.",
+			"push": "hint: no GitHub in this chapter.",
 			"clone": "hint: your repository is already here.",
 		},
 		"welcome": [
-			["A GIT STORY  -  Level 5: Merge", "title"],
+			["A GIT STORY  -  Chapter 5: Merge", "title"],
 			["", "out"],
 			["Mira and Sam each came back from a side quest: branches 'ladder' and 'bridge'.", "out"],
 			["You only see a branch's work while you're on it. Try git switch ladder.", "out"],
@@ -763,12 +765,12 @@ static func _conflict() -> Dictionary:
 		"branch_board": Vector2(60, 60),
 		"chips": ["git", "merge", "raise-bridge", "cat", "bridge.js", "checkout", "--ours", "--theirs", "add", "commit", "status", "--abort", "hint"],
 		"blocked": {
-			"remote": "hint: no GitHub in this level.",
-			"push": "hint: no GitHub in this level.",
+			"remote": "hint: no GitHub in this chapter.",
+			"push": "hint: no GitHub in this chapter.",
 			"clone": "hint: your repository is already here.",
 		},
 		"welcome": [
-			["A GIT STORY  -  Level 6: Conflict", "title"],
+			["A GIT STORY  -  Chapter 6: Conflict", "title"],
 			["", "out"],
 			["bridge.js sets the bridge's height. On main someone lowered it to 1;", "out"],
 			["on the branch 'raise-bridge' someone raised it to 4.", "out"],
@@ -812,7 +814,7 @@ static func _pull_request() -> Dictionary:
 			"init": "hint: your clone is already here.",
 		},
 		"welcome": [
-			["A GIT STORY  -  Level 7: Pull Request", "title"],
+			["A GIT STORY  -  Chapter 7: Pull Request", "title"],
 			["", "out"],
 			["You fixed a typo in app.js (git diff shows it). On your team, main on", "out"],
 			["GitHub is protected: nobody pushes to it directly.", "out"],
@@ -823,10 +825,10 @@ static func _pull_request() -> Dictionary:
 
 
 const NO_GITHUB := {
-	"remote": "hint: no GitHub in this level.",
-	"push": "hint: no GitHub in this level.",
+	"remote": "hint: no GitHub in this chapter.",
+	"push": "hint: no GitHub in this chapter.",
 	"clone": "hint: your repository is already here.",
-	"pull": "hint: no GitHub in this level.",
+	"pull": "hint: no GitHub in this chapter.",
 }
 
 
@@ -855,7 +857,7 @@ static func _undo() -> Dictionary:
 			"commit": "hint: no commit needed here: just undo the two mistakes (see git status).",
 		}),
 		"welcome": [
-			["A GIT STORY  -  Level 8: Undo", "title"],
+			["A GIT STORY  -  Chapter 8: Undo", "title"],
 			["", "out"],
 			["You were trying things in bridge.js and broke the bridge.", "out"],
 			["And you staged passwords.txt by accident. A secret must never get committed!", "out"],
@@ -890,7 +892,7 @@ static func _rollback() -> Dictionary:
 		"chips": ["git", "log", "--oneline", "revert", "HEAD", "reset", "--hard", "push", "status", "hint"],
 		"blocked": {"clone": "hint: your clone is already here.", "init": "hint: your clone is already here."},
 		"welcome": [
-			["A GIT STORY  -  Level 9: Rollback", "title"],
+			["A GIT STORY  -  Chapter 9: Rollback", "title"],
 			["", "out"],
 			["Yesterday someone pushed 'make the bridge faster'. It broke the bridge,", "out"],
 			["and the whole team already has that commit.", "out"],
@@ -923,7 +925,7 @@ static func _time_travel() -> Dictionary:
 		"chips": ["git", "log", "--oneline", "reset", "--hard", "HEAD~1", "HEAD~2", "status", "hint"],
 		"blocked": NO_GITHUB,
 		"welcome": [
-			["A GIT STORY  -  Level 10: Time Travel", "title"],
+			["A GIT STORY  -  Chapter 10: Time Travel", "title"],
 			["", "out"],
 			["Your last two commits were experiments, and the bridge got worse.", "out"],
 			["You never pushed them, so nobody else has them.", "out"],
@@ -960,7 +962,7 @@ static func _behind() -> Dictionary:
 		"blocked": {"clone": "hint: your clone is already here.", "init": "hint: your clone is already here.",
 			"reset": "hint: no need to turn back time: your page is good. GitHub just has a newer one: bring it in with git pull."},
 		"welcome": [
-			["A GIT STORY  -  Level 11: Behind", "title"],
+			["A GIT STORY  -  Chapter 11: Behind", "title"],
 			["", "out"],
 			["You committed a bridge. Meanwhile Mira pushed a ladder to GitHub.", "out"],
 			["Your clone doesn't have her commit yet.", "out"],
@@ -999,7 +1001,7 @@ static func _stash() -> Dictionary:
 		"chips": ["git", "stash", "pop", "list", "switch", "ladder", "main", "status", "hint"],
 		"blocked": NO_GITHUB,
 		"welcome": [
-			["A GIT STORY  -  Level 12: Stash", "title"],
+			["A GIT STORY  -  Chapter 12: Stash", "title"],
 			["", "out"],
 			["You're halfway through an edit to config.js, not ready to commit.", "out"],
 			["The ladder you need is on the 'ladder' branch, but git won't switch while", "out"],
