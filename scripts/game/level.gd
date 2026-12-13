@@ -885,7 +885,7 @@ func _on_command(line: String) -> void:
 		_shake = 0.15
 		return
 	if sub == "commit" and words[0] == "git" and def.has("commit_off") and repo.head == def.commit_off and not repo.merging():
-		terminal.print_line("hint: you're on %s. In this level, new work goes on its own branch." % repo.head, "hint")
+		terminal.print_line("hint: you're on %s. In this chapter, new work goes on its own branch." % repo.head, "hint")
 		terminal.print_line("hint: make one and move onto it first: git switch -c <name>", "hint")
 		Sfx.play("error")
 		return

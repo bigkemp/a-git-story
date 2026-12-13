@@ -226,6 +226,13 @@ func _draw() -> void:
 	var vp: Vector2 = g.vp
 	draw_rect(Rect2(Vector2.ZERO, vp), Color(Pal.INK, minf(_time * 2.0, 0.78)))
 	var panel: Rect2 = g.panel
+	if Layout.portrait:
+		# Phones: the Chronicler's verdict floats up here, and the dimmed narrator line under it
+		# said the same words, so the two read as one crossed-out sentence. Darken that band.
+		var band := Rect2(0, 0, vp.x, maxf(0.0, panel.position.y - 16.0))
+		draw_rect(band, Color(Pal.INK, minf(_time * 2.0, 1.0) * 0.8))
+		for i in 6:
+			draw_rect(Rect2(0, band.end.y + i * 2, vp.x, 2), Color(Pal.INK, minf(_time * 2.0, 1.0) * 0.8 * (1.0 - (i + 1) / 7.0)))
 	var cx: float = round(panel.position.x + panel.size.x * 0.5)
 	# A leather-bound tome: dark cover, gold trim and corner studs.
 	draw_rect(Rect2(panel.position + Vector2(0, 5), panel.size), Color(Pal.INK, 0.8))

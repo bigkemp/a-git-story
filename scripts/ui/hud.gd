@@ -209,17 +209,6 @@ func _draw() -> void:
 		PixelFont.draw_centered(self, w * 0.5, size.y * 0.36, "<< REWINDING", Pal.WHITE, 2, Pal.INK)
 	if _toast_t > 0.0:
 		_draw_toast(w)
-	if Net.party_on():
-		# The party badge: how many wizards are travelling together.
-		var here := 1
-		for p in Net.players.values():
-			if int(p.get("level", -1)) == level_id:
-				here += 1
-		var label := "%s  PARTY %d  HERE %d" % ["CO-OP" if Net.coop() else "RACE", Net.count(), here]
-		var bw := PixelFont.width(label) + 8
-		var by := size.y - (40.0 if touch_mode else 24.0)
-		draw_rect(Rect2(4, by, bw, 11), Color(Pal.INK, 0.75))
-		PixelFont.draw(self, Vector2(8, by + 2), label, Pal.LILAC)
 
 
 const SAY_CPS := 38.0
@@ -442,6 +431,19 @@ func _draw_goal() -> void:
 			PixelFont.draw(self, Vector2(x, y + 5) + o, sp, Color(Pal.INK, 0.9))
 		PixelFont.draw(self, Vector2(x, y + 5), sp, c)
 		_goal_bottom = maxf(_goal_bottom, y + 15.0)
+	if Net.party_on():
+		# The party badge, in the top bar beside the hearts (down by the key hints it sat on them):
+		# the mode, and how many of the party are in this chapter.
+		var here := 1
+		for p in Net.players.values():
+			if int(p.get("level", -1)) == level_id:
+				here += 1
+		var label := "%s %d/%d HERE" % ["CO-OP" if Net.coop() else "RACE", here, Net.count()]
+		if budget > 0:
+			x += PixelFont.width("SPELLS 00/00") + 6.0
+		var chip := Rect2(x, y + 2, PixelFont.width(label) + 8, 11)
+		_panel(chip)
+		PixelFont.draw(self, chip.position + Vector2(4, 2), label, Pal.LILAC)
 	if ghosts != null and ghosts.strip_height() > 0.0:
 		var sw := size.x - 8.0 if Layout.portrait else 200.0
 		ghosts.draw_strip(self, _goal_bottom + 2.0, sw)
