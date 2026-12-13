@@ -198,13 +198,14 @@ func _draw() -> void:
 		PixelFont.draw_centered(self, w * 0.5, by, bt, Color(Pal.YELLOW, blame), bs, Color(Pal.INK, blame))
 	if countdown > 0.0:
 		var n := str(int(ceil(countdown)))
+		var cy := size.y * 0.36
 		var sub := "THE RACE GOES ON." if w < 300 else "BLAME FELL ON YOU. THE RACE GOES ON."
 		var pw := maxf(sub.length() * 6.0, 120.0) + 16.0
-		var plate := Rect2(round(w * 0.5 - pw * 0.5), round(size.y * 0.36) - 6, pw, 40)
+		var plate := Rect2(round(w * 0.5 - pw * 0.5), round(cy) - 6, pw, 40)
 		draw_rect(plate, Color(Pal.INK, 0.82))
 		draw_rect(plate, Color(Pal.GREEN, 0.5), false, 1.0)
-		PixelFont.draw_centered(self, w * 0.5, size.y * 0.36, "BACK IN " + n, Pal.GREEN, 2, Pal.INK)
-		PixelFont.draw_centered(self, w * 0.5, size.y * 0.36 + 22, sub, Pal.PAPER, 1, Pal.INK)
+		PixelFont.draw_centered(self, w * 0.5, cy, "BACK IN " + n, Pal.GREEN, 2, Pal.INK)
+		PixelFont.draw_centered(self, w * 0.5, cy + 22, sub, Pal.PAPER, 1, Pal.INK)
 	if rewinding:
 		PixelFont.draw_centered(self, w * 0.5, size.y * 0.36, "<< REWINDING", Pal.WHITE, 2, Pal.INK)
 	if _toast_t > 0.0:

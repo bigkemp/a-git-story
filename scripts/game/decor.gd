@@ -30,7 +30,7 @@ var _hud_layer: Node2D
 
 
 func _draw_hud_layer() -> void:
-	if level == null or level.repo == null:
+	if level == null or level.repo == null or not Layout.portrait:
 		return
 	_ci = _hud_layer
 	var def := level.def
