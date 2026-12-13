@@ -649,7 +649,7 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 	var h := maxf(14.0 + 3 * 13.0, 14.0 + rows * 9.0)
 	# On an upright phone the view is narrow: the branch list goes under the commits instead.
 	# On a phone it is always that one compact row, so an early chapter's panel isn't mostly empty.
-	var stacked := Layout.portrait
+	var stacked: bool = Layout.portrait or bool(level.def.get("compact_panel", false))
 	var panel := Rect2(at.x - 10, at.y - 6, gw + list_w, h)
 	if stacked:
 		# One row of commits beside the label, then the branch list.
@@ -662,6 +662,25 @@ func _repo_chain(at: Vector2, count: int, color: Color, label: String) -> void:
 	if extra != "":
 		panel.size.x = maxf(panel.size.x, PixelFont.width(extra) + 10.0)
 		panel.size.y += 10.0
+	if level.def.get("compact_panel", false) and not Layout.portrait:
+		# Anchored by its right end, so a long extras row grows back over the gap, not into the house.
+		panel.position = Vector2(round(at.x - panel.size.x), round(at.y - panel.size.y))
+	if not Layout.portrait and level.terminal.is_open:
+		# Desktop with the scroll open: the world shrinks to a strip and the panel would sit on the
+		# hero. The scroll's own header and the status panel say the same, so it steps aside.
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		return
+	if not Layout.portrait:
+		# Desktop: when the camera drops (the terminal opens) the panel slid up under the hearts and
+		# the narrator, cut off at the top. Keep it below that band and inside the view's sides.
+		var inv := get_viewport().get_canvas_transform().affine_inverse()
+		var vtop := (inv * Vector2(0, maxf(24.0, level.hud._say_bottom + 4.0))).y
+		var vl := (inv * Vector2(4, 0)).x
+		var vr := (inv * Vector2(get_viewport_rect().size.x - 4, 0)).x
+		if panel.end.x > vl and panel.position.x < vr:
+			panel.position.y = maxf(panel.position.y, round(vtop))
+			if panel.position.x < vl and panel.end.x > vl + panel.size.x * 0.5:
+				panel.position.x = round(vl)
 	if Layout.portrait:
 		# On an upright phone the panel is pinned to the screen, top left under the narrator's lines
 		# (two or three, with the quest pill), at the screen's own pixel size: it never slides half

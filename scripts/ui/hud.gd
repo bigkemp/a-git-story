@@ -371,7 +371,7 @@ func _draw_toast(w: float) -> void:
 		top = maxf(top, _say_bottom + 10)
 	var ty: float = roundf(top - (1.0 - drop) * 10.0 - (1.0 - a2) * 4.0)
 	# Big letters for short news; long lines (NEW SPELL: ...) drop to normal size instead of filling the view.
-	var sc := 1 if PixelFont.width(_toast, 2) > (w - 40 if Layout.portrait else w * 0.55) else 2
+	var sc := 1 if PixelFont.width(_toast, 2) > (w - 40 if Layout.portrait else w * 0.4) else 2
 	var tw := PixelFont.width(_toast, sc)
 	var h := 12 + 7 * sc
 	var band := Rect2(round(w * 0.5 - tw * 0.5 - 10), ty - 5, tw + 20, h)

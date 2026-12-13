@@ -115,7 +115,7 @@ func _draw() -> void:
 	var moon := Vector2(vp.x * 0.64 - cam.x * 0.02, 74).round()
 	if Layout.portrait:
 		# Phones: the narrator's words fill the top of the view, so the moon sits lower, off to the side.
-		moon = Vector2(vp.x * 0.84 - cam.x * 0.01, 62).round()
+		moon = Vector2(vp.x - 22.0 - clampf(cam.x * 0.01, 0.0, 10.0), 62).round()
 	if mood == "dawn":
 		var sun := Vector2(vp.x * 0.7 - cam.x * 0.02, vp.y - 120).round()
 		for r in [40, 30, 22]:

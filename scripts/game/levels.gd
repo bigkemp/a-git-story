@@ -212,7 +212,9 @@ static func _chain(id: int, name: String, goal: String, brief: String, groups: A
 		"islands": islands, "docs": docs, "setup": setup, "pieces": pieces, "movers": [],
 		"stations": stations, "steps": steps,
 		"goal_island": islands.size() - 1, "goal_x": last.position.x + 100.0, "goal_kind": "vault", "vault_label": vault,
-		"repo_chain": Vector2(last.position.x + 20.0, last.position.y - 60.0),
+		# One compact row ending just short of the house (beside the goal, the tall panel sat on
+		# the house's roof and sign); it reaches back over the last gap.
+		"repo_chain": Vector2(last.position.x + 34.0, last.position.y - 66.0), "compact_panel": true,
 		"chips": chips + ["status", "log", "hint"],
 		"blocked": {},
 		"welcome": [["A GIT STORY  -  %s" % place_name(id), "title"], ["Goal: " + goal, "out"], ["", "out"]],
