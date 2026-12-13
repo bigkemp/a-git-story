@@ -240,7 +240,13 @@ func _board_sign(board: Rect2, ground: float, text: String) -> void:
 	var room_l := maxf(board.position.x + 3.0, vl)
 	var room_r := minf(board.end.x - 3.0, vr)
 	if room_r - room_l < tw:
-		return
+		# Only part of the board is on screen: show the part of the name that fits there (the start
+		# when it runs off the right edge, the end off the left) instead of a blank plank.
+		var n := int((room_r - room_l + 1.0) / PixelFont.ADVANCE)
+		if n < 3:
+			return
+		text = (text.substr(0, n - 1).strip_edges() + ".") if board.end.x > vr else ("." + text.substr(text.length() - n + 1).strip_edges())
+		tw = PixelFont.width(text)
 	tp.x = round(clampf(tp.x, room_l, room_r - tw))
 	PixelFont.draw(self, tp + Vector2(0, 1), text, Pal.light(Pal.WOOD, 0.35))
 	PixelFont.draw(self, tp, text, Pal.SOIL)

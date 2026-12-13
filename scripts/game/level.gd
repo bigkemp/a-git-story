@@ -182,6 +182,8 @@ func _ready() -> void:
 	player.position = def.start
 	_checkpoint = def.start
 	add_child(player)
+	for pc in pieces.values():
+		pc.hero = player
 	player.landed.connect(_on_landed)
 	player.hard_landed.connect(func():
 		_shake = maxf(_shake, 0.12)
