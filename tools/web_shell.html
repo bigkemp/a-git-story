@@ -103,10 +103,12 @@ $GODOT_HEAD_INCLUDE
 		for (let i = 0; i < W * l.hor / 420; i++) stars.push([Math.floor(hash(i, 1) * W), Math.floor(hash(i, 2) * (l.hor - 30)), hash(i, 3), hash(i, 4) * 6.28]);
 	}
 	function size() {
-		P = innerHeight > innerWidth;
-		W = P ? 240 : 360;
-		const sc = innerWidth / W;
-		H = Math.max(120, Math.ceil(innerHeight / sc));
+		// The same base size the game picks (portrait 240 wide; landscape 480x272, expanded), so the
+		// logo sits on exactly the spot where the title screen draws it when the game takes over.
+		P = innerHeight > innerWidth && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+		const sc = P ? innerWidth / 240 : Math.min(innerWidth / 480, innerHeight / 272);
+		W = Math.round(innerWidth / sc);
+		H = Math.max(120, Math.round(innerHeight / sc));
 		bc.width = W; bc.height = H;
 		bake();
 	}
@@ -178,10 +180,15 @@ $GODOT_HEAD_INCLUDE
 		bx.globalAlpha = 1;
 		// The logo and tagline.
 		// The big red block logo, as on the title screen.
-		const c = P ? 7 : 6, rows = P ? ['A GIT', 'STORY'] : ['A GIT STORY'];
-		const ty = l.title + Math.round(Math.sin(T * 1.6));
-		rows.forEach((row, i) => blockWord(bx, row, W / 2, ty + i * (5 * c + 10), c, i * 3));
-		textC(bx, 'a tale told in git commands', W / 2, ty + rows.length * (5 * c + 10) + 2, 1, '#ffd9a8', '#0d0a20');
+		// Placed exactly as title_screen.gd draws it: phones centred, desktop on the left.
+		const c = P ? 7 : 6, sy = H / (P ? 520 : 272), ty = Math.round((P ? 14 : 9) * sy), gap = 5 * c + (P ? 10 : 8);
+		['A GIT', 'STORY'].forEach((row, i) => {
+			let w = -c; for (const ch of row) w += BG[ch][0].length * c + c;
+			blockWord(bx, row, P ? W / 2 : 22 + i * 4 + w / 2, ty + i * gap, c, i * 3);
+		});
+		const tag = 'a tale told in git commands';
+		if (P) textC(bx, tag, W / 2, ty + gap + 5 * c + 9, 1, '#ffd9a8', '#0d0a20');
+		else text(bx, tag, 30, ty + gap + 5 * c + 9, 1, '#ffd9a8', '#0d0a20');
 		// The ember bar: an inked frame, gold fill with a bright head, rune notches every tenth.
 		const bw = Math.min(W - 40, 220), bx0 = Math.round(W / 2 - bw / 2), by0 = l.bar;
 		px(bx, bx0 - 2, by0 - 2, bw + 4, 11, '#0d0a20');

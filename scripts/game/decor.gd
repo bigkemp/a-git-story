@@ -38,6 +38,13 @@ func _draw_plates() -> void:
 		_plate_layer.draw_rect(plate.grow(1), Color(Pal.INK, 0.5))
 		_plate_layer.draw_rect(plate, Color(Color("1c1830"), 0.85))
 		PixelFont.draw(_plate_layer, Vector2(plate.position.x + 2, p[2]), name, Pal.LILAC if name == "MIRA" else Pal.SKY_BLUE)
+		if p.size() > 3:
+			# A waiting friend: the branch they're still on, faded green, just under the name.
+			var bw := PixelFont.width(p[3])
+			var br := Rect2(p[1] - round(bw * 0.5) - 2, p[2] + 8, bw + 4, 9)
+			_plate_layer.draw_rect(br.grow(1), Color(Pal.INK, 0.5))
+			_plate_layer.draw_rect(br, Color(Color("102018"), 0.85))
+			PixelFont.draw(_plate_layer, Vector2(br.position.x + 2, p[2] + 9), p[3], Color(Pal.GREEN, 0.9))
 
 
 func _process(delta: float) -> void:
@@ -338,6 +345,14 @@ func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
 
 
 func _sign(at: Vector2, text: String) -> void:
+	if Layout.portrait and _panel_screen.size.x > 0.0:
+		# Phones: when the pinned git panel covers the folder sign, only its two posts poked out
+		# below the panel. Leave the sign out while it's under there.
+		var inv := get_viewport().get_canvas_transform().affine_inverse()
+		var pr := Rect2(inv * _panel_screen.position, Vector2.ZERO).expand(inv * _panel_screen.end)
+		var board := Rect2(at.x - 2, at.y - 46, PixelFont.width(text) + 12, 14)
+		if pr.intersects(board) and board.intersection(pr).get_area() > board.get_area() * 0.4:
+			return
 	_board_sign(Rect2(at.x - 2, at.y - 46, PixelFont.width(text) + 12, 14), at.y, text)
 
 
@@ -607,7 +622,8 @@ func _slate(r: Rect2) -> void:
 ## The branch board sits right next to the commit chain in some chapters: then both share one panel.
 func _graph_joined() -> bool:
 	var def := level.def
-	return def.has("branch_board") and (Layout.portrait or (def.branch_board as Vector2).distance_to(def.repo_chain) < 90.0)
+	# One git panel everywhere: a separate branch board far from the commits read as two HUDs.
+	return def.has("branch_board")
 
 
 ## The commit graph: round commit nodes on a line in the branch's colour, a glowing HEAD badge on
@@ -1182,29 +1198,65 @@ func _say_line(name: String, x: float, bottom: float) -> void:
 	if level.riding_mover():
 		# Speech while you ride would hang in the shaft, over the lift and its plaque.
 		return
+	var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
 	var rows := Hud._wrap_words(line, 18)
-	var w := 0.0
-	for r in rows:
-		w = maxf(w, PixelFont.width(r))
-	var box := Rect2(round(x - w * 0.5 - 4), bottom - rows.size() * 9 - 6, w + 8, rows.size() * 9 + 4)
+	var box := _bubble_box(rows, x, bottom)
 	# Never over a raft or lift (or its rail and plaque), a sign, or the next post.
 	for m in level.movers.values():
 		var lane := Rect2(Vector2(minf(m.point_a.x, m.point_b.x), minf(m.point_a.y, m.point_b.y) - 22.0), Vector2(absf(m.point_a.x - m.point_b.x) + m.size.x, absf(m.point_a.y - m.point_b.y) + m.size.y + 30.0))
 		if box.grow(2).intersects(lane):
 			return
+	# Keep the whole bubble on screen; the tail still points at the speaker.
+	box.position.x = round(clampf(box.position.x, view.position.x + 3.0, maxf(view.position.x + 3.0, view.end.x - box.size.x - 3.0)))
+	if Layout.portrait and _panel_screen.size.x > 0.0:
+		# Phones: never over the narrator's lines or the git panel pinned under them. Beside the
+		# panel (wrapped narrower if it must), else under it; if it would cover the speaker, say nothing.
+		var inv := get_viewport().get_canvas_transform().affine_inverse()
+		var pr := Rect2(inv * _panel_screen.position, Vector2.ZERO).expand(inv * _panel_screen.end).grow(2)
+		if box.position.y < pr.position.y or box.intersects(pr):
+			var room := int((view.end.x - pr.end.x - 3.0 - 8.0) / PixelFont.ADVANCE)
+			if room >= 9:
+				rows = Hud._wrap_words(line, mini(room, 18))
+				box = _bubble_box(rows, x, bottom)
+				box.position.x = round(pr.end.x + 1.0)
+				box.position.y = maxf(box.position.y, round(pr.position.y))
+			else:
+				box.position.y = round(pr.end.y + 1.0)
+		if box.end.y > bottom + 6.0:
+			return
+	# Off the folder sign: lifted above it, with a dotted trail down to the speaker. When there's
+	# no room up there (a phone under a long narrator line), the bubble covers the sign instead:
+	# a friend's line matters more than the folder name.
+	var low := box
 	for ob in _sign_rects():
 		if box.grow(2).intersects(ob):
-			return
-	# Keep the whole bubble on screen; the tail still points at the speaker.
-	var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
-	box.position.x = round(clampf(box.position.x, view.position.x + 3.0, maxf(view.position.x + 3.0, view.end.x - box.size.x - 3.0)))
+			box.position.y = round(ob.position.y - box.size.y - 4.0)
+	var lifted_ok := box.position.y >= view.position.y + 2.0
+	if lifted_ok and Layout.portrait and _panel_screen.size.x > 0.0:
+		var inv2 := get_viewport().get_canvas_transform().affine_inverse()
+		var pr2 := Rect2(inv2 * _panel_screen.position, Vector2.ZERO).expand(inv2 * _panel_screen.end)
+		lifted_ok = not (box.intersects(pr2) or box.position.y < pr2.position.y)
+	if not lifted_ok:
+		box = low
 	x = clampf(x, box.position.x + 3.0, box.end.x - 4.0)
+	var dy := box.end.y + 5.0
+	while dy < bottom - 1.0:
+		draw_rect(Rect2(x - 1, dy - 1, 3, 3), Pal.INK)
+		draw_rect(Rect2(x, dy, 1, 1), Pal.PAPER)
+		dy += 5.0
 	draw_rect(box.grow(1), Pal.INK)
 	draw_rect(box, Pal.PAPER)
 	draw_rect(Rect2(x - 1, box.end.y, 3, 2), Pal.PAPER)
 	draw_rect(Rect2(x - 1, box.end.y + 2, 1, 1), Pal.INK)
 	for i in rows.size():
 		PixelFont.draw(self, Vector2(box.position.x + 4, box.position.y + 2 + i * 9), rows[i], Pal.SOIL)
+
+
+func _bubble_box(rows: Array, x: float, bottom: float) -> Rect2:
+	var w := 0.0
+	for r in rows:
+		w = maxf(w, PixelFont.width(r))
+	return Rect2(round(x - w * 0.5 - 4), bottom - rows.size() * 9 - 6, w + 8, rows.size() * 9 + 4)
 
 
 ## In the guild, the familiar floats at the wizard's shoulder: a spark of orange light.
@@ -1342,14 +1394,15 @@ func _companion(name: String, x: float, branch: String) -> void:
 		# Still on their own path: faded, a little apart from your story, tagged with the branch.
 		var pose := "idle0" if int(_time * 1.5 + x) % 2 == 0 else "idle3"
 		Sprites.draw_char(self, name, pose, Vector2(x, ground), level.player.position.x < x, 1.0, Color(1, 1, 1, 0.5))
-		# Name, and under it the branch their story is on.
-		var ty := ground - 50.0
-		var tw := maxf(PixelFont.width(name), PixelFont.width(branch))
-		draw_rect(Rect2(round(x - tw * 0.5) - 2, ty - 1, tw + 4, 18), Color(Pal.INK, 0.65))
-		PixelFont.draw_centered(self, x, ty, name, Color(col, 0.85), 1, Pal.INK)
-		PixelFont.draw_centered(self, x, ty + 9, branch, Color(Pal.GREEN, 0.85), 1, Pal.INK)
+		# Name, and under it the branch their story is on, on a plate under their feet like the
+		# travelling friends' (over their heads it piled onto the file names).
+		var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+		if x > view.position.x - 4.0 and x < view.end.x + 4.0:
+			var pw := maxf(PixelFont.width(name), PixelFont.width(branch)) * 0.5 + 4.0
+			_plates.append([name, round(_clamp_to_view(x, pw, 8.0)), ground + 3.0, branch])
+		_plate_layer.queue_redraw()
 		if _nearest_friend() == name and absf(level.player.position.x - x) < 44.0 and absf(level.player.position.y - ground) < 40.0:
-			_say_line(name, x, ty - 4)
+			_say_line(name, x, ground - 34.0)
 		return
 	if not _joined.has(name):
 		_joined[name] = _joined.size()

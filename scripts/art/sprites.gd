@@ -329,7 +329,9 @@ static func draw_char(ci: CanvasItem, who: String, pose: String, feet: Vector2, 
 	var s := char_size(who) * k
 	var r := Rect2((feet - f).round(), s)
 	if flip:
-		r = Rect2(Vector2(round(feet.x + f.x), round(feet.y - f.y)), Vector2(-s.x, s.y))
+		# A negative width mirrors the texture but still fills rightwards from the rect's x, so
+		# the mirrored feet column (s.x - f.x from the left) must land on feet.x.
+		r = Rect2(Vector2(round(feet.x + f.x - s.x), round(feet.y - f.y)), Vector2(-s.x, s.y))
 	ci.draw_texture_rect(tex, r, false, mod)
 
 
@@ -367,5 +369,7 @@ static func draw_char_robed(ci: CanvasItem, pose: String, feet: Vector2, col: Co
 	var s := char_size("")
 	var r := Rect2((feet - f).round(), s)
 	if flip:
-		r = Rect2(Vector2(round(feet.x + f.x), round(feet.y - f.y)), Vector2(-s.x, s.y))
+		# A negative width mirrors the texture but still fills rightwards from the rect's x, so
+		# the mirrored feet column (s.x - f.x from the left) must land on feet.x.
+		r = Rect2(Vector2(round(feet.x + f.x - s.x), round(feet.y - f.y)), Vector2(-s.x, s.y))
 	ci.draw_texture_rect(tex, r, false)

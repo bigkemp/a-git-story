@@ -282,6 +282,13 @@ func _layout_inner() -> void:
 		var gap := 4.0 if not Layout.portrait else 3.0
 		var total := per_row * cw + (per_row - 1) * gap
 		var top := 42.0 if not Layout.portrait else 52.0
+		# Short pages (4 or 8 notices) sit in the middle of the screen instead of leaving the
+		# bottom half empty.
+		var rows_n := (n + per_row - 1) / per_row
+		var blurb_rows := Hud._wrap_words(PAGE_BLURB[_page], int((vp.x - 24.0) / PixelFont.ADVANCE)).size()
+		var content := rows_n * 92.0 + 22.0 + (26.0 if Layout.portrait else 16.0) + 10.0 + blurb_rows * 10.0
+		var bottom_keep := 44.0 if Layout.portrait else 6.0
+		top = maxf(top, round((top + vp.y - bottom_keep - content) * 0.5))
 		for i in n:
 			var col := i % per_row
 			var row := i / per_row
@@ -606,6 +613,7 @@ func _draw() -> void:
 		for r in rows:
 			PixelFont.draw_centered(self, vp.x * 0.5, by, r, Pal.PAPER, 1, Pal.INK)
 			by += 10
+		_blurb_end = by
 	if _mode == "levels" and Layout.portrait:
 		_draw_parade(vp)
 	if _follow and Net.follower():
@@ -615,7 +623,7 @@ func _draw() -> void:
 		PixelFont.draw_centered(self, vp.x * 0.5, my, msg, Color("ffd76a"), 1, Pal.INK)
 	# On an upright phone the logo fills the top, so the version moves to the bottom corner.
 	if not (Layout.portrait and _mode == "title"):
-		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.96 - NO JUMP BUTTON", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
+		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.97 - VISUAL PASS", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
 
 
 ## A dark translucent ribbon under the subtitle, with gold filigree running out from both ends.
@@ -656,8 +664,19 @@ func _gleam(vp: Vector2, sy: float) -> void:
 
 
 ## The hero runs along an endless row of command blocks at the bottom of the screen.
+var _blurb_end := 0.0
+
+
 func _draw_parade(vp: Vector2) -> void:
 	var ground := vp.y - 26
+	# Short phone screens: keep the runner clear of the page blurb. Lower the road a little,
+	# and when there still isn't room, the blocks run alone along the bottom edge.
+	var hero := true
+	if ground - 34.0 < _blurb_end:
+		ground = maxf(ground, _blurb_end + 34.0)
+		if ground > vp.y - 10.0:
+			ground = vp.y - 9.0
+			hero = false
 	var scroll := fmod(_time * 40.0, 96.0 * PARADE.size())
 	var x := -scroll
 	var i := 0
@@ -669,18 +688,32 @@ func _draw_parade(vp: Vector2) -> void:
 		draw_rect(r.grow(1), Pal.INK)
 		draw_rect(r, Pal.shade(c, 0.35))
 		draw_rect(Rect2(r.position, Vector2(r.size.x, 3)), c)
-		PixelFont.draw(self, Vector2(x + 4, ground + 11), label, Color(c, 0.8))
+		if ground + 18.0 <= vp.y:
+			PixelFont.draw(self, Vector2(x + 4, ground + 11), label, Color(c, 0.8))
 		x += 96
 		i += 1
-	var pose := "run%d" % (int(_time * 11.0) % 6)
-	Sprites.draw_char(self, "", pose, Vector2(round(vp.x * 0.3) + 6, ground))
+	if hero:
+		var pose := "run%d" % (int(_time * 11.0) % 6)
+		Sprites.draw_char(self, "", pose, Vector2(round(vp.x * 0.3) + 6, ground))
 
 
 static func _card_lines_p(name: String, px: float) -> Array:
 	var t := name.trim_prefix("THE ").replace("-", "- ")
+	# A word wider than the notice: drop a possessive ("FAMILIAR'S" -> "FAMILIAR"), else break
+	# it in two with a hyphen ("CHECK-" "POINTS") rather than cutting it short.
+	var words: Array = []
+	for w in t.split(" ", false):
+		if PixelFont.width_p(w) > px and w.ends_with("'S"):
+			w = w.trim_suffix("'S")
+		if PixelFont.width_p(w) > px and w.length() >= 6:
+			var cut := int(ceil(w.length() / 2.0)) - 1
+			words.append(w.substr(0, cut) + "-")
+			words.append(w.substr(cut))
+		else:
+			words.append(w)
 	var out: Array = []
 	var line := ""
-	for w in t.split(" ", false):
+	for w in words:
 		var joined: String = w if line == "" else (line + w if line.ends_with("-") else line + " " + w)
 		if line != "" and PixelFont.width_p(joined) > px:
 			out.append(line)

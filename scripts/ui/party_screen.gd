@@ -107,7 +107,11 @@ func _btn(text: String, color: Color, cb: Callable, w: float = 0.0, h: float = 0
 func _panel() -> Rect2:
 	var vp := get_viewport_rect().size
 	# The panel spans the width; the campfire (where the party gathers) shows below it.
-	return Rect2(8, 8, vp.x - 16, round(vp.y * (0.58 if Layout.portrait else 0.66)))
+	if Layout.portrait:
+		return Rect2(8, 8, vp.x - 16, round(vp.y * 0.58))
+	# Desktop: a narrower page, so lines stay short and the fire shows on both sides.
+	var w := minf(vp.x - 16, 400.0)
+	return Rect2(round(vp.x * 0.5 - w * 0.5), 10, w, round(vp.y * 0.7))
 
 
 func _build() -> void:
@@ -424,11 +428,7 @@ func _step_no() -> int:
 func _draw() -> void:
 	var pr := _panel()
 	var cx := pr.position.x + pr.size.x * 0.5
-	# A dark grimoire panel over the campfire.
-	draw_rect(pr.grow(1), Pal.INK)
-	draw_rect(pr, Color(Pal.NIGHT_2, 0.9))
-	draw_rect(Rect2(pr.position.x, pr.position.y, pr.size.x, 1), Pal.GOLD)
-	draw_rect(Rect2(pr.position.x, pr.end.y - 1, pr.size.x, 1), Color(Pal.GOLD, 0.5))
+	_frame(pr)
 	var t := pr.position.y + 6
 	PixelFont.draw_title(self, cx, t, "PLAY TOGETHER", Pal.WHITE, Pal.GOLD, 2)
 	t += 20
@@ -438,6 +438,11 @@ func _draw() -> void:
 		var px := cx - 16 + i * 12
 		draw_rect(Rect2(px - 1, t - 1, 6, 6), Pal.INK)
 		draw_rect(Rect2(px, t, 4, 4), Pal.GOLD if i < sn else Pal.STONE)
+	# Gold rules either side of the pips.
+	for side in [-1, 1]:
+		var x0: float = cx + side * 24.0
+		var len := minf(70.0, pr.size.x * 0.5 - 40.0)
+		draw_rect(Rect2(x0 if side > 0 else x0 - len, t + 1, len, 1), Color(Pal.GOLD, 0.35))
 	t += 8
 	PixelFont.draw_centered(self, cx, t, "STEP %d OF 3" % sn, Pal.PAPER_SHADE, 1, Pal.INK)
 	t += 14
@@ -542,6 +547,35 @@ func _draw() -> void:
 	if _note_t > 0.0:
 		var ny := get_viewport_rect().size.y - (26.0 if Layout.portrait else 22.0) - (26.0 if Layout.portrait else 18.0)
 		PixelFont.draw_centered(self, cx if Layout.portrait else pr.position.x + 110, ny, _note, Color(Pal.GREEN, minf(1.0, _note_t)), 1, Pal.INK)
+
+
+## A leather-bound grimoire page over the campfire: dark plum leather border, a deep
+## night-blue page that fades downward, gold corner guards and a faint inner rule.
+func _frame(pr: Rect2) -> void:
+	draw_rect(Rect2(pr.position + Vector2(2, 4), pr.size), Color(Pal.INK, 0.55))
+	draw_rect(pr.grow(3), Pal.INK)
+	draw_rect(pr.grow(2), Color("3a1a2e"))
+	draw_rect(Rect2(pr.position - Vector2(2, 2), Vector2(pr.size.x + 4, 1)), Color("6a3458"))
+	draw_rect(pr.grow(0), Pal.INK)
+	var bands := 6
+	for i in bands:
+		var y0: float = pr.position.y + 1 + floor((pr.size.y - 2) * i / bands)
+		var y1: float = pr.position.y + 1 + floor((pr.size.y - 2) * (i + 1) / bands)
+		draw_rect(Rect2(pr.position.x + 1, y0, pr.size.x - 2, y1 - y0), Color(Color("262040").lerp(Color("15121f"), float(i) / (bands - 1)), 0.94))
+	draw_rect(Rect2(pr.position.x + 1, pr.position.y + 1, pr.size.x - 2, 1), Color(Pal.GOLD, 0.25))
+	# Inner rule.
+	var ir := pr.grow(-4)
+	for e in [Rect2(ir.position, Vector2(ir.size.x, 1)), Rect2(ir.position.x, ir.end.y - 1, ir.size.x, 1), Rect2(ir.position, Vector2(1, ir.size.y)), Rect2(ir.end.x - 1, ir.position.y, 1, ir.size.y)]:
+		draw_rect(e, Color(Pal.GOLD, 0.12))
+	# Gold corner guards.
+	for k in 4:
+		var cx: float = pr.position.x - 3 if k % 2 == 0 else pr.end.x - 6
+		var cy: float = pr.position.y - 3 if k < 2 else pr.end.y - 6
+		draw_rect(Rect2(cx - 1, cy - 1, 11, 11), Pal.INK)
+		draw_rect(Rect2(cx, cy, 9, 9), Pal.shade(Pal.GOLD, 0.2))
+		draw_rect(Rect2(cx, cy, 9, 1), Pal.light(Pal.GOLD, 0.3))
+		draw_rect(Rect2(cx + 3, cy + 3, 3, 3), Color("2a1a10"))
+		draw_rect(Rect2(cx + 4, cy + 4, 1, 1), Pal.light(Pal.GOLD, 0.5))
 
 
 func _here_line() -> String:

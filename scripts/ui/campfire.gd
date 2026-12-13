@@ -695,7 +695,7 @@ func _draw_name_tags(l: Dictionary, party: Array, st: Array) -> void:
 		var w := PixelFont.width(t[1])
 		var left: float = round(t[0] - w * 0.5)
 		var row := 0
-		while row < rows.size() and left < float(rows[row]) + 3.0:
+		while row < rows.size() and left < float(rows[row]) + 6.0:
 			row += 1
 		if row == rows.size():
 			rows.append(0.0)
