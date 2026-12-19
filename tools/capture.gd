@@ -34,6 +34,9 @@ func wait(seconds: float) -> void:
 
 
 func cmd(level: Level, line: String) -> void:
+	# A player can only open the terminal at a >_ post: flag casts the bot makes from anywhere else.
+	if not level.terminal.is_open and not level.near_post() and not level.terminal.docked:
+		print("NOPOST ch%d '%s' at %s (next station %d)" % [level.def.id, line, level.player.position, level.next_station()])
 	level.terminal.open()
 	for i in line.length():
 		level.terminal._line.text = line.substr(0, i + 1)
@@ -90,6 +93,96 @@ func _run() -> void:
 			await _walk_to(lv, post_x - 30.0)
 			await wait(1.5)
 			await shot("PL%d_post" % id)
+		get_tree().quit()
+		return
+	if only == -23:
+		# -23: other ways real players solve a chapter (flags and forms the bot doesn't use). Each
+		# must finish the chapter with no strikes and with the terminal opened only at a >_ post.
+		var U := GitRepo.REMOTE_URL
+		var alts := [
+			["ch1 add -A", 1, ["git init", "git add -A", "git commit -m 'first'"]],
+			["ch1 add both", 1, ["git init", "git add README.md app.js", "git commit -m first"]],
+			["ch2 push origin main", 2, ["git remote add origin " + U, "git push origin main"]],
+			["ch2 set-upstream", 2, ["git remote add origin " + U, "git push --set-upstream origin main"]],
+			["ch3 clone, push origin main", 3, ["git clone " + U, "git add -A", "git commit -m x", "git push origin main"]],
+			["ch4 checkout -b", 4, ["git checkout -b quest", "git add .", "git commit -m jump", "git checkout main", "git merge quest"]],
+			["ch5 merge from main", 5, ["git merge ladder", "git merge bridge"]],
+			["ch6 theirs + add .", 6, ["git merge raise-bridge", "git checkout --theirs bridge.js", "git add .", "git commit -m merged"]],
+			["ch7 checkout -b, fill", 7, ["git checkout -b fix", "git add .", "git commit -m typo", "git push origin fix", "gh pr create --fill", "WAIT", "gh pr merge --merge"]],
+			["ch8 reset + checkout --", 8, ["git reset passwords.txt", "git checkout -- bridge.js"]],
+			["ch9 revert --no-edit", 9, ["git revert --no-edit HEAD", "git push origin main"]],
+			["ch11 pull origin main", 11, ["git pull origin main", "git push origin main"]],
+			["ch11 fetch + merge", 11, ["git fetch", "git merge origin/main", "git push"]],
+			["ch12 stash apply", 12, ["git stash push", "git checkout ladder", "git checkout main", "git stash apply"]],
+			["ch13 annotated tag", 13, ["git tag -a v1.0 -m 'v1'", "git push --tags"]],
+			["ch14 notes", 14, ["git tag v1.1", "git push origin v1.1", "gh release create v1.1 --notes x"]],
+			["ch18 append", 18, ["echo .env >> .gitignore", "git add .gitignore", "git commit -m ignore"]],
+			["ch20 checkout -b", 20, ["git checkout -b hotfix", "echo \"power = 9\" > spell.js", "git commit -am fix", "git checkout main", "git merge hotfix", "git push origin main", "git tag v2.0.1", "git push --tags", "gh release create v2.0.1", "gh workflow run deploy"]],
+			["ch46 checkout .", 46, ["git add -A", "git commit -m cp", "claude", "git checkout .", "git push origin main"]],
+			["ch1 phone keyboard", 1, ["Git init", "git add .", "git commit -m \u201cfirst\u201d"]],
+			["ch8 phone dash", 8, ["git restore \u2014staged passwords.txt", "git restore bridge.js"]],
+			["ch16 squash", 16, ["git push origin spell", "gh pr create --fill", "echo \"power = 9\" > spell.js", "git commit -am lift", "git push", "WAIT", "gh pr merge --squash"]],
+			["ch17 no list", 17, ["gh workflow run deploy -f version=v1.0"]],
+			["ch33 checkout", 33, ["git checkout quest", "git add .", "git commit -m key"]],
+			["ch34 revert no-edit", 34, ["git revert --no-edit HEAD~1", "git push origin main"]],
+			["ch35 annotated", 35, ["git tag -a v1.0 HEAD~1 -m stable", "git push --tags"]],
+			["ch38 fetch merge", 38, ["git fetch", "git merge origin/main", "git push origin main"]],
+			["ch41 deploy.yml", 41, ["gh workflow run deploy.yml -f version=v1.1 -f env=staging", "gh workflow run deploy.yml -f version=v1.1 -f env=production"]],
+			["ch43 secret body", 43, ["gh secret set DRAGON_KEY --body xyz", "gh workflow run deploy -f version=v1.1"]],
+			["ch45 diff main", 45, ["claude -w lantern", "git diff main worktree-lantern", "git merge worktree-lantern", "git worktree remove .claude/worktrees/lantern"]],
+			["ch48 --worktree", 48, ["claude --worktree scroll", "git push origin worktree-scroll", "gh pr create --head worktree-scroll --fill", "WAIT", "gh pr merge"]],
+			["ch49 by file name", 49, ["git add .github/workflows/ci.yml", "git commit -m ci", "git push origin main", "gh run list", "gh run view 9", "gh workflow disable nightly.yml"]],
+		]
+		var bad := 0
+		var part := -1
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--part="):
+				part = int(a.substr(7))
+		for k in alts.size():
+			var s: Array = alts[k]
+			if part >= 0 and k % 4 != part:
+				continue
+			main.start_level(s[1])
+			await wait(1.5)
+			var lv: Level = main._screen
+			var notes := []
+			for c in s[2]:
+				if c == "WAIT":
+					await wait(4.5)
+					continue
+				var st := lv.next_station()
+				if st >= 0 and not lv.terminal.is_open:
+					await _walk_to(lv, lv.stand_rect(st).end.x - 15.0)
+					await wait(0.3)
+				if not lv.terminal.is_open and not lv.near_post() and st >= 0:
+					# Rafts and lifts the walker can't ride: stand at the post directly.
+					var r: Rect2 = lv.stand_rect(st)
+					lv.player.position = Vector2(r.end.x - 12.0, r.position.y)
+					lv.player.velocity = Vector2.ZERO
+					await wait(0.4)
+				if not lv.terminal.is_open and not lv.near_post():
+					notes.append("no post for '%s'" % c)
+				var errs: int = lv.hud.errors
+				await cmd(lv, c)
+				if lv.hud.errors > errs:
+					notes.append("'%s' refused: %s" % [c, lv.terminal.lines.slice(-3).map(func(l): return l[0])])
+			await wait(0.8)
+			await close(lv)
+			var got := lv.next_step()
+			if got != "":
+				notes.append("next=[%s] %s" % [got, lv.level_hint()])
+			else:
+				await _walk_goal(lv)
+				if not lv._done:
+					lv.player.position = lv.goal_point() + Vector2(-4, 0)
+					lv.player.velocity = Vector2.ZERO
+				await wait(1.5)
+				if not lv._done:
+					notes.append("not done at goal")
+			if not notes.is_empty():
+				bad += 1
+			print("alt %s: %s" % [s[0], "OK" if notes.is_empty() else "FAIL " + str(notes)])
+		print("alts failing: %d" % bad)
 		get_tree().quit()
 		return
 	if only == -22:

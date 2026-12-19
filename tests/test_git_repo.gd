@@ -20,6 +20,7 @@ func _init() -> void:
 	_deploy_academy()
 	_merge_direction()
 	_actions()
+	_playtest_v099()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -277,3 +278,16 @@ func _actions() -> void:
 	plain.run("git add .")
 	plain.run("git commit -m b")
 	expect(plain.run("git push").lines.size() > 0 and plain.runs.is_empty(), "other levels track no runs")
+
+
+## v0.99 playtest: forms real players type.
+func _playtest_v099() -> void:
+	var g := GitRepo.new()
+	g.setup({"initialized": true, "history": [{"msg": "bridge", "files": {"bridge.js": "height = 4\n"}}],
+		"after": {"bridge.js": "height = 0\n"}})
+	expect(g.run("git checkout .").ok and g.working["bridge.js"] == "height = 4\n", "git checkout . discards edits")
+	g.run("echo \"height = 2\" > bridge.js")
+	g.run("git stash")
+	expect(g.run("git stash apply").ok and g.stash_pops == 1 and g.stash_stack.size() == 1, "stash apply brings work back and keeps the entry")
+	expect(GitRepo.phone_clean("Git commit -m \u201cfirst\u201d") == "git commit -m \"first\"", "curly quotes and capital Git")
+	expect(GitRepo.phone_clean("git restore \u2014staged a") == "git restore --staged a", "dash back to --")

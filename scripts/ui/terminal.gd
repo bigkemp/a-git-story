@@ -124,7 +124,7 @@ func clear() -> void:
 
 
 func _on_submit(text: String) -> void:
-	var line := text.strip_edges()
+	var line := GitRepo.phone_clean(text).strip_edges()
 	_line.text = ""
 	print_line(PROMPT + line, "cmd")
 	if not line.is_empty():

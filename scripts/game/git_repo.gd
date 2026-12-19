@@ -339,6 +339,21 @@ func run(line: String) -> Dictionary:
 	return result
 
 
+## Phone keyboards "help": curly quotes, "--" turned into a dash, a capital first letter, no-break
+## spaces. Real shells would choke on those too, but here they'd cost a heart for nothing.
+static func phone_clean(text: String) -> String:
+	var t := text
+	for pair in [["\u201c", "\""], ["\u201d", "\""], ["\u201e", "\""], ["\u2018", "'"], ["\u2019", "'"],
+			["\u2014", "--"], ["\u2013", "--"], ["\u00a0", " "]]:
+		t = t.replace(pair[0], pair[1])
+	var lead := t.strip_edges(true, false)
+	for w in ["Git ", "Gh ", "GIT ", "GH ", "Claude "]:
+		if lead.begins_with(w):
+			t = w.to_lower() + lead.substr(w.length())
+			break
+	return t
+
+
 ## Splits a command line into words, honouring single and double quotes.
 static func tokenize(line: String) -> Array[String]:
 	var words: Array[String] = []
@@ -932,9 +947,10 @@ func _stash(args: Array) -> bool:
 			_say("Changes not staged for commit:")
 			for f in entry2.working:
 				_say("        modified:   %s" % f, "err")
+			# Brought back either way (apply just keeps the entry in the list too).
+			stash_pops += 1
 			if sub == "pop":
 				stash_stack.pop_front()
-				stash_pops += 1
 				_say("Dropped refs/stash@{0}", "ok")
 			_builds.append({"kind": "stash_pop"})
 			return true
@@ -1680,7 +1696,7 @@ func _checkout(args: Array) -> bool:
 			side = a.substr(2)
 		elif not str(a).begins_with("-") or after_dashes:
 			paths.append(a)
-	if side == "" and paths.size() == 1 and not after_dashes and (branches.has(paths[0]) or remote_branches.has(paths[0]) or not _known_file(paths[0])):
+	if side == "" and paths.size() == 1 and paths[0] != "." and not after_dashes and (branches.has(paths[0]) or remote_branches.has(paths[0]) or not _known_file(paths[0])):
 		return _switch_to(paths[0], "checkout")
 	return _restore_paths(paths, side, false)
 
