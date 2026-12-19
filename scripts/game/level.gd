@@ -1491,6 +1491,16 @@ func _recovery_hint(step: String) -> String:
 
 
 func level_hint() -> String:
+	var h := _level_hint()
+	# A branch pushed without -u has no upstream, so a bare "git push" would be refused: say the long form.
+	if repo.initialized and repo.upstream == "" and repo.remotes.has("origin"):
+		for tail in ["", " (walk to the >_ post first)"]:
+			if h.ends_with(": git push" + tail):
+				return h.trim_suffix("git push" + tail) + "git push -u origin %s" % repo.head + tail
+	return h
+
+
+func _level_hint() -> String:
 	var step := next_step()
 	var station: int = station_of_step(step) if step != "" else -1
 	var walk := " (walk to the >_ post first)" if station > _station_here() else ""

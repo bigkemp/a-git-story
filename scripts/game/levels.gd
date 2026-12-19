@@ -1119,7 +1119,7 @@ static func _golems() -> Dictionary:
 			"history": [SHIPPED, {"msg": "a nightly polish", "files": {".github/workflows/nightly.yml": NIGHTLY_YML}}],
 			"after": {".github/workflows/ci.yml": CI_YML},
 			"minutes": [1812, 2000], "runs": nightly},
-		{"grew": 0, "add": 0, "commit": 0, "ran": 0, "push": 0},
+		{"grew": 0, "add": 0, "commit": 0, "ran": 0, "push": 0, "runs_read": 1, "viewed": 2, "wfoff": 3},
 		["git", "gh", "add", ".", "commit", "-m", "\"add ci\"", "push", "run", "list", "view", "9", "workflow", "disable", "nightly"],
 		{"ci.yml": Vector2(110, 224)}, [Pal.ORANGE, Pal.GOLD, Pal.RUST, Pal.TEAL], "THE FORGE")
 	# The file sits in .github/workflows/, but its label only has room for the name.

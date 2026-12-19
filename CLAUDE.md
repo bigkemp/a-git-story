@@ -203,3 +203,11 @@ portrait**, so check every UI change in both desktop and portrait.
   `GitRepo` tracks Actions only when setup has "minutes" (`actions_on`): `workflows`, `runs`, `minutes_used/cap`,
   `minute_cost` (macOS 10, Windows 2), `_actions_on_push`, `_run_cmd`, `_workflow_cmd`. Panel extras show MINUTES n/cap.
   Doc labels draw only the file name (`f.get_file()`); a page with fewer than 4 cards centres them on phones.
+- v0.99 playtest fixes (P: "Play the game, fix bugs along the way"): ch49's posts for `gh run list/view` and
+  `gh workflow disable` sat back on island 0 (stations had no `runs_read`/`viewed`/`wfoff`), so the next post was
+  behind you on a real playthrough (the bot opens the terminal anywhere, so it never noticed). `GitRepo.phone_clean`
+  (called by `terminal._on_submit`) turns phone-keyboard curly quotes, "--" auto-dashes, no-break spaces and a
+  capital "Git"/"Gh" back to plain text. `git stash apply` counts like pop (`stash_pops`), `git checkout .` discards
+  edits, and `level_hint` says `git push -u origin <branch>` when the branch has no upstream yet.
+  Capture -23 = 32 other ways players solve chapters (flags, phone typing, riddles, academy, AI); it fails a case
+  when a step's post isn't where the player stands (the normal bot opens the terminal from anywhere).
