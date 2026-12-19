@@ -210,4 +210,4 @@ portrait**, so check every UI change in both desktop and portrait.
   capital "Git"/"Gh" back to plain text. `git stash apply` counts like pop (`stash_pops`), `git checkout .` discards
   edits, and `level_hint` says `git push -u origin <branch>` when the branch has no upstream yet.
   Capture -23 = 32 other ways players solve chapters (flags, phone typing, riddles, academy, AI); it fails a case
-  when a step's post isn't where the player stands (`NOPOST` lines in normal runs flag the same in desktop mode).
+  when a step's post isn't where the player stands (the normal bot opens the terminal from anywhere).

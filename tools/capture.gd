@@ -34,9 +34,6 @@ func wait(seconds: float) -> void:
 
 
 func cmd(level: Level, line: String) -> void:
-	# A player can only open the terminal at a >_ post: flag casts the bot makes from anywhere else.
-	if not level.terminal.is_open and not level.near_post() and not level.terminal.docked:
-		print("NOPOST ch%d '%s' at %s (next station %d)" % [level.def.id, line, level.player.position, level.next_station()])
 	level.terminal.open()
 	for i in line.length():
 		level.terminal._line.text = line.substr(0, i + 1)
@@ -121,7 +118,7 @@ func _run() -> void:
 			["ch46 checkout .", 46, ["git add -A", "git commit -m cp", "claude", "git checkout .", "git push origin main"]],
 			["ch1 phone keyboard", 1, ["Git init", "git add .", "git commit -m \u201cfirst\u201d"]],
 			["ch8 phone dash", 8, ["git restore \u2014staged passwords.txt", "git restore bridge.js"]],
-			["ch16 squash", 16, ["git push origin spell", "gh pr create --fill", "echo \"power = 9\" > spell.js", "git commit -am lift", "git push", "WAIT", "gh pr merge --squash"]],
+			["ch16 squash", 16, ["git push origin spell", "gh pr create --fill", "echo \"power = 9\" > spell.js", "git commit -am lift", "git push origin spell", "WAIT", "gh pr merge --squash"]],
 			["ch17 no list", 17, ["gh workflow run deploy -f version=v1.0"]],
 			["ch33 checkout", 33, ["git checkout quest", "git add .", "git commit -m key"]],
 			["ch34 revert no-edit", 34, ["git revert --no-edit HEAD~1", "git push origin main"]],
