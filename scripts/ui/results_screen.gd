@@ -309,7 +309,7 @@ func _draw() -> void:
 		draw_texture_rect(tex, Rect2((center - Vector2(sz, sz) * 0.5).round(), Vector2(sz, sz)), false)
 	# Which page this was: "CHAPTER 1 - FIRST COMMIT".
 	var lv: int = result.get("level", 1)
-	var kind := "GIT + AI %d" % (lv - Levels.GUILD_FROM + 1) if lv >= Levels.GUILD_FROM else "ACADEMY %d" % (lv - Levels.ACADEMY_FROM + 1) if lv >= Levels.ACADEMY_FROM else "RIDDLE %d" % (lv - Levels.RIDDLES_FROM + 1) if lv >= Levels.RIDDLES_FROM else ("TRIAL %d" % (lv - Levels.TRIALS_FROM + 1) if lv >= Levels.TRIALS_FROM else "CHAPTER %d" % lv)
+	var kind := "ACTIONS %d" % (lv - Levels.ACTIONS_FROM + 1) if lv >= Levels.ACTIONS_FROM else "GIT + AI %d" % (lv - Levels.GUILD_FROM + 1) if lv >= Levels.GUILD_FROM else "ACADEMY %d" % (lv - Levels.ACADEMY_FROM + 1) if lv >= Levels.ACADEMY_FROM else "RIDDLE %d" % (lv - Levels.RIDDLES_FROM + 1) if lv >= Levels.RIDDLES_FROM else ("TRIAL %d" % (lv - Levels.TRIALS_FROM + 1) if lv >= Levels.TRIALS_FROM else "CHAPTER %d" % lv)
 	var nm := str(result.get("name", ""))
 	var ny: float = panel.position.y + g.name_y
 	var kw: int = PixelFont.width(kind + "  ")

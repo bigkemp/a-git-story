@@ -110,7 +110,7 @@ func _ready() -> void:
 	backdrop.dungeon = def.get("dungeon", false) or def.get("dark", false)
 	# The sky changes as the tale goes on: dusk, aurora nights, a storm, dawn, then the ember sky.
 	var ch := int(def.id)
-	backdrop.mood = "aurora" if def.get("guild", false) else "dawn" if def.get("academy", false) else "" if ch <= 4 else ("aurora" if ch <= 8 else ("storm" if ch <= 12 else ("dawn" if ch <= 16 else "ember")))
+	backdrop.mood = "ember" if def.get("actions", false) else "aurora" if def.get("guild", false) else "dawn" if def.get("academy", false) else "" if ch <= 4 else ("aurora" if ch <= 8 else ("storm" if ch <= 12 else ("dawn" if ch <= 16 else "ember")))
 	bg_layer.add_child(backdrop)
 
 	decor = Decor.new()
@@ -555,6 +555,14 @@ func _step_check(step: String) -> bool:
 				return repo.ai_edits > 0 and repo._local_changes().is_empty() and not repo.cursed(repo.tip(repo.head))
 			"prfrom":
 				return repo.prs.any(func(pr): return pr.head == br)
+			"ran":
+				return repo.runs.any(func(r): return r.wf == br and r.event == "push")
+			"viewed":
+				return br in repo.runs_viewed
+			"wfoff":
+				return repo.workflows.has(br) and not repo.workflows[br].active
+	if step == "runs_read":
+		return repo.runs_listed
 	if step == "clean":
 		return repo._local_changes().is_empty() and repo.untracked_files().is_empty()
 	if step.begins_with("merge:"):
@@ -947,7 +955,7 @@ func _on_command(line: String) -> void:
 
 
 var _goal_blocked := ""
-const OUTCOMES := ["deploy", "rollback", "uncursed", "live", "commit_clean", "aiclean", "cherry", "neverfile", "clean"]
+const OUTCOMES := ["deploy", "rollback", "uncursed", "live", "commit_clean", "aiclean", "cherry", "neverfile", "clean", "wfoff"]
 
 
 ## A sticky step that was passed but isn't true any more (the realm cursed again, a secret sealed
@@ -958,7 +966,8 @@ func _broken_outcome() -> String:
 		if key in OUTCOMES and _sticky_done.has(st) and not _step_check(st):
 			return {"deploy": "THE REALM IS CURSED AGAIN", "rollback": "THE REALM IS CURSED AGAIN", "live": "THE REALM IS CURSED AGAIN",
 				"uncursed": "THE CURSE IS BACK", "aiclean": "THE CURSE IS BACK", "commit_clean": "THE SECRET IS SEALED IN",
-				"neverfile": "THE SECRET IS SEALED IN", "cherry": "THE FIX IS GONE", "clean": "LOOSE PAGES LEFT"}.get(key, "SOMETHING CAME UNDONE")
+				"neverfile": "THE SECRET IS SEALED IN", "cherry": "THE FIX IS GONE", "clean": "LOOSE PAGES LEFT",
+				"wfoff": "THE NIGHTLY GOLEM WOKE UP"}.get(key, "SOMETHING CAME UNDONE")
 	return ""
 
 
@@ -1112,6 +1121,18 @@ func _apply_build(b: Dictionary) -> void:
 			return
 		"pr_open":
 			_start_review(b.num)
+		"actions":
+			if b.has("run"):
+				hud.toast("A GOLEM WAKES: RUN %d" % b.run, Pal.ORANGE)
+				Sfx.play("spell")
+				fx.cast(player.position, Pal.ORANGE)
+			elif b.has("off"):
+				hud.toast("%s SLEEPS" % str(b.off).to_upper(), Pal.TEAL)
+				Sfx.play("ok")
+			else:
+				Sfx.play("ok")
+			_refresh_world(true)
+			return
 		"secret":
 			hud.toast("KEY SEALED IN THE VAULT", Pal.GOLD)
 			Sfx.play("key")
