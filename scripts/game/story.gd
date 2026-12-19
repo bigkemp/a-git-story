@@ -735,6 +735,41 @@ const LINES := {
 		},
 		"win": "Your familiar writes fast, git keeps it honest, and the council reviews it all. You are a guild master now.",
 	},
+	49: {
+		"chapter": "ACTIONS 1 - THE GOLEM FORGE",
+		"intro": [
+			"Under the Library sleeps a forge of clockwork golems. Give them a scroll of orders and they work for you, every time new pages arrive.",
+			"But each minute a golem works burns coal from the forge's monthly ration. This month's coal is almost gone, and nobody knows where it went.",
+		],
+		"steps": {
+			"grew:main": [
+				"Your orders scroll is written, in the folder where golems look for orders. Seal it into your journal.",
+				"The orders are sealed. The golems can't read them yet: they only read what is in the Library.",
+				"Add the new file in .github/workflows (git add . works), then commit.",
+			],
+			"ran:ci": [
+				"Send your pages to the Library. Your orders say: wake whenever new pages arrive.",
+				"The pages arrived, a golem woke and ran your tests. That was one run of your workflow, and it cost one minute.",
+				"Push. Your workflow runs on every push.",
+			],
+			"runs_read": [
+				"Ask the forge for its ledger: every time a golem woke, and how long it worked.",
+				"Look at all those runs. Most are the nightly golem, waking on its own every night at three.",
+				"gh run list shows the recent workflow runs.",
+			],
+			"viewed:nightly": [
+				"Open one of the nightly golem's runs and see what it really costs.",
+				"Twelve minutes on a macOS forge, and each of those counts like ten. That is where the coal goes.",
+				"gh run view with the number of a nightly run, like gh run view 9.",
+			],
+			"wfoff:nightly": [
+				"Put the nightly golem to sleep. Its orders stay in the journal; it just stops waking.",
+				"The nightly golem sleeps. Your coal will last until the new moon.",
+				"gh workflow disable nightly.",
+			],
+		},
+		"win": "Orders in a scroll, a golem for every run, and a ration of minutes. Watch which golems wake, and how often.",
+	},
 }
 
 

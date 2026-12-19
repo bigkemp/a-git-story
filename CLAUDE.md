@@ -35,7 +35,7 @@ portrait**, so check every UI change in both desktop and portrait.
 - `scripts/game/levels.gd`: all 48 levels. 1-20 story chapters (`STORY`), 21-32 dungeon trials
   (`TRIALS_FROM`, replays of 1-12 with par), 33-40 riddles (`RIDDLES_FROM`, spell budget,
   outcome steps), 41-44 deploy academy (`ACADEMY_FROM`), 45-48 GIT + AI (`GUILD_FROM`, `claude -w`,
-  worktrees). `_chain`, `_riddle`, `_academy` build the later ones.
+  worktrees), 49 GitHub Actions (`ACTIONS_FROM`, workflows/runs/minutes). `_chain`, `_riddle`, `_academy` build the later ones.
 - `scripts/game/story.gd`: every narrator line (chapter intros, per step [nudge, done, clue], win).
 - `scripts/game/git_repo.gd`: the simulated git/gh/claude command engine.
 - `scripts/game/level.gd`: gameplay, posts (>_), building bridges, narration triggers.
@@ -144,7 +144,7 @@ portrait**, so check every UI change in both desktop and portrait.
 ## Open items
 
 - Two real phones on different networks haven't been tested together on the MQTT relay yet.
-- 65 narrator lines need ElevenLabs clips (`tools/voice/missing.json`).
+- 82 narrator lines need ElevenLabs clips (`tools/voice/missing.json`), incl. the v0.98 Actions chapter.
 - SHARE and haptics untested on a real phone.
 - Dungeon trials still award 3 stars for beating a par time (owner said time doesn't matter; ask).
 - v0.90 polish pass: file names, the hanging GitHub address sign and bridge plaques slide to stay on screen
@@ -196,3 +196,10 @@ portrait**, so check every UI change in both desktop and portrait.
   The floating stick starts under either thumb anywhere in the play area; slide up (`TouchControls.JUMP_UP`, 18 px)
   to jump, hold up for a higher jump. Hint ring bottom-left reads "< SLIDE >" with "^ UP: JUMP" above it.
   Keyboard (Space/Up/W/Z) and gamepad A still jump. Capture -11 now flicks the stick up.
+- v0.98 (P: Actions-minutes email, 1,812 of 2,000 used; "teach me Actions"): chapter 49 "THE GOLEM FORGE", its own
+  map page GITHUB ACTIONS (unlocks after ch12). Golems = workflows, orders scroll = `.github/workflows/*.yml`, coal =
+  included minutes. Steps: add+commit ci.yml, push wakes run (`ran:ci`), `gh run list` (`runs_read`), `gh run view 9`
+  shows a nightly macOS run counting x10 (`viewed:nightly`), `gh workflow disable nightly` (`wfoff:nightly`, an outcome).
+  `GitRepo` tracks Actions only when setup has "minutes" (`actions_on`): `workflows`, `runs`, `minutes_used/cap`,
+  `minute_cost` (macOS 10, Windows 2), `_actions_on_push`, `_run_cmd`, `_workflow_cmd`. Panel extras show MINUTES n/cap.
+  Doc labels draw only the file name (`f.get_file()`); a page with fewer than 4 cards centres them on phones.

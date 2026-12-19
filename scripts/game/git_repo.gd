@@ -82,6 +82,15 @@ var ai_sessions: Array = []
 var ai_forks: Array = []
 var ai_edits := 0
 var reviewed: Array = []
+## GitHub Actions: workflows by name ({file, active}), their runs (newest last) and the monthly
+## minutes meter. Only levels that set "minutes" track them (pushes elsewhere wake no golems).
+var actions_on := false
+var workflows := {}
+var runs: Array = []
+var minutes_used := 0
+var minutes_cap := 0
+var runs_listed := false
+var runs_viewed: Array = []
 ## A file containing this word is "cursed": CI checks fail and the deployed realm breaks.
 const BUG := "CURSE"
 
@@ -177,6 +186,13 @@ func copy() -> GitRepo:
 	g.ai_forks = ai_forks.duplicate()
 	g.ai_edits = ai_edits
 	g.reviewed = reviewed.duplicate()
+	g.actions_on = actions_on
+	g.workflows = workflows.duplicate(true)
+	g.runs = runs.duplicate(true)
+	g.minutes_used = minutes_used
+	g.minutes_cap = minutes_cap
+	g.runs_listed = runs_listed
+	g.runs_viewed = runs_viewed.duplicate()
 	return g
 
 
@@ -249,6 +265,15 @@ func setup(s: Dictionary) -> void:
 		remote_branches[rb] = _new_commit(c.msg, [rt] if rt > 0 else [], rtree)
 	for f in s.get("after", {}):
 		working[f] = s.after[f]
+	if s.has("minutes"):
+		actions_on = true
+		minutes_used = int(s.minutes[0])
+		minutes_cap = int(s.minutes[1])
+		_find_workflows()
+		for r in s.get("runs", []):
+			var run: Dictionary = r.duplicate()
+			run["id"] = runs.size() + 1
+			runs.append(run)
 	for f in s.get("staged", []):
 		index[f] = working[f]
 
@@ -261,7 +286,10 @@ func run(line: String) -> Dictionary:
 	if args.is_empty():
 		pass
 	elif args[0] == "git":
+		var was: Dictionary = remote_branches.duplicate()
 		result.ok = _git(args.slice(1))
+		if result.ok and actions_on and args.size() > 1 and args[1] == "push" and remote_branches != was:
+			_actions_on_push(was)
 	elif args[0] == "gh":
 		result.ok = _gh(args.slice(1))
 	elif args[0] == "claude":
@@ -1861,7 +1889,8 @@ func _gh(args: Array) -> bool:
 		_say("  gh pr status | gh pr view | gh pr checks")
 		_say("  gh pr merge       merge an approved pull request")
 		_say("  gh release create | list    gh workflow run deploy | list")
-		_say("  gh run list | view          gh secret set | list")
+		_say("  gh run list | view <n>      gh secret set | list")
+		_say("  gh workflow list | view | disable | enable <name>")
 		return true
 	if args[0] == "auth":
 		_say("github.com")
@@ -1894,6 +1923,8 @@ func _gh(args: Array) -> bool:
 			return true
 		_say("usage: gh secret set <NAME>  |  gh secret list", "err")
 		return false
+	if args[0] == "run" and actions_on:
+		return _run_cmd(args.slice(1))
 	if args[0] == "run" and args.size() > 1 and args[1] in ["watch", "view"]:
 		if deploys.is_empty():
 			_say("no runs found", "err")
@@ -2142,6 +2173,8 @@ func _help() -> void:
 	_say("  gh release create <tag>           announce a version")
 	_say("  gh workflow run deploy -f version=<tag> [-f env=staging]")
 	_say("  gh secret set <NAME> --body <v>   keys for the workflow")
+	_say("  gh run list | gh run view <n>     GitHub Actions runs")
+	_say("  gh workflow list|disable <name>   workflows (.github/workflows/)")
 	_say("  claude [-w <name>]                the familiar (AI) at work")
 	_say("  git status | git log | git diff | git remote -v")
 	_say("  ls   cat <file>   echo <text> > <file>   clear   hint")
@@ -2351,6 +2384,8 @@ func _release(args: Array) -> bool:
 
 ## gh workflow run deploy [-f version=<tag>]: ships a release to the realm.
 func _workflow(args: Array) -> bool:
+	if actions_on and (args.is_empty() or args[0] in ["list", "view", "disable", "enable"]):
+		return _workflow_cmd(args)
 	if args.is_empty() or args[0] == "list":
 		_say("deploy        active   deploy.yml", "hint")
 		_say("tests         active   tests.yml", "hint")
@@ -2638,3 +2673,167 @@ func _merge_direction_hint(name: String) -> void:
 		return
 	_say("hint: you're on %s. A merge brings another branch into the one you're on." % head, "hint")
 	_say("hint: to bring %s into %s, go there first: git switch %s, then git merge %s" % [head, target, target, head], "hint")
+
+
+# --- GitHub Actions: workflows, runs and minutes ------------------------------------------------
+
+const WF_DIR := ".github/workflows/"
+
+
+## A workflow file's name without folder or .yml ("ci" for .github/workflows/ci.yml).
+static func wf_name(f: String) -> String:
+	return f.trim_prefix(WF_DIR).trim_suffix(".yml").trim_suffix(".yaml")
+
+
+static func _wf_os(content) -> String:
+	for l in str(content).split("\n"):
+		if "runs-on:" in l:
+			return l.get_slice(":", 1).strip_edges()
+	return "ubuntu-latest"
+
+
+## How many included minutes one minute on this runner uses up (macOS ~10x Linux, Windows ~2x).
+static func minute_cost(os: String) -> int:
+	if os.begins_with("macos"):
+		return 10
+	if os.begins_with("windows"):
+		return 2
+	return 1
+
+
+## GitHub only reads workflows that are on GitHub: register any new file in .github/workflows/.
+func _find_workflows() -> void:
+	for b in remote_branches:
+		var tree := _tree_of(remote_branches[b])
+		for f in tree:
+			if str(f).begins_with(WF_DIR) and not workflows.has(wf_name(f)):
+				workflows[wf_name(f)] = {"file": f, "active": true}
+
+
+func _actions_on_push(was: Dictionary) -> void:
+	_find_workflows()
+	for b in remote_branches:
+		if remote_branches[b] == was.get(b, -1):
+			continue
+		var tree := _tree_of(remote_branches[b])
+		for n in workflows:
+			var w: Dictionary = workflows[n]
+			var content = tree.get(w.file)
+			if content == null or not w.active or not "push" in str(content).get_slice("jobs:", 0):
+				continue
+			var os := _wf_os(content)
+			var mins := 1
+			var run := {"id": runs.size() + 1, "wf": n, "title": commit_msg(remote_branches[b]), "event": "push",
+				"branch": b, "os": os, "mins": mins, "ok": not cursed(remote_branches[b])}
+			runs.append(run)
+			minutes_used += mins * minute_cost(os)
+			_say("remote: GitHub Actions: this push woke workflow %s (run %d on %s)" % [n, run.id, os], "ok")
+			_builds.append({"kind": "actions", "run": run.id})
+
+
+func _minutes_line() -> String:
+	return "Actions minutes this month: %d of %d used (%d%%)" % [minutes_used, minutes_cap, int(100.0 * minutes_used / maxf(1.0, minutes_cap))]
+
+
+func _run_cmd(args: Array) -> bool:
+	var sub: String = args[0] if not args.is_empty() else ""
+	if sub == "list" or sub == "ls":
+		var only := ""
+		for i in args.size():
+			if args[i] in ["-w", "--workflow"] and i + 1 < args.size():
+				only = wf_name(str(args[i + 1]))
+		var shown := runs.filter(func(r): return only == "" or r.wf == only)
+		if shown.is_empty():
+			_say("no runs found")
+			return true
+		_say("ID  WORKFLOW EVENT    ON    TIME", "hint")
+		for k in mini(8, shown.size()):
+			var r: Dictionary = shown[shown.size() - 1 - k]
+			_say("%-3s %-8s %-8s %-5s %dm %s" % [str(r.id), r.wf, r.event, str(r.os).get_slice("-", 0), r.mins, "ok" if r.ok else "FAILED"], "ok" if r.ok else "err")
+		if shown.size() > 8:
+			_say("... and %d older runs" % (shown.size() - 8))
+		if not runs_listed:
+			runs_listed = true
+			_builds.append({"kind": "actions"})
+		return true
+	if sub in ["view", "watch"]:
+		if runs.is_empty():
+			_say("no runs found", "err")
+			return false
+		var r: Dictionary = runs[runs.size() - 1]
+		if args.size() > 1 and not str(args[1]).begins_with("-"):
+			var want := str(args[1]).trim_prefix("#")
+			var hit := runs.filter(func(x): return str(x.id) == want)
+			if hit.is_empty():
+				_say("could not find any workflow run with ID %s" % want, "err")
+				_say("hint: gh run list shows each run's ID", "hint")
+				return false
+			r = hit[0]
+		var cost := minute_cost(r.os)
+		_say("%s %s  run %d  (%s, %s)" % ["✓" if r.ok else "X", r.wf, r.id, r.event, r.title], "ok" if r.ok else "err")
+		_say("  job on %s: %s in %dm" % [r.os, "passed" if r.ok else "failed", r.mins])
+		if cost > 1:
+			_say("  %d min on %s counts as %d included minutes (x%d)" % [r.mins, str(r.os).get_slice("-", 0), r.mins * cost, cost], "err")
+		else:
+			_say("  %d min on Linux counts as %d included minute%s" % [r.mins, r.mins, "" if r.mins == 1 else "s"])
+		if r.event == "schedule":
+			_say("  woken by a schedule (cron), not by anyone's push", "hint")
+		_say("  " + _minutes_line(), "hint")
+		if not r.wf in runs_viewed:
+			runs_viewed.append(r.wf)
+			_builds.append({"kind": "actions"})
+		return true
+	if sub in ["cancel", "rerun", "delete"]:
+		_say("no run is in progress to %s here. Every run in the list has finished." % sub, "hint")
+		return false
+	_say("usage: gh run list | gh run view <id>", "err")
+	return false
+
+
+func _workflow_cmd(args: Array) -> bool:
+	_find_workflows()
+	var sub: String = args[0] if not args.is_empty() else "list"
+	if sub == "list":
+		if workflows.is_empty():
+			_say("no workflows found (they live in .github/workflows/ on GitHub)")
+			return true
+		for n in workflows:
+			_say("%-9s %-14s %s" % [n, "active" if workflows[n].active else "disabled_manually", workflows[n].file], "hint")
+		return true
+	if args.size() < 2:
+		_say("usage: gh workflow %s <name>" % sub, "err")
+		return false
+	var n := wf_name(str(args[1]))
+	if not workflows.has(n):
+		_say("could not find any workflows named %s" % n, "err")
+		var known := ", ".join(workflows.keys())
+		_say("hint: workflows on GitHub: %s" % (known if known != "" else "none yet: push a file in .github/workflows/"), "hint")
+		return false
+	var w: Dictionary = workflows[n]
+	match sub:
+		"view":
+			var mine := runs.filter(func(r): return r.wf == n)
+			_say("%s - %s  (%s)" % [n, w.file, "active" if w.active else "disabled"], "hint")
+			_say("Total runs %d" % mine.size())
+			var tree := _tree_of(remote_branches.get(BRANCH, 0))
+			for l in str(tree.get(w.file, "")).strip_edges().split("\n"):
+				_say("  " + l)
+			return true
+		"disable":
+			if not w.active:
+				_say("workflow %s is already disabled" % n, "hint")
+				return true
+			w.active = false
+			_say("✓ Disabled %s" % n, "ok")
+			_say("its file stays in the repo; it just won't run until: gh workflow enable %s" % n, "hint")
+			_builds.append({"kind": "actions", "off": n})
+			return true
+		"enable":
+			if w.active:
+				_say("workflow %s is already enabled" % n, "hint")
+				return true
+			w.active = true
+			_say("✓ Enabled %s" % n, "ok")
+			_builds.append({"kind": "actions", "on": n})
+			return true
+	return false

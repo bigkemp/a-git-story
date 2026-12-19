@@ -7,11 +7,13 @@ extends Object
 ##
 ## Piece "on" keys: init, clone, remote, add:<file>. Mover "on" keys: commit, push.
 
-const COUNT := 48
+const COUNT := 49
 ## The deploy academy: staging, secrets and a grand opening, after the story.
 const ACADEMY_FROM := 41
 ## Git + AI, the familiar's guild: working with an AI coding helper (Claude Code) and git.
 const GUILD_FROM := 45
+## GitHub Actions, the clockwork forge: workflows, runs and the monthly minutes they burn.
+const ACTIONS_FROM := 49
 ## The deep riddles: logic puzzles where only the result counts, with a spell budget.
 const RIDDLES_FROM := 33
 ## Story chapters 1-20; the dungeon trials 21-32 replay chapters 1-12 against the clock.
@@ -108,6 +110,8 @@ static func get_level(id: int) -> Dictionary:
 			return _two_futures()
 		48:
 			return _proposal()
+		49:
+			return _golems()
 	if id >= TRIALS_FROM and id < TRIALS_FROM + 12:
 		return _trial(id)
 	return _first_commit()
@@ -132,6 +136,8 @@ static func _trial(id: int) -> Dictionary:
 
 ## What players call a level: "Chapter 7", "Dungeon trial 3", "Riddle 2", "Academy 1", "Git + AI 4".
 static func place_name(lv: int) -> String:
+	if lv >= ACTIONS_FROM:
+		return "Actions %d" % (lv - ACTIONS_FROM + 1)
 	if lv >= GUILD_FROM:
 		return "Git + AI %d" % (lv - GUILD_FROM + 1)
 	if lv >= ACADEMY_FROM:
@@ -149,7 +155,7 @@ const STEP_LABELS := {
 	"tag": "git tag", "push_tag": "push the tag", "release": "gh release", "deploy": "deploy",
 	"rollback": "roll back", "ignore": ".gitignore", "commit_clean": "clean commit", "cherry": "cherry-pick",
 	"fix_bug": "lift the curse", "push_fix": "push the fix", "merge_fix": "merge the fix", "pr": "gh pr create",
-	"pr_merge": "gh pr merge", "push": "git push", "switch": "new branch", "clean": "all sealed",
+	"pr_merge": "gh pr merge", "push": "git push", "switch": "new branch", "clean": "all sealed", "runs_read": "gh run list",
 }
 
 
@@ -164,7 +170,8 @@ static func step_label(step: String) -> String:
 			"neverfile": "%s never sealed", "dirty": "%s edited", "tagtip": "tag on %s", "live": "%s live",
 			"staged": "%s staged", "tried": "%s tried", "released": "%s released", "secret": "secret %s",
 			"aiwork": "familiar at work", "aifork": "a second future", "reviewed": "reviewed", "wtgone": "room cleared",
-			"aiedit": "familiar's edit", "aiclean": "curse undone", "prfrom": "PR from %s"}
+			"aiedit": "familiar's edit", "aiclean": "curse undone", "prfrom": "PR from %s",
+			"ran": "%s ran", "viewed": "%s run read", "wfoff": "%s asleep"}
 		if words.has(kind):
 			var w: String = words[kind]
 			return w % arg if w.contains("%s") else w
@@ -1089,3 +1096,41 @@ static func _proposal() -> Dictionary:
 			"synced:worktree-scroll": "send its branch to GitHub: git push -u origin worktree-scroll",
 			"prfrom:worktree-scroll": "ask for review: gh pr create --head worktree-scroll",
 			"pr_merge": "wait for the checks and an approval, then: gh pr merge 1"})
+
+
+
+# --- GitHub Actions: the clockwork forge ---------------------------------------------------------
+
+## The orders the player writes: test on every push, on a Linux runner (1 minute counts as 1).
+const CI_YML := "on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm test\n"
+## The leak: a nightly job on a macOS runner (each minute counts about ten times).
+const NIGHTLY_YML := "on:\n  schedule:\n    - cron: '0 3 * * *'\njobs:\n  polish:\n    runs-on: macos-latest\n    steps:\n      - run: npm run polish\n"
+
+
+## Actions 1: write a workflow, push it, read the runs, find what eats the minutes, stop it.
+## The minutes start where P's own account was (1,812 of 2,000) when P asked for this chapter.
+static func _golems() -> Dictionary:
+	var nightly := []
+	for i in 9:
+		nightly.append({"wf": "nightly", "title": "nightly polish", "event": "schedule", "branch": "main", "os": "macos-latest", "mins": 12 + (i % 3), "ok": true})
+	var d := _chain(49, "THE GOLEM FORGE", "WAKE A GOLEM, STOP THE MINUTE LEAK", "workflows, runs, minutes",
+		[["grew:main", "ran:ci"], ["runs_read"], ["viewed:nightly"], ["wfoff:nightly"]],
+		{"initialized": true, "remote": true, "pushed": ["main"],
+			"history": [SHIPPED, {"msg": "a nightly polish", "files": {".github/workflows/nightly.yml": NIGHTLY_YML}}],
+			"after": {".github/workflows/ci.yml": CI_YML},
+			"minutes": [1812, 2000], "runs": nightly},
+		{"grew": 0, "add": 0, "commit": 0, "ran": 0, "push": 0},
+		["git", "gh", "add", ".", "commit", "-m", "\"add ci\"", "push", "run", "list", "view", "9", "workflow", "disable", "nightly"],
+		{"ci.yml": Vector2(110, 224)}, [Pal.ORANGE, Pal.GOLD, Pal.RUST, Pal.TEAL], "THE FORGE")
+	# The file sits in .github/workflows/, but its label only has room for the name.
+	d["docs"] = {".github/workflows/ci.yml": d.docs["ci.yml"]}
+	d["actions"] = true
+	d["solution"] = [["git add .", "git commit -m \"add ci\"", "git push"], ["gh run list"], ["gh run view 9"], ["gh workflow disable nightly"]]
+	d = _academy(d, ["THE GOLEM WAKES", "THE LEDGER READ", "THE LEAK FOUND", "THE LEAK STOPPED"],
+		{"grew:main": "seal the orders scroll: git add . then git commit -m \"add ci\"",
+			"ran:ci": "send it to GitHub; the push wakes the workflow: git push",
+			"runs_read": "list the workflow runs: gh run list",
+			"viewed:nightly": "open one of the nightly runs to see its cost: gh run view 9",
+			"wfoff:nightly": "stop the scheduled workflow (its file stays): gh workflow disable nightly"})
+	d["win_title"] = "THE GOLEMS OBEY!"
+	return d

@@ -102,7 +102,7 @@ func _draw() -> void:
 	var blocks := _label_blocks()
 	for f in names:
 		var at: Vector2 = def.docs[f]
-		var half := PixelFont.width(f) * 0.5
+		var half := PixelFont.width(f.get_file()) * 0.5
 		var x := _clamp_to_view(at.x, half + 2, 20)
 		_doc_x[f] = x
 		var row := -1
@@ -346,7 +346,7 @@ func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
 	if state == "gone":
 		# Not in this branch's working tree.
 		draw_rect(Rect2(at + Vector2(-5, -12 + bob), Vector2(11, 13)), Color(Pal.VOID, 0.7))
-		PixelFont.draw_centered(self, lx, at.y - 24 - lift + bob, f, Color(Pal.DUSK, 0.5), 1, Pal.INK)
+		PixelFont.draw_centered(self, lx, at.y - 24 - lift + bob, f.get_file(), Color(Pal.DUSK, 0.5), 1, Pal.INK)
 		return
 	if repo.initialized:
 		match state:
@@ -365,7 +365,7 @@ func _doc(f: String, at: Vector2, repo: GitRepo) -> void:
 			"committed":
 				c = Pal.SKY_BLUE if repo.is_pushed() else Pal.ORANGE
 				tag = "*"
-	PixelFont.draw_centered(self, lx, at.y - 24 - lift + bob, f, c, 1, Pal.INK)
+	PixelFont.draw_centered(self, lx, at.y - 24 - lift + bob, f.get_file(), c, 1, Pal.INK)
 	if tag != "":
 		var tb := Rect2(at + Vector2(4, -15 + bob), Vector2(7, 9))
 		draw_rect(tb.grow(1), Pal.INK)
@@ -792,6 +792,8 @@ func _repo_extras(repo: GitRepo) -> String:
 		bits.append("STAGING " + repo.staging)
 	if not repo.worktrees.is_empty():
 		bits.append("ROOMS %d" % repo.worktrees.size())
+	if repo.minutes_cap > 0:
+		bits.append("MINUTES %d/%d" % [repo.minutes_used, repo.minutes_cap])
 	return "  ".join(bits)
 
 

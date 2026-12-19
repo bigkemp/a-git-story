@@ -136,7 +136,7 @@ func _show_title() -> void:
 
 
 ## The chapter list comes in pages: the story, the shipping chapters, and the dungeon trials.
-const PAGES := [["THE STORY", 1, 12], ["SHIPPING", 13, 20], ["THE DUNGEON", 21, 32], ["THE DEEP RIDDLES", 33, 40], ["DEPLOY ACADEMY", 41, 44], ["GIT + AI", 45, 48]]
+const PAGES := [["THE STORY", 1, 12], ["SHIPPING", 13, 20], ["THE DUNGEON", 21, 32], ["THE DEEP RIDDLES", 33, 40], ["DEPLOY ACADEMY", 41, 44], ["GIT + AI", 45, 48], ["GITHUB ACTIONS", 49, 49]]
 const PAGE_BLURB := [
 	"A fog erases any work that isn't saved. Walk to each >_ post and type git commands to build your path.",
 	"Ship your work: tags, releases and deploys send it out to the realm.",
@@ -144,6 +144,7 @@ const PAGE_BLURB := [
 	"Logic puzzles: only the result counts, and your commands are limited.",
 	"Deploy safely: staging first, secrets in the vault.",
 	"Work with an AI helper: give it its own branch, read its work, then merge.",
+	"Golems that work on GitHub for you: workflows, their runs, and the minutes they burn.",
 ]
 var _page := 0
 var _shown: Array = []
@@ -159,7 +160,9 @@ func _show_levels() -> void:
 		var n: int = int(l[0])
 		# Each part of the story has its own colour; the dungeon is torchlit stone.
 		var tint: Color = [Pal.GREEN, Pal.PURPLE, Pal.PURPLE, Pal.TEAL, Pal.BLUE, Pal.RED, Pal.LILAC, Pal.YELLOW, Pal.ORANGE, Pal.GOLD, Pal.SKY_BLUE, Pal.LILAC][(n - 1) % 12]
-		if n >= Levels.GUILD_FROM:
+		if n >= Levels.ACTIONS_FROM:
+			tint = [Pal.ORANGE, Pal.GOLD, Pal.RUST, Pal.TEAL][(n - Levels.ACTIONS_FROM) % 4]
+		elif n >= Levels.GUILD_FROM:
 			tint = [Pal.ORANGE, Pal.RUST, Pal.LILAC, Pal.GOLD][(n - Levels.GUILD_FROM) % 4]
 		elif n >= Levels.ACADEMY_FROM:
 			tint = [Pal.TEAL, Pal.GREEN, Pal.GOLD, Pal.SKY_BLUE][(n - Levels.ACADEMY_FROM) % 4]
@@ -208,10 +211,12 @@ static func next_chapter() -> int:
 
 ## What opens a locked card, in the words of that page.
 static func lock_text(lid: int) -> String:
-	if lid == Levels.GUILD_FROM or lid == Levels.RIDDLES_FROM:
+	if lid == Levels.GUILD_FROM or lid == Levels.RIDDLES_FROM or lid == Levels.ACTIONS_FROM:
 		return "finish chapter 12 to unlock"
 	if lid == Levels.ACADEMY_FROM:
 		return "finish chapter 20 to unlock"
+	if lid > Levels.ACTIONS_FROM:
+		return "finish actions %d to unlock" % (lid - Levels.ACTIONS_FROM)
 	if lid > Levels.GUILD_FROM:
 		return "finish git + ai %d to unlock" % (lid - Levels.GUILD_FROM)
 	if lid > Levels.ACADEMY_FROM:
@@ -224,6 +229,8 @@ static func lock_text(lid: int) -> String:
 static func is_unlocked(id: int) -> bool:
 	if id > Levels.COUNT:
 		return false
+	if id >= Levels.ACTIONS_FROM:
+		return Save.best_stars(12 if id == Levels.ACTIONS_FROM else id - 1) > 0
 	if id >= Levels.GUILD_FROM:
 		return Save.best_stars(12 if id == Levels.GUILD_FROM else id - 1) > 0
 	if id >= Levels.ACADEMY_FROM:
@@ -277,7 +284,7 @@ func _layout_inner() -> void:
 		vb.position = Vector2(sb.size.x - 4, vp.y - 18)
 	else:
 		var n := _shown.size()
-		var per_row := mini(n, 6) if not Layout.portrait else 4
+		var per_row := mini(n, 6) if not Layout.portrait else mini(n, 4)
 		var cw := 62.0 if not Layout.portrait else 56.0
 		var gap := 4.0 if not Layout.portrait else 3.0
 		var total := per_row * cw + (per_row - 1) * gap
@@ -318,8 +325,9 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 	var w := b.size.x
 	var cx := round(w * 0.5)
 	var trial := id >= Levels.TRIALS_FROM
-	var guild := id >= Levels.GUILD_FROM
-	var academy := id >= Levels.ACADEMY_FROM and not guild
+	var actions := id >= Levels.ACTIONS_FROM
+	var guild := id >= Levels.GUILD_FROM and not actions
+	var academy := id >= Levels.ACADEMY_FROM and not guild and not actions
 	var riddle := id >= Levels.RIDDLES_FROM and not academy
 	var locked := b.disabled
 	var lit := b.is_lit()
@@ -361,7 +369,7 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 	b.draw_rect(rr, Pal.shade(rib, 0.35))
 	b.draw_rect(Rect2(rr.position, Vector2(rr.size.x, 1)), Pal.light(rib, 0.1))
 	b.draw_rect(Rect2(rr.position.x, rr.end.y - 1, rr.size.x, 1), Pal.shade(rib, 0.55))
-	var kind := "GIT+AI" if guild else "ACADEMY" if academy else "RIDDLE" if riddle else "TRIAL" if trial else "CHAPTER"
+	var kind := "ACTIONS" if actions else "GIT+AI" if guild else "ACADEMY" if academy else "RIDDLE" if riddle else "TRIAL" if trial else "CHAPTER"
 	PixelFont.draw_centered(b, cx, rr.position.y + 1, kind, Color("fff4dc") if not locked else Color("b8a890"), 1, Color(0, 0, 0, 0.5))
 	# The pin that holds it to the board.
 	var pin := Vector2(cx - 1, 1 + lift)
@@ -369,7 +377,7 @@ func _draw_card(b: PixelButton, l: Array) -> void:
 	b.draw_rect(Rect2(pin + Vector2(0, 1), Vector2(3, 3)), Pal.RUST if not locked else Pal.STONE_LIGHT)
 	b.draw_rect(Rect2(pin + Vector2(0, 1), Vector2(1, 1)), Color("ffb58a") if not locked else Pal.STONE_TOP)
 	# The wax seal with the number pressed into it.
-	var num := str(id - Levels.GUILD_FROM + 1 if guild else id - Levels.ACADEMY_FROM + 1 if academy else id - Levels.RIDDLES_FROM + 1 if riddle else id - Levels.TRIALS_FROM + 1 if trial else id)
+	var num := str(id - Levels.ACTIONS_FROM + 1 if actions else id - Levels.GUILD_FROM + 1 if guild else id - Levels.ACADEMY_FROM + 1 if academy else id - Levels.RIDDLES_FROM + 1 if riddle else id - Levels.TRIALS_FROM + 1 if trial else id)
 	var sc := Vector2(cx, sheet.position.y + 28)
 	var wax := tint if not locked else Color("5a4636")
 	_wax_seal(b, sc, 12.0, wax, locked)
@@ -623,7 +631,7 @@ func _draw() -> void:
 		PixelFont.draw_centered(self, vp.x * 0.5, my, msg, Color("ffd76a"), 1, Pal.INK)
 	# On an upright phone the logo fills the top, so the version moves to the bottom corner.
 	if not (Layout.portrait and _mode == "title"):
-		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.97 - VISUAL PASS", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
+		PixelFont.draw_right(self, vp.x - 4, 4.0, "VERSION 0.98 - GITHUB ACTIONS", Color(Pal.YELLOW, 0.8), 1, Pal.INK)
 
 
 ## A dark translucent ribbon under the subtitle, with gold filigree running out from both ends.
