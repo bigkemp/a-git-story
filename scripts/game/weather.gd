@@ -67,12 +67,14 @@ func _draw() -> void:
 				var p := _drift(i, vp, cam, 2.0, -3.0, 10.0)
 				var b := 0.5 + 0.5 * sin(_time * 0.7 + i * 1.3)
 				draw_rect(Rect2(p, Vector2.ONE), Color(Color("d8c8f0"), 0.35 * b))
-	# Corners of the view fall away into the dark, in soft steps.
-	for i in 6:
-		var a := 0.055
-		var w := 5.0 * (6 - i)
-		draw_rect(Rect2(0, 0, w, vp.y), Color(0.03, 0.02, 0.07, a))
-		draw_rect(Rect2(vp.x - w, 0, w, vp.y), Color(0.03, 0.02, 0.07, a))
+	# The sides of the view fall away into the dark: a smooth fade, narrower on a phone. (Steps of
+	# flat rectangles showed as vertical stripes over a bright sky.)
+	var w := roundf(vp.x * 0.075)
+	var edge := Color(0.03, 0.02, 0.07, 0.28)
+	var clear := Color(edge, 0.0)
+	for x in [0.0, vp.x]:
+		var inner: float = w if x == 0.0 else vp.x - w
+		draw_polygon(PackedVector2Array([Vector2(x, 0), Vector2(inner, 0), Vector2(inner, vp.y), Vector2(x, vp.y)]), PackedColorArray([edge, clear, clear, edge]))
 
 
 ## Where speck i is now: it falls and blows across the view and wraps around the edges.

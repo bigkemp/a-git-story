@@ -164,9 +164,11 @@ func _draw() -> void:
 	_strip(self, _near, cam.x * 0.34, vp.y)
 	_fireflies(vp, cam)
 	# Below the painted land (an upright phone looks down into the gaps): dark slopes into the fog.
+	# Starts on the strip's own whole-pixel bottom row, or a line of sky shows through on phones.
 	var deep := Color(DEEP[mood])
+	var land_end := round(vp.y)
 	for i in 8:
-		draw_rect(Rect2(0, vp.y + i * 14.0, vp.x, 14.0 if i < 7 else 4000.0), deep.darkened(i * 0.05))
+		draw_rect(Rect2(0, land_end + i * 14.0, vp.x, 14.0 if i < 7 else 4000.0), deep.darkened(i * 0.05))
 
 
 ## A layer that repeats sideways, standing with its bottom row on `bottom`.

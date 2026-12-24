@@ -9,9 +9,11 @@ uniform vec4 light_colors[14];
 uniform int light_count = 0;
 uniform vec3 ambient = vec3(1.0);
 varying vec2 world;
+varying float ink;   // 1 on the plain outline, which has no texture: light would speckle it
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	ink = step(COLOR.r + COLOR.g + COLOR.b, 0.3);
 }
 
 float bayer(vec2 p) {
@@ -41,4 +43,7 @@ void fragment() {
 	vec3 shaded = COLOR.rgb * ambient;
 	// A little of the raw light too, so near-black joints still catch the glow.
 	COLOR.rgb = mix(shaded + (albedo.rgb * 1.5 + 0.035) * lit, albedo.rgb * 1.1, n.b);
+	if (ink > 0.5) {
+		COLOR.rgb = vec3(0.043, 0.039, 0.035);
+	}
 }
