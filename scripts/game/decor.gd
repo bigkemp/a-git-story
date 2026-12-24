@@ -1379,6 +1379,8 @@ func _owl(at: Vector2, left: bool) -> void:
 const TRAIL_STEP := 4.0    # trail points are this far apart, however fast frames come
 const FOLLOW_GAP := 6       # trail points between one follower and the next (about 24 px)
 var _trail: Array[Vector2] = []
+var _trail_air: Array[bool] = []   # was that point recorded in mid-jump?
+var _settle_t := 0.0
 var _trail_paused := false
 var _joined := {}           # name -> order they joined in
 var _followers: Array = []
@@ -1395,20 +1397,42 @@ func _record_trail() -> void:
 		return
 	if _trail_paused and not _trail.is_empty() and p.distance_to(_trail[_trail.size() - 1]) > 20.0:
 		_trail_paused = false
-		_trail = [p]
+		_restart_trail(p)
 		for f in _joined:
 			level.fx.burst(p + Vector2(-14.0 * (int(_joined[f]) + 1) * level.player.facing, -10), Pal.LILAC if f == "MIRA" else Pal.SKY_BLUE, 10)
 		return
 	_trail_paused = false
 	if _trail.is_empty() or p.distance_to(_trail[_trail.size() - 1]) > 64.0:
-		_trail = [p]   # a respawn or a lift jump: start the trail afresh
+		_restart_trail(p)   # a respawn or a lift jump: start the trail afresh
 		return
 	var last := _trail[_trail.size() - 1]
+	var air := not level.player.is_on_floor()
 	while p.distance_to(last) >= TRAIL_STEP:
 		last = last.move_toward(p, TRAIL_STEP)
 		_trail.append(last)
+		_trail_air.append(air)
+	# You landed and stood still while a friend was half way through your jump: the trail only grows
+	# as you move, so let it run on until they have landed too.
+	if not air and _friend_in_air() and _time - _settle_t > 0.02:
+		_settle_t = _time
+		_trail.append(p)
+		_trail_air.append(false)
 	while _trail.size() > FOLLOW_GAP * 4 + 2:
 		_trail.pop_front()
+		_trail_air.pop_front()
+
+
+func _restart_trail(p: Vector2) -> void:
+	_trail = [p]
+	_trail_air = [false]
+
+
+func _friend_in_air() -> bool:
+	for f in _joined:
+		var i := _trail.size() - 1 - FOLLOW_GAP * (int(_joined[f]) + 1)
+		if i >= 0 and _trail_air[i]:
+			return true
+	return false
 
 
 func merged_in(branch: String) -> bool:

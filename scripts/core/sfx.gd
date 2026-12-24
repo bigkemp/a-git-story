@@ -49,7 +49,7 @@ const VOICE_DB := 4.0
 var _music_db := MUSIC_DB
 var _duck := 0.0
 var _voice_len := 0.0
-const FILES := ["step", "jump", "land", "appear", "block", "key", "click", "ok", "error", "fall", "push", "win", "star", "page", "door", "hint", "thunder", "spell"]
+const FILES := ["step", "jump", "land", "appear", "block", "key", "click", "ok", "error", "fall", "push", "win", "star", "page", "door", "hint", "thunder", "spell", "cast"]
 
 
 func _ready() -> void:

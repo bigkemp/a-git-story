@@ -52,11 +52,19 @@ static var strikes_off := false
 var _focus := Vector2.ZERO
 var _focus_t := 0.0
 var _shake := 0.0
+## A hard landing pushes the view down a touch and it springs back.
+var _dip := 0.0
 var _done := false
 var _commands := 0
 var _terminal_seen := false
 var _pause_layer: CanvasLayer
 var backdrop: Backdrop
+var lights: LightField
+var weather: Weather
+## How much of its own colour the stone shows before any lamp reaches it, per biome.
+const BIOME_AMBIENT := {"dusk": Vector3(0.86, 0.84, 1.0), "aurora": Vector3(0.78, 0.9, 1.0), "storm": Vector3(0.92, 0.96, 1.04),
+	"dawn": Vector3(0.98, 0.9, 0.9), "ember": Vector3(1.05, 0.9, 0.88), "dungeon": Vector3(0.86, 0.82, 0.98)}
+const FOG_TINT := {"dusk": Color("4a3f6e"), "aurora": Color("2c5a74"), "storm": Color("3c434f"), "dawn": Color("a8687a"), "ember": Color("6a2a22"), "dungeon": Color("241c38")}
 var ghosts: Ghosts
 ## The >_ post the player was last standing at (-1: none), so arriving pops the terminal once.
 var _at_post := -1
@@ -97,6 +105,9 @@ func _ready() -> void:
 		track = "dungeon"
 	elif def.id >= 17 and def.id <= Levels.STORY:
 		track = "finale"
+	elif not def.get("dark", false):
+		# Each sky has its own version of the travelling music.
+		track = {"aurora": "aurora", "storm": "storm", "dawn": "dawn", "ember": "finale"}.get(_mood(), "level")
 	Sfx.music(track)
 	if def.get("dungeon", false) or def.get("dark", false):
 		var dark := CanvasModulate.new()
@@ -109,9 +120,12 @@ func _ready() -> void:
 	backdrop = Backdrop.new()
 	backdrop.dungeon = def.get("dungeon", false) or def.get("dark", false)
 	# The sky changes as the tale goes on: dusk, aurora nights, a storm, dawn, then the ember sky.
-	var ch := int(def.id)
-	backdrop.mood = "ember" if def.get("actions", false) else "aurora" if def.get("guild", false) else "dawn" if def.get("academy", false) else "" if ch <= 4 else ("aurora" if ch <= 8 else ("storm" if ch <= 12 else ("dawn" if ch <= 16 else "ember")))
+	backdrop.mood = _mood()
 	bg_layer.add_child(backdrop)
+	lights = LightField.new()
+	var biome := "dungeon" if backdrop.dungeon else "dusk" if backdrop.mood == "" else backdrop.mood
+	lights.stone.set_shader_parameter("ambient", BIOME_AMBIENT[biome])
+	add_child(_fog_bank(biome, 226.0, 60.0, 5.0, 0.95))
 
 	decor = Decor.new()
 	decor.level = self
@@ -119,7 +133,7 @@ func _ready() -> void:
 
 	var terrain := Terrain.new()
 	add_child(terrain)
-	terrain.setup(_islands, _prop_keep_out())
+	terrain.setup(_islands, _prop_keep_out(), biome, lights)
 
 	var clouds: Array = def.get("branch_clouds", []).duplicate()
 	if def.has("cloud"):
@@ -186,9 +200,15 @@ func _ready() -> void:
 		pc.hero = player
 	player.landed.connect(_on_landed)
 	player.hard_landed.connect(func():
-		_shake = maxf(_shake, 0.12)
+		_dip = 3.0
+		fx.ring(player.position, Pal.PAPER, 22.0, 0.25, 0.18)
 		Sfx.buzz(18))
 	player.fx = fx
+	player.lights = lights
+	fx.lights = lights
+	terrain.follow(player)
+	add_child(_fog_bank(biome, 252.0, 74.0, 9.0, 0.6))
+	add_child(lights)
 	add_child(fx)
 
 	camera = Camera2D.new()
@@ -202,6 +222,14 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	backdrop.camera = camera
+	var air_layer := CanvasLayer.new()
+	air_layer.layer = 2
+	add_child(air_layer)
+	weather = Weather.new()
+	weather.camera = camera
+	weather.mood = backdrop.mood
+	weather.dungeon = backdrop.dungeon
+	air_layer.add_child(weather)
 
 	var ui := CanvasLayer.new()
 	ui.layer = 5
@@ -257,6 +285,52 @@ func _ready() -> void:
 				terminal.solve_lines.append(c)
 	_refresh_world(false)
 	_welcome.call_deferred()
+
+
+## Lights that come and go: the next >_ post, what your spells have built, and the goal once saved.
+func _update_lights() -> void:
+	var st := next_station() if not _done else -1
+	if st >= 0 and st < _stands.size():
+		var r := stand_rect(st)
+		lights.hold("post", Vector2(r.end.x - 9.0, r.position.y - 14.0), Color("4ade80"), 58.0, 0.75 + 0.2 * sin(Time.get_ticks_msec() / 500.0))
+	else:
+		lights.hold("post", Vector2.ZERO, Color.WHITE, 1.0, 0.0)
+	for id in pieces:
+		var pc: CodePiece = pieces[id]
+		var on := pc.built and pc.active
+		for k in pc.rects.size():
+			if k % 2 == 1 and pc.rects.size() > 2:
+				continue
+			var pr: Rect2 = pc.rects[k]
+			lights.hold("%s/%d" % [id, k], pr.get_center(), pc.color, minf(90.0, 34.0 + pr.size.x * 0.4), 0.6 if on else 0.0)
+	for id in movers:
+		var mv: Mover = movers[id]
+		lights.hold(id, mv.position + mv.size * 0.5, mv.color, 60.0, 0.6 if mv.built and mv.active else 0.0)
+	if def.goal_kind == "vault":
+		var g: Rect2 = _islands[def.goal_island]
+		lights.hold("goal", Vector2(def.goal_x + 22.0, g.position.y - 12.0), Color("ffb84d"), 92.0, 1.1 if next_step() == "" else 0.45)
+
+
+## The sky over this chapter: "" is dusk.
+func _mood() -> String:
+	var ch := int(def.id)
+	return "ember" if def.get("actions", false) else "aurora" if def.get("guild", false) else "dawn" if def.get("academy", false) else "" if ch <= 4 else ("aurora" if ch <= 8 else ("storm" if ch <= 12 else ("dawn" if ch <= 16 else "ember")))
+
+
+## A bank of the Forgetting: fog that starts at world height `top` and thickens over `depth`.
+func _fog_bank(biome: String, top: float, depth: float, speed: float, strength: float) -> Node2D:
+	var bank := Node2D.new()
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/art/fog.gdshader")
+	m.set_shader_parameter("tint", FOG_TINT[biome])
+	m.set_shader_parameter("top", top)
+	m.set_shader_parameter("depth", depth)
+	m.set_shader_parameter("speed", speed)
+	m.set_shader_parameter("strength", strength)
+	bank.material = m
+	var area := Rect2(-200.0, top - 50.0, float(def.world_w) + 400.0, 500.0)
+	bank.draw.connect(func(): bank.draw_rect(area, Color.WHITE))
+	return bank
 
 
 ## Spots the island props stay away from: files, the start, every >_ post, the sign, the goal
@@ -400,7 +474,9 @@ func _physics_process(delta: float) -> void:
 	if Layout.portrait and not terminal.is_open:
 		lift = -36.0
 	_cam_lift = move_toward(_cam_lift if _cam_lift != 0.0 else lift, lift, delta * 60.0)
-	var target := player.position + Vector2(_look, _cam_lift)
+	_dip = move_toward(_dip, 0.0, delta * 14.0)
+	var target := player.position + Vector2(_look, _cam_lift + _dip * 2.0)
+	_update_lights()
 	if _focus_t > 0.0:
 		_focus_t -= delta
 		target = target.lerp(_focus, 0.7)
@@ -420,6 +496,7 @@ func _physics_process(delta: float) -> void:
 	camera.offset.y = move_toward(camera.offset.y, panel * 0.5, delta * 400.0)
 	if Layout.portrait:
 		backdrop.bottom_inset = camera.offset.y * 2.0 * camera.zoom.y
+		weather.bottom_inset = panel
 		# Where the ground is on screen, so the hills and towers stand on it (smoothed).
 		var ground_y := player.position.y
 		for r in _islands:
@@ -941,6 +1018,7 @@ func _on_command(line: String) -> void:
 		player.cast()
 		var kind: String = result.builds[0].get("kind", "")
 		fx.cast(player.position, Pal.COMMAND.get(kind, Pal.LILAC))
+		Sfx.play("cast")
 		player.crystal = Pal.COMMAND.get(kind, Pal.LILAC)
 		Sfx.buzz(25)
 		decor.react("ok")
@@ -1412,6 +1490,7 @@ func _play_star_pickup() -> void:
 		Sfx.play("win")
 		Sfx.buzz(120)
 		fx.burst(star.position, Pal.GOLD, 30)
+		fx.celebrate(star.position)
 		player.cheer())
 	tw.tween_property(star, "position", head, 0.25).set_trans(Tween.TRANS_BACK)
 	tw.parallel().tween_property(star, "scale", Vector2(1.2, 1.2), 0.25)

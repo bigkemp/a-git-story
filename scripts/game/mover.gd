@@ -106,7 +106,7 @@ func _draw() -> void:
 		if _glitch > 0.0:
 			c = Color(Pal.RED, 0.8)
 		_spectral(r, c)
-		PixelFont.draw_centered(self, size.x * 0.5, -12 + 2.0 * sin(_time * 2.0), "?", Color(Pal.DUSK, a + 0.2))
+		PixelFont.draw_outlined(self, Vector2(size.x * 0.5 - 2.0, -12 + 2.0 * sin(_time * 2.0)), "?", Pal.LILAC)
 		# The lift's dotted rail up to the cloud.
 		if kind == "lift":
 			var y := 0.0
@@ -230,8 +230,10 @@ func _plaque(pos: Vector2, w: float, text: String, c: Color) -> void:
 ## Not cast yet: a faint slab of light with rune corners and a spark along its top.
 func _spectral(r: Rect2, c: Color) -> void:
 	var a := c.a
-	draw_rect(r, Color(c, a * 0.12))
-	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color(c, a * 0.55))
+	c = c.lightened(0.25)
+	draw_rect(r, Color(0.05, 0.04, 0.1, 0.35))
+	draw_rect(r, Color(c, a * 0.22))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color(c, minf(1.0, a * 1.2)))
 	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Color(c, a * 0.25))
 	for corner in [Vector2(0, 0), Vector2(r.size.x - 4, 0), Vector2(0, r.size.y - 1), Vector2(r.size.x - 4, r.size.y - 1)]:
 		draw_rect(Rect2(corner, Vector2(4, 1)), Color(c, minf(1.0, a * 1.6)))
