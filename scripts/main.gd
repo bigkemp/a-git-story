@@ -82,18 +82,34 @@ func _apply_sharpness() -> void:
 	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if sharp else Window.CONTENT_SCALE_MODE_VIEWPORT
 
 
-## A phone that can't keep up at full resolution drops to the small picture for good (this session):
-## three seconds in a row under 40 frames a second inside a level.
+## A phone that can't keep up at full resolution drops to the small picture for this session: three
+## seconds in a row under 40 frames a second. If that doesn't make it faster, the frame rate was capped
+## by something else (iPhones hold 30 in Low Power Mode), so the sharp picture comes back for good.
 var _slow := false
 var _slow_t := 0.0
+var _slow_from := 0.0
+var _speed_known := false
 
 
 func _process(delta: float) -> void:
-	if _slow or not Layout.portrait or not _screen is Level or capturing:
+	if _speed_known or not Layout.portrait or _screen == null or capturing:
 		return
-	_slow_t = _slow_t + delta if Engine.get_frames_per_second() < 40.0 else 0.0
+	var fps := Engine.get_frames_per_second()
+	# Long frames are loading, not drawing: count at most a fifth of a second for each.
+	var step := minf(delta, 0.2)
+	if _slow:
+		_slow_t += step
+		if _slow_t > 3.0:
+			_speed_known = true
+			if fps < _slow_from * 1.2:
+				_slow = false
+				_apply_sharpness()
+		return
+	_slow_t = _slow_t + step if fps < 40.0 else 0.0
 	if _slow_t > 3.0:
 		_slow = true
+		_slow_t = 0.0
+		_slow_from = fps
 		_apply_sharpness()
 
 

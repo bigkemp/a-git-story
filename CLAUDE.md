@@ -32,7 +32,7 @@ portrait**, so check every UI change in both desktop and portrait.
 ## Layout
 
 - `scripts/main.gd`: screen flow (title, map, level, results, credits, party).
-- `scripts/game/levels.gd`: all 48 levels. 1-20 story chapters (`STORY`), 21-32 dungeon trials
+- `scripts/game/levels.gd`: all 49 levels. 1-20 story chapters (`STORY`), 21-32 dungeon trials
   (`TRIALS_FROM`, replays of 1-12 with par), 33-40 riddles (`RIDDLES_FROM`, spell budget,
   outcome steps), 41-44 deploy academy (`ACADEMY_FROM`), 45-48 GIT + AI (`GUILD_FROM`, `claude -w`,
   worktrees), 49 GitHub Actions (`ACTIONS_FROM`, workflows/runs/minutes). `_chain`, `_riddle`, `_academy` build the later ones.
@@ -43,7 +43,8 @@ portrait**, so check every UI change in both desktop and portrait.
   (campfire scene + block logo), spellbook (heavy tome), results (tome sized to content),
   party_screen (3-step wizard), touch_controls, pause_menu.
 - `scripts/core/`: `net.gd` (party), `sfx.gd` (music/sfx/voice), `save.gd`.
-- Art is drawn in code (`scripts/art/`), character sprites baked by `tools/chars/bake.js` into
+- World art (backdrops, stone, turf, props) is painted by `tools/art/make_world.py` into `assets/world/`; signs, posts,
+  houses and UI are drawn in code (`scripts/art/`, `decor.gd`), character sprites baked by `tools/chars/bake.js` into
   `assets/chars/` + `scripts/art/char_layout.gd`. Music/SFX rendered by `tools/make_audio.py`.
 
 ## Three strikes (v0.82)
@@ -57,6 +58,21 @@ portrait**, so check every UI change in both desktop and portrait.
   show as an ash pile + X on their shadow and race strip.
 - The capture bot sets `Level.strikes_off` (it makes deliberate mistakes) except `--only=-16`, which
   shoots the whole death sequence plus co-op and race cases.
+
+## Remaster (v1.00)
+
+- Scope: art, light, effects, audio and feel. Chapters, puzzles, narrator text and voice clips are untouched.
+- `python3 tools/art/make_world.py [backdrops|island|slabs|lights|props]` (numpy + pillow) writes `assets/world/*.png`: value, then a
+  short colour ramp, then 4x4 Bayer dither. Edit the script, not the PNGs; `--import` afterwards.
+- Six biomes (dusk, aurora, storm, dawn, ember, dungeon), picked by `level._mood()`: each has its own
+  parallax strips, stone atlas, props, ambient light, fog tint, weather and music track.
+- `LightField` (`scripts/game/light_field.gd`): `lamp` (fixed), `hold(id, ...)` (moving, refresh each frame), `flash`. At most 14 lights
+  reach `lit_stone.gdshader`, which lights the stone through the normal map (`stone_n`, blue channel = glow).
+- `ivec2 & int` does not compile in Godot shaders (everything turns white): use `ivec2(mod(p, 4.0))`.
+- Phones draw at the screen's own resolution (`CONTENT_SCALE_MODE_CANVAS_ITEMS` in `main.gd`). After 3 s under 40 fps the
+  game drops to the old low-res mode for that session (`_slow`), or goes back to sharp if that didn't help (a capped 30 fps).
+- Music: `tools/make_audio.py [music|sfx]`, 8 stereo tracks. Checked by numbers only (loop length, clashes, loudness).
+- Friends no longer hang in mid-air when you jump and stand still (`decor._friend_in_air`).
 
 ## Look notes (v0.83)
 
