@@ -619,8 +619,8 @@ func _draw() -> void:
 		var by: float = _buttons[_shown.size()].position.y + _buttons[_shown.size()].size.y + 10.0
 		var rows := Hud._wrap_words(PAGE_BLURB[_page], int((vp.x - 24.0) / PixelFont.ADVANCE))
 		# A dark band behind them, so the words stay clear of the painted peaks.
-		for i in 3:
-			draw_rect(Rect2(0, by - 6 + i * 2, vp.x, rows.size() * 10 + 10 - i * 4), Color(0.05, 0.04, 0.1, 0.3))
+		for band in 3:
+			draw_rect(Rect2(0, by - 6 + band * 2, vp.x, rows.size() * 10 + 10 - band * 4), Color(0.05, 0.04, 0.1, 0.3))
 		for r in rows:
 			PixelFont.draw_centered(self, vp.x * 0.5, by, r, Pal.PAPER, 1, Pal.INK)
 			by += 10
