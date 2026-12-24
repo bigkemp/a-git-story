@@ -35,6 +35,7 @@ var _cheer := 0.0
 var sprite: Sprite2D
 ## Where dust goes; set by the level.
 var fx: Fx
+var lights: LightField
 var _dust_t := 0.0
 var _last_frame := -1
 var _fall_speed := 0.0
@@ -204,6 +205,9 @@ func _animate(delta: float, on_floor: bool) -> void:
 	var feet := Sprites.char_feet("hero")
 	sprite.offset = Vector2(-(Sprites.char_size("hero").x - feet.x) if facing < 0 else -feet.x, -feet.y)
 	_beam = maxf(0.0, _beam - delta)
+	if lights:
+		var glow := 0.55 + 0.08 * sin(Time.get_ticks_msec() / 400.0) + (0.7 if _cheer > 0.0 or _beam > 0.0 else 0.0)
+		lights.hold("staff", global_position + Vector2(STAFF_TIP.x * facing, STAFF_TIP.y), Color("5ac8ff").lerp(crystal, 0.35), 66.0, glow if sprite.visible and modulate.a > 0.5 else 0.0)
 	var tip_w := global_position + sprite.position + Vector2(STAFF_TIP.x * facing, STAFF_TIP.y)
 	if not on_floor and absf(velocity.y) > 40.0:
 		_trail.push_front(tip_w)

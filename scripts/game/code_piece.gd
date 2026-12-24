@@ -14,7 +14,12 @@ var color := Pal.GREEN
 var label := ""
 var built := false
 var style := "bridge"  # "bridge" | "steps" | "cable"
-var _blocks: Array = []  # [Rect2, appear_time]
+var _blocks: Array = []  # [Rect2, order, first in its span, last in its span]
+## Seconds between one block landing and the next; long bridges go faster so none takes too long.
+var _gap := 0.06
+## The spell flies from the staff first; then the blocks start to land.
+const FLIGHT := 0.3
+const SLABS: Texture2D = preload("res://assets/world/slab.png")
 var _time := 0.0
 var _build_start := -1.0
 var _shapes: Array[CollisionShape2D] = []
@@ -56,9 +61,12 @@ func setup(piece_rects: Array[Rect2], piece_color: Color, piece_style: String = 
 		var x := r.position.x
 		while x < r.end.x - 0.5:
 			var w := minf(BLOCK_W, r.end.x - x)
-			_blocks.append([Rect2(x, r.position.y, w, r.size.y), i])
+			if style == "steps" and not _is_gate(r):
+				w = r.size.x   # each step is one stone
+			_blocks.append([Rect2(x, r.position.y, w, r.size.y), i, x == r.position.x, x + w >= r.end.x - 0.5])
 			x += w
 			i += 1
+	_gap = minf(0.06, 0.7 / maxf(1.0, i))
 
 
 func build(text: String, piece_color: Color = Color(0, 0, 0, 0)) -> void:
@@ -97,7 +105,7 @@ func _process(delta: float) -> void:
 	if built and active and _build_start >= 0.0:
 		# Emit a spark/sound as each block lands.
 		for b in _blocks:
-			var t: float = _time - _build_start - b[1] * 0.06
+			var t: float = _time - _build_start - FLIGHT - b[1] * _gap
 			if t >= 0.12 and t - delta < 0.12:
 				block_placed.emit(b[0].get_center())
 				Sfx.play("block", 1.0 + b[1] * 0.04)
@@ -113,7 +121,9 @@ func _draw() -> void:
 		return
 	for b in _blocks:
 		var r: Rect2 = b[0]
-		var t: float = _time - _build_start - b[1] * 0.06
+		var t: float = _time - _build_start - FLIGHT - b[1] * _gap
+		if t < 0.0 and t > -FLIGHT:
+			_comet(r, b[1], 1.0 + t / FLIGHT)
 		if t < -0.18:
 			continue
 		if t < 0.0:
@@ -131,7 +141,7 @@ func _draw() -> void:
 		if t > 0.14 and t < 0.24:
 			drop = sin((t - 0.14) / 0.1 * PI) * 1.5
 		var rr := Rect2(r.position + Vector2(0, round(drop)), r.size)
-		_draw_block(rr, b[1], t)
+		_draw_block(rr, b[1], t, b[2], b[3])
 		if t > 0.12 and t < 0.6:
 			# Sparks rise off the fresh stone.
 			var u := (t - 0.12) / 0.48
@@ -176,7 +186,7 @@ func _draw() -> void:
 				if lv != null and lv.has_method("show_terminal_prompt") and lv.show_terminal_prompt():
 					lift += 22.0   # and over the TAP >_ slate floating above the hero
 				pos.y = minf(pos.y, round(hr.position.y - lift))
-		var k2 := clampf((_time - _build_start - 0.3) / 0.3, 0.0, 1.0)
+		var k2 := clampf((_time - _build_start - FLIGHT - 0.3) / 0.3, 0.0, 1.0)
 		if chained and k2 > 0.0:
 			_draw_chains(k2)
 		if k2 > 0.0:
@@ -229,8 +239,10 @@ func _draw_chains(a: float) -> void:
 func _spectral(r: Rect2, c: Color) -> void:
 	r.position = r.position.round()
 	var a := c.a
-	draw_rect(r, Color(c, a * 0.12))
-	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color(c, a * 0.55))
+	c = c.lightened(0.25)
+	draw_rect(r, Color(0.05, 0.04, 0.1, 0.35))
+	draw_rect(r, Color(c, a * 0.22))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color(c, minf(1.0, a * 1.2)))
 	draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), Color(c, a * 0.25))
 	# Faint block seams every 16 px so it reads as stones waiting to be summoned.
 	var x := r.position.x + 16
@@ -307,52 +319,79 @@ func _rune(r: Rect2, c: Color) -> void:
 	draw_rect(Rect2(m - Vector2(0, 1), Vector2(1, 3)), c)
 
 
-func _draw_block(r: Rect2, index: int, t: float) -> void:
-	var c := color
+## The spell on its way: a spark arcs from the hero's staff to where its block will land.
+func _comet(r: Rect2, index: int, k: float) -> void:
+	if not is_instance_valid(hero):
+		return
+	var from := get_global_transform().affine_inverse() * (hero.global_position + Vector2(0, -20))
+	var to := r.get_center()
+	if from.distance_to(to) > 420.0:
+		return
+	var up := (from + to) * 0.5 + Vector2(0, -30.0 - 14.0 * (index % 3))
+	for j in 9:
+		var u := clampf(k - j * 0.035, 0.0, 1.0)
+		u = u * u * (3.0 - 2.0 * u)
+		var p := from.lerp(up, u).lerp(up.lerp(to, u), u).round()
+		var a := 1.0 - j / 9.0
+		if j < 3:
+			draw_rect(Rect2(p - Vector2(1, 1), Vector2(3, 3)), Color(color, 0.7 * a))
+		draw_rect(Rect2(p, Vector2.ONE), Color(Pal.light(color, 0.7), a))
+
+
+## An arcane slab: dressed stone with broken rock hanging under it, and an inlay of light in the
+## spell's colour that breathes along the bridge.
+func _draw_block(r: Rect2, index: int, t: float, first: bool = false, last: bool = false) -> void:
 	if _is_gate(r):
 		_draw_gate(r, 1.0)
 		if t < 0.25:
 			draw_rect(r, Color(1, 1, 1, (0.25 - t) * 3.0))
 		return
-	draw_rect(r, Pal.INK)
-	var inner := r.grow(-1)
-	draw_rect(inner, Pal.shade(c, 0.35))
-	draw_rect(Rect2(inner.position, Vector2(inner.size.x, 3)), c)
-	draw_rect(Rect2(inner.position, Vector2(inner.size.x, 1)), Pal.light(c, 0.4))
-	# A little glyph per block so it reads as code: brackets, dots, a cursor.
-	var g := index % 4
-	var gp := inner.position + Vector2(3, 4)
 	if style == "cable":
 		_draw_rope_span(r, index, t)
 		return
-	if inner.size.y >= 7:
-		var dark := Pal.shade(c, 0.6)
-		match g:
-			0:
-				draw_rect(Rect2(gp, Vector2(1, 3)), dark)
-				draw_rect(Rect2(gp + Vector2(8, 0), Vector2(1, 3)), dark)
-			1:
-				draw_rect(Rect2(gp + Vector2(1, 1), Vector2(6, 1)), dark)
-			2:
-				draw_rect(Rect2(gp + Vector2(2, 1), Vector2(1, 1)), dark)
-				draw_rect(Rect2(gp + Vector2(5, 1), Vector2(1, 1)), dark)
-			3:
-				draw_rect(Rect2(gp + Vector2(0, 1), Vector2(4, 1)), dark)
-	# Fresh blocks flash white.
+	var wave := 0.72 + 0.28 * sin(_time * 2.4 - r.position.x * 0.05)
+	if t < 0.8:
+		wave = lerpf(1.6, wave, t / 0.8)
+	var x := 0.0
+	while x < r.size.x:
+		var w := minf(8.0, r.size.x - x)
+		var tile := (index + int(x / 16.0)) % 4
+		if first and x < 8.0:
+			tile = 4
+		elif last and x + w >= r.size.x - 0.5:
+			tile = 5
+		var sx := tile * 16.0 + (8.0 if (tile == 5 or (tile != 4 and fmod(x, 16.0) >= 8.0)) else 0.0)
+		if tile == 5:
+			sx += 8.0 - w
+		var at := Vector2(r.position.x + x, r.position.y)
+		draw_texture_rect_region(SLABS, Rect2(at, Vector2(w, 20)), Rect2(sx, 0, w, 20))
+		draw_texture_rect_region(SLABS, Rect2(at, Vector2(w, 8)), Rect2(sx, 20, w, 8), Color(Pal.light(color, 0.12), minf(1.0, wave)))
+		x += w
+	# Light spilling up off the inlay.
+	draw_rect(Rect2(r.position.x, r.position.y - 1, r.size.x, 1), Color(color, 0.28 * wave))
+	draw_rect(Rect2(r.position.x, r.position.y + 1, r.size.x, 2), Color(color, minf(0.9, 0.62 * wave)))
 	if t < 0.25:
 		draw_rect(r, Color(1, 1, 1, (0.25 - t) * 3.0))
 
 
 ## A rope bridge: wooden planks in the piece's colour, posts at each block, and a sagging rope rail.
 func _draw_rope_span(r: Rect2, index: int, t: float) -> void:
-	var inner := r.grow(-1)
-	# Plank seams and pegs, so the deck reads as boards, not glass.
-	var seam := Pal.shade(color, 0.55)
-	var x := inner.position.x + 3
-	while x < inner.end.x - 1:
-		draw_rect(Rect2(x, inner.position.y + 1, 1, inner.size.y - 1), seam)
-		x += 4
-	draw_rect(Rect2(inner.position.x, inner.end.y - 1, inner.size.x, 1), Pal.shade(color, 0.6))
+	# Weathered boards on two ropes, with the spell's light running between them.
+	draw_rect(Rect2(r.position.x, r.position.y + 1, r.size.x, 5), Pal.INK)
+	var glow := 0.6 + 0.3 * sin(_time * 2.4 - r.position.x * 0.05)
+	var x := r.position.x
+	var pi := int(r.position.x / 4.0)
+	while x < r.end.x - 0.5:
+		var w := minf(4.0, r.end.x - x)
+		var tone: Color = [Color("8d6b4a"), Color("7a5a3c"), Color("9a7852"), Color("6e5036")][posmod(pi * 7, 4)]
+		var sag := 1.0 if pi % 5 == 2 else 0.0
+		draw_rect(Rect2(x, r.position.y, w - 1.0, 4.0 + sag), tone)
+		draw_rect(Rect2(x, r.position.y, w - 1.0, 1), tone.lightened(0.28))
+		draw_rect(Rect2(x, r.position.y + 3.0 + sag, w - 1.0, 1), tone.darkened(0.35))
+		draw_rect(Rect2(x + w - 1.0, r.position.y + 1, 1, 3), Color(color, glow))
+		x += 4.0
+		pi += 1
+	draw_rect(Rect2(r.position.x, r.position.y + 5, r.size.x, 1), Color(color, 0.55 * glow))
 	var top := r.position.y - 11
 	var last := index == _blocks.size() - 1
 	for px in ([r.position.x, r.end.x - 2] if last else [r.position.x]):
@@ -418,7 +457,7 @@ func _draw_ghost() -> void:
 		var ty := maxf(first.end.y, last.end.y) + 5.0
 		_plaque(Vector2(round(center.x - w * 0.5), ty), w, text, Color(c, 1.0), 0.9)
 	else:
-		PixelFont.draw_centered(self, center.x, center.y + 2.0 * sin(_time * 2.0), "?", Color(Pal.DUSK, a + 0.2))
+		PixelFont.draw_outlined(self, Vector2(center.x - 2.0, center.y + 2.0 * sin(_time * 2.0)), "?", Pal.LILAC)
 
 
 ## The label as it fits the view: "theirs (raise-bridge): 4" loses its "(...)" part when the whole

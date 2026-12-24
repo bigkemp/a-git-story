@@ -1,8 +1,9 @@
 class_name Backdrop
 extends Node2D
 
-## Screen-space night sky behind the level: banded dusk, twinkling stars, a commit graph drawn as
-## a constellation, and two rows of hills that drift with the camera.
+## Screen-space scenery behind the level: a dithered sky, twinkling stars, a commit graph drawn as
+## a constellation, and painted ranges, towns and forests that drift with the camera at their own
+## speeds. Each mood has its own set (painted by tools/art/make_world.py into assets/world/).
 
 var camera: Camera2D
 ## Used instead of a camera on menus: the sky drifts on its own.
@@ -17,7 +18,6 @@ var _stars: Array = []
 var _graph: Array = []
 var _clouds: Array = []
 var _flies: Array = []
-var _towers: Array = []
 ## Underground: a torchlit brick hall instead of the night sky (trials and riddles).
 var dungeon := false
 ## The sky's mood, which changes as the story goes on: "" (dusk), "aurora", "storm", "dawn", "ember".
@@ -25,217 +25,306 @@ var mood := ""
 var _last_strike := -1
 var _drips: Array = []
 
+const TILE := 640.0
+const CLOUDS: Texture2D = preload("res://assets/world/clouds.png")
+const MOON: Texture2D = preload("res://assets/world/moon.png")
+const GLOW: Texture2D = preload("res://assets/world/glow.png")
+const SKY: Shader = preload("res://scripts/art/sky.gdshader")
+const BANDS := {
+	"": ["15102c", "1f1740", "302354", "4b3068", "6e3f74", "96566f"],
+	"aurora": ["070b1c", "0b1530", "102444", "173a58", "225468", "347476"],
+	"storm": ["0e0f15", "161820", "20232d", "2c313c", "3b424e", "4c5560"],
+	"dawn": ["2c2054", "563468", "94506e", "d0746a", "f0a070", "ffd694"],
+	"ember": ["12080f", "260c15", "46141b", "722420", "a63e24", "d8682c"],
+}
+const DEEP := {"": "120f20", "aurora": "0b1523", "storm": "0c0d12", "dawn": "211632", "ember": "0e070b"}
+var _sky: Node2D
+var _air: Node2D            # additive glows: moonlight, lit windows, lava
+var _far: Texture2D
+var _far_lit: Texture2D
+var _mid: Texture2D
+var _mid_lit: Texture2D
+var _near: Texture2D
+var _near_lit: Texture2D
+var _loaded := "none"
+var _vp := Vector2.ZERO
+var _cam := Vector2.ZERO
+
 
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	for i in 70:
+	for i in 90:
 		_stars.append([Vector2(rng.randf_range(0, 900), rng.randf_range(0, 170)), rng.randf_range(0, TAU), rng.randi_range(0, 2)])
-	for i in 6:
-		_clouds.append([rng.randf_range(0, 900), rng.randf_range(50, 120), rng.randi_range(24, 56), rng.randf_range(2.0, 5.0)])
+	for i in 7:
+		_clouds.append([rng.randf_range(0, 900), rng.randf_range(18, 96), rng.randi_range(0, 3), rng.randf_range(1.5, 4.5)])
 	for i in 14:
 		_flies.append([rng.randf_range(0, 900), rng.randf_range(0, 1), rng.randf_range(0, TAU)])
-	# A row of server towers on the middle ridge: x, width, height, LED seed.
-	var x := 0.0
-	while x < 1200.0:
-		var w := rng.randi_range(3, 6) * 4
-		_towers.append([x, w, rng.randi_range(14, 40), rng.randf() * 100.0])
-		x += w + rng.randi_range(2, 7) * 4
 	# A little branching commit graph, in sky coordinates.
 	_graph = [
 		[Vector2(60, 40), Vector2(100, 34)], [Vector2(100, 34), Vector2(140, 46)], [Vector2(140, 46), Vector2(180, 38)],
 		[Vector2(100, 34), Vector2(130, 18)], [Vector2(130, 18), Vector2(170, 20)], [Vector2(170, 20), Vector2(180, 38)],
 		[Vector2(180, 38), Vector2(220, 30)],
 	]
+	_sky = Node2D.new()
+	_sky.show_behind_parent = true
+	var m := ShaderMaterial.new()
+	m.shader = SKY
+	_sky.material = m
+	_sky.draw.connect(func(): _sky.draw_rect(Rect2(Vector2.ZERO, _vp), Color.WHITE))
+	add_child(_sky)
+	_air = Node2D.new()
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_air.material = add
+	_air.draw.connect(_draw_air)
+	add_child(_air)
 
 
-func _process(delta: float) -> void:
-	_time += delta
-	queue_redraw()
+## The painted layers of the current mood (or the dungeon's halls).
+func _load_set() -> void:
+	var key := "dungeon" if dungeon else ("dusk" if mood == "" else mood)
+	if key == _loaded:
+		return
+	_loaded = key
+	var get_tex := func(part: String) -> Texture2D:
+		var path := "res://assets/world/%s_%s.png" % [key, part]
+		return load(path) if ResourceLoader.exists(path) else null
+	_far = get_tex.call("far")
+	_far_lit = get_tex.call("far_lit")
+	_mid = get_tex.call("mid")
+	_mid_lit = get_tex.call("mid_lit")
+	_near = get_tex.call("near")
+	_near_lit = get_tex.call("near_lit")
+	if not dungeon:
+		var cols := PackedVector3Array()
+		for c in BANDS[mood]:
+			var k := Color(c)
+			cols.append(Vector3(k.r, k.g, k.b))
+		(_sky.material as ShaderMaterial).set_shader_parameter("bands", cols)
+	_sky.visible = not dungeon
 
 
 func _draw() -> void:
+	_load_set()
 	var vp := get_viewport_rect().size
 	if camera and Layout.portrait:
 		vp.y -= bottom_inset
 		if horizon > 0.0:
 			vp.y = clampf(horizon + 34.0, vp.y * 0.45, vp.y)
 	var cam := camera.get_screen_center_position() if camera else vp * 0.5 + Vector2(_time * drift, 0)
+	if vp != _vp:
+		_vp = vp
+		_sky.queue_redraw()
+		(_sky.material as ShaderMaterial).set_shader_parameter("height", maxf(120.0, vp.y - 60.0))
+	_cam = cam
+	_air.queue_redraw()
 	if dungeon:
 		_dungeon(vp, cam)
 		return
-	# Banded sky.
-	var bands := [Pal.NIGHT_0, Color("221a3a"), Color("2a2044"), Color("33284c"), Pal.NIGHT_1, Color("4a3a62")]
-	match mood:
-		"aurora":
-			bands = [Color("0c0f1e"), Color("111830"), Color("16203a"), Color("1c2944"), Color("22334e"), Color("2b3e58")]
-		"storm":
-			bands = [Color("14141c"), Color("1a1b24"), Color("20222c"), Color("262a34"), Color("2c313c"), Color("343a46")]
-		"dawn":
-			bands = [Color("2a2048"), Color("4a3060"), Color("7a4468"), Color("b0606a"), Color("d8886a"), Color("f0b878")]
-		"ember":
-			bands = [Color("1a0c14"), Color("2a1018"), Color("3e141c"), Color("5a1c1e"), Color("7a2a20"), Color("9a3c22")]
-	# A smooth sky: many thin steps between the mood's colours, with a dithered seam on each.
-	var steps := 24
-	var step_h := vp.y / steps
-	for i in steps:
-		var t := float(i) / float(steps - 1) * float(bands.size() - 1)
-		var k := mini(int(t), bands.size() - 2)
-		var c: Color = (bands[k] as Color).lerp(bands[k + 1], t - k)
-		var y0 := floorf(i * step_h)
-		draw_rect(Rect2(0, y0, vp.x, ceilf(step_h) + 1), c)
-		if i > 0:
-			var prev: Color = (bands[mini(int(float(i - 1) / float(steps - 1) * float(bands.size() - 1)), bands.size() - 2)] as Color)
-			for x in range(0, int(vp.x), 4):
-				draw_rect(Rect2(x + (2 if (x / 4) % 2 else 0), y0, 1, 1), c.lerp(prev, 0.5))
 	var star_k := clampf(vp.y * 0.72 / 170.0, 1.0, 3.0)
-	# Stars, slow parallax.
-	for s in _stars:
-		var p: Vector2 = Vector2(s[0].x, s[0].y * star_k) - Vector2(cam.x * 0.05, 0)
-		p.x = fposmod(p.x, vp.x + 20) - 10
-		var tw := 0.5 + 0.5 * sin(_time * 1.5 + s[1])
-		var c := Color(Pal.LILAC, 0.35 + 0.5 * tw)
-		draw_rect(Rect2(p.round(), Vector2.ONE), c)
-		if s[2] == 0 and tw > 0.8:
-			draw_rect(Rect2(p.round() + Vector2(-1, 0), Vector2(3, 1)), Color(c, 0.5))
-			draw_rect(Rect2(p.round() + Vector2(0, -1), Vector2(1, 3)), Color(c, 0.5))
-	if mood != "storm":
+	# Stars, slow parallax. They drown in the light of a dawn sky and the storm's cloud.
+	var star_a := 0.35 if mood == "dawn" else 0.0 if mood == "storm" else 0.5 if mood == "ember" else 1.0
+	if star_a > 0.0:
+		for s in _stars:
+			var p: Vector2 = Vector2(s[0].x, s[0].y * star_k) - Vector2(cam.x * 0.05, 0)
+			p.x = fposmod(p.x, vp.x + 20) - 10
+			var tw := 0.5 + 0.5 * sin(_time * 1.5 + s[1])
+			var c := Color(Pal.LILAC, (0.35 + 0.5 * tw) * star_a)
+			draw_rect(Rect2(p.round(), Vector2.ONE), c)
+			if s[2] == 0 and tw > 0.8:
+				draw_rect(Rect2(p.round() + Vector2(-1, 0), Vector2(3, 1)), Color(c, 0.5 * star_a))
+				draw_rect(Rect2(p.round() + Vector2(0, -1), Vector2(1, 3)), Color(c, 0.5 * star_a))
 		_shooting_stars(vp)
-	# The commit-graph constellation.
-	var off := Vector2(fposmod(-cam.x * 0.08 + 260, vp.x + 300) - 150, 10)
-	for seg in _graph:
-		_dotted(seg[0] + off, seg[1] + off, Color(Pal.NIGHT_2, 0.9))
-	for seg in _graph:
-		for p in seg:
-			var q: Vector2 = (p + off).round()
-			draw_rect(Rect2(q - Vector2(2, 2), Vector2(5, 5)), Color(Pal.NIGHT_2, 0.9))
-			draw_rect(Rect2(q - Vector2(1, 1), Vector2(3, 3)), Color(Pal.LILAC, 0.7))
-	# Moon (or a rising sun at dawn, a blood moon in the ember sky).
-	# Below the band where the narrator's floating words run, so they never cross the bright disc.
-	var moon := Vector2(vp.x * 0.64 - cam.x * 0.02, 74).round()
-	if Layout.portrait:
-		# Phones: the narrator's words fill the top of the view, so the moon sits lower, off to the side.
-		moon = Vector2(vp.x - 22.0 - clampf(cam.x * 0.01, 0.0, 10.0), 62).round()
+		# The commit-graph constellation.
+		var off := Vector2(fposmod(-cam.x * 0.08 + 260, vp.x + 300) - 150, 10)
+		for seg in _graph:
+			_dotted(seg[0] + off, seg[1] + off, Color(Pal.LILAC, 0.3 * star_a))
+		for seg in _graph:
+			for p in seg:
+				var q: Vector2 = (p + off).round()
+				draw_rect(Rect2(q - Vector2(1, 1), Vector2(3, 3)), Color(Pal.LILAC, 0.6 * star_a))
 	if mood == "dawn":
-		var sun := Vector2(vp.x * 0.7 - cam.x * 0.02, vp.y - 120).round()
-		for r in [40, 30, 22]:
-			_disc(sun, r, Color(1.0, 0.85, 0.5, 0.12))
-		_disc(sun, 16, Color("ffd890"))
-		_disc(sun, 13, Color("fff0c0"))
-	elif mood == "ember":
-		_disc(moon, 15, Color(0.9, 0.3, 0.2, 0.25))
-		_disc(moon, 13, Color("c84a32"))
-		_disc(moon + Vector2(4, -3), 9, Color("e0683e"))
+		# A rising sun, half behind the peaks.
+		var sun := _sun(vp, cam)
+		_disc(sun, 19, Color("ffd890"))
+		_disc(sun, 16, Color("fff0c0"))
 	elif mood != "storm":
-		_disc(moon, 14, Color("e8dcc0"))
-		_disc(moon + Vector2(5, -3), 11, Color("f2ead2"))
-		_disc(moon + Vector2(-5, 4), 3, Color("d9c9a8"))
+		draw_texture(MOON, _moon(vp, cam) - Vector2(20, 20), Color("e8684a") if mood == "ember" else Color("d8f0ff") if mood == "aurora" else Color.WHITE)
 	if mood == "aurora":
 		_aurora(vp, cam)
 	_dragon(vp)
+	_draw_clouds(vp, cam)
+	# The painted land, far to near, each sinking into a band of mist.
+	_strip(self, _far, cam.x * 0.1, vp.y - 50.0)
 	_forgetting(vp, cam)
-	_fireflies(vp, cam)
-	# Drifting clouds, very slow.
-	for c in _clouds:
-		var cx: float = fposmod(c[0] + _time * c[3] - cam.x * 0.04, vp.x + 120) - 60
-		var cw: int = c[2]
-		var cy: float = c[1] * vp.y / 272.0
-		draw_rect(Rect2(round(cx), round(cy), cw, 4), Color(Pal.NIGHT_2, 0.35))
-		draw_rect(Rect2(round(cx + cw * 0.2), round(cy - 3), round(cw * 0.5), 3), Color(Pal.NIGHT_2, 0.3))
-		draw_rect(Rect2(round(cx + 4), round(cy + 4), cw - 8, 1), Color(Pal.NIGHT_0, 0.4))
-	# Far hills, then a ridge of server towers with blinking lights, then the near hills.
-	_hills(cam.x * 0.15, vp, vp.y - 96, 30, Pal.NIGHT_4, 97)
-	_haze(vp.y - 92, 22, 0.16)
-	_server_city(cam.x * 0.22, vp, vp.y - 74)
-	_haze(vp.y - 70, 18, 0.2)
-	_hills(cam.x * 0.3, vp, vp.y - 66, 22, Pal.NIGHT_3, 61)
-	# Fireflies over the near hills.
-	for f in _flies:
-		var fx2: float = fposmod(f[0] - cam.x * 0.35 + sin(_time * 0.7 + f[2]) * 10.0, vp.x + 20) - 10
-		var fy: float = vp.y - 40 - f[1] * 50.0 + sin(_time * 1.3 + f[2] * 2.0) * 4.0
-		var on := 0.5 + 0.5 * sin(_time * 2.5 + f[2] * 3.0)
-		if on > 0.3:
-			draw_rect(Rect2(round(fx2), round(fy), 1, 1), Color(Pal.YELLOW, on))
+	_strip(self, _mid, cam.x * 0.2, vp.y - 24.0)
 	if mood == "storm":
-		_storm(vp)
-	elif mood == "ember":
-		for f in _flies:
-			var ax: float = fposmod(f[0] + sin(_time * 0.8 + f[2]) * 14.0 - cam.x * 0.2, vp.x + 20) - 10
-			var ay: float = fmod(_time * 10.0 + f[1] * 300.0, vp.y)
-			draw_rect(Rect2(round(ax), round(ay), 1, 1), Color(Pal.ORANGE, 0.5))
-	# Mist at the bottom.
-	draw_rect(Rect2(0, vp.y - 40, vp.x, 40), Color(Pal.NIGHT_3, 0.9))
-	draw_rect(Rect2(0, vp.y - 20, vp.x, 20), Color(Pal.VOID, 0.9))
-	draw_rect(Rect2(0, vp.y, vp.x, 4000), Pal.VOID)
+		_lightning(vp)
+	_strip(self, _near, cam.x * 0.34, vp.y)
+	_fireflies(vp, cam)
+	# Below the painted land (an upright phone looks down into the gaps): dark slopes into the fog.
+	var deep := Color(DEEP[mood])
+	for i in 8:
+		draw_rect(Rect2(0, vp.y + i * 14.0, vp.x, 14.0 if i < 7 else 4000.0), deep.darkened(i * 0.05))
 
 
-## A soft band of blue atmospheric haze between two depth planes, thickest at its bottom, so the
-## far layers sink back and the playable stone in front pops.
-func _haze(top: float, h: int, a: float) -> void:
-	var w := get_viewport_rect().size.x
-	for i in h:
-		var k := float(i) / h
-		draw_rect(Rect2(0, round(top + i), w, 1), Color(Color("5a6aa8"), a * k * k))
+## A layer that repeats sideways, standing with its bottom row on `bottom`.
+func _strip(on: CanvasItem, tex: Texture2D, scroll: float, bottom: float, tint: Color = Color.WHITE) -> void:
+	if tex == null:
+		return
+	var w := float(tex.get_width())
+	var x := round(-fposmod(scroll, w))
+	while x < _vp.x:
+		on.draw_texture(tex, Vector2(x, round(bottom - tex.get_height())), tint)
+		x += w
 
 
-## A far ridge of castles: towers with battlements, lit windows that flicker, and flags.
-func _server_city(scroll: float, vp: Vector2, base: float) -> void:
-	var span := 1200.0
-	var wall := Color("262650")
-	for t in _towers:
-		var x: float = round(fposmod(t[0] - scroll, span) - 40.0)
-		if x > vp.x or x + t[1] < 0:
-			continue
-		var w: int = t[1]
-		var h: int = t[2]
-		var top := base - h
-		draw_rect(Rect2(x, top, w, vp.y - top), wall)
-		draw_rect(Rect2(x, top, 1, vp.y - top), wall.lightened(0.12))
-		draw_rect(Rect2(x + w - 1, top, 1, vp.y - top), wall.darkened(0.2))
-		# Battlements.
-		for i in range(0, w, 4):
-			if (i / 4) % 2 == 0:
-				draw_rect(Rect2(x + i, top - 3, 3, 3), wall)
-		# Pointed roof on the tall ones, with a flag.
-		if h > 30:
-			for i in 6:
-				draw_rect(Rect2(x + w * 0.5 - 6 + i, top - 4 - i * 2, 12 - i * 2, 2), Color("2e2e60"))
-			var fx := x + w * 0.5
-			draw_rect(Rect2(fx, top - 22, 1, 8), wall)
-			var wave := int(_time * 3.0 + t[3]) % 2
-			draw_rect(Rect2(fx + 1, top - 22, 5, 3 - wave), Pal.RUST)
-		# Windows: warm, some flickering.
-		var row := 0
-		for y in range(int(top) + 6, int(base) + 6, 9):
-			for i in range(int(w / 6)):
-				var seed: float = t[3] + row * 7.0 + i * 3.0
-				if fmod(seed, 3.0) < 1.2:
-					continue
-				var lit := sin(_time * (0.3 + fmod(seed, 0.9)) + seed) > -0.3
-				draw_rect(Rect2(x + 2 + i * 6, y, 2, 3), Color(Pal.ORANGE if fmod(seed, 2.0) < 1.0 else Pal.YELLOW, 0.75 if lit else 0.15))
-			row += 1
+func _moon(vp: Vector2, cam: Vector2) -> Vector2:
+	# Below the band where the narrator's floating words run, so they never cross the bright disc.
+	if Layout.portrait:
+		return Vector2(vp.x - 24.0 - clampf(cam.x * 0.01, 0.0, 10.0), 68).round()
+	return Vector2(vp.x * 0.64 - cam.x * 0.02, 76).round()
 
 
-func _hills(scroll: float, vp: Vector2, base: float, amp: float, color: Color, period: float) -> void:
-	var x := 0.0
-	while x < vp.x + 4:
-		var wx := x + scroll
-		var h := amp * (0.55 + 0.25 * sin(wx / period) + 0.2 * sin(wx / (period * 0.37) + 1.3))
-		# Little server-tower silhouettes poke out of the far row.
-		if color == Pal.NIGHT_4 and int(wx / 4.0) % 37 == 0:
-			h += 18
-		var y := round(base - h)
-		draw_rect(Rect2(x, y, 2, vp.y - y), color)
-		# A moonlit rim along the ridge line.
-		draw_rect(Rect2(x, y, 2, 1), color.lightened(0.18))
-		# Pines on the near hills: little stacked triangles.
-		if color == Pal.NIGHT_3 and int(wx / 2.0) % 23 == 0:
-			var th := 8 + int(wx) % 5
-			for k in th:
-				var hw := int((k % 4) + k / 3)
-				draw_rect(Rect2(x + 1 - hw, y - th + k, hw * 2 + 1, 1), color.darkened(0.15))
-			draw_rect(Rect2(x + 1 - 1, y - th - 1, 1, 1), color.lightened(0.1))
-		x += 2
+func _sun(vp: Vector2, cam: Vector2) -> Vector2:
+	return Vector2(vp.x * 0.7 - cam.x * 0.02, vp.y - 128).round()
+
+
+## Light added on top of the paint: the moon's halo, windows, lava, and lightning's glare.
+func _draw_air() -> void:
+	var vp := _vp
+	var cam := _cam
+	var breathe := 0.85 + 0.15 * sin(_time * 1.3)
+	if dungeon:
+		_strip(_air, _far_lit, cam.x * 0.12, vp.y, Color(1, 1, 1, 0.25))
+		for t in _torches:
+			for r in [64.0, 34.0]:
+				_glow(t[0], r * t[1], Color("ff8c3a"), 0.26)
+		return
+	if mood == "dawn":
+		_glow(_sun(vp, cam), 150.0, Color("ffb060"), 0.5)
+		_glow(_sun(vp, cam), 56.0, Color("fff0c0"), 0.4)
+	elif mood != "storm":
+		var mc := Color("ff5a3a") if mood == "ember" else Color("8ad8ff") if mood == "aurora" else Color("b8a8ff")
+		_glow(_moon(vp, cam), 84.0, mc, 0.3 * breathe)
+	_strip(_air, _far_lit, cam.x * 0.1, vp.y - 50.0, Color(1, 1, 1, 0.55 * breathe))
+	_strip(_air, _near_lit, cam.x * 0.34, vp.y, Color(1, 1, 1, 0.6 * breathe))
+	# The horizon's own light, pooled behind the hills.
+	var hc: Color = {"": Color("7a4a8a"), "aurora": Color("2f8a86"), "storm": Color("38424e"), "dawn": Color("c86a50"), "ember": Color("a83818")}.get(mood, Color("7a4a8a"))
+	for i in 5:
+		_air.draw_rect(Rect2(0, vp.y - 78.0 + i * 9.0, vp.x, 9.0), Color(hc, 0.02 + 0.018 * i))
+	if _glare > 0.0:
+		_air.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.5, 0.56, 0.75, 0.42 * _glare))
+
+
+func _glow(at: Vector2, r: float, c: Color, a: float) -> void:
+	_air.draw_texture_rect(GLOW, Rect2((at - Vector2(r, r)).round(), Vector2(r, r) * 2.0), false, Color(c, a))
+
+
+func _draw_clouds(vp: Vector2, cam: Vector2) -> void:
+	var tint: Color = {"": Color("8a5a90"), "aurora": Color("4a7c92"), "storm": Color("4a515e"), "dawn": Color("ffc8a0"), "ember": Color("5a2420")}.get(mood, Color("8a5a90"))
+	var heavy := mood == "storm"
+	for i in _clouds.size():
+		var c: Array = _clouds[i]
+		var x: float = round(fposmod(c[0] + _time * c[3] * (3.0 if heavy else 1.0) - cam.x * 0.04, vp.x + 160.0) - 140.0)
+		var y: float = round(c[1] * vp.y / 272.0 * (0.6 if heavy else 1.0))
+		draw_texture_rect_region(CLOUDS, Rect2(x, y, 128, 36), Rect2(0, int(c[2]) * 36, 128, 36), Color(tint, 0.85 if heavy else 0.42))
+		if heavy:
+			# Storm cover: a second, darker bank above.
+			draw_texture_rect_region(CLOUDS, Rect2(x - 50, y - 24, 192, 54), Rect2(0, ((int(c[2]) + 1) % 4) * 36, 128, 36), Color(tint.darkened(0.35), 0.9))
+
+
+var _torches: Array = []   # [screen position, size] of the hall's torches this frame
+
+
+## The dungeon: a far vaulted wall with moonlit windows, and nearer arches on torchlit pillars.
+func _dungeon(vp: Vector2, cam: Vector2) -> void:
+	draw_rect(Rect2(Vector2.ZERO, vp + Vector2(0, 2000)), Color("0c0914"))
+	_strip(self, _far, cam.x * 0.12, vp.y)
+	if vp.y > 272.0:
+		_strip(self, _far, cam.x * 0.12, vp.y - 272.0)
+	draw_rect(Rect2(0, 0, vp.x, vp.y), Color(0.04, 0.03, 0.08, 0.3))
+	if vp.y > 272.0:
+		draw_rect(Rect2(0, 0, vp.x, vp.y - 272.0), Color("0c0914"))
+	_strip(self, _near, cam.x * 0.3, vp.y)
+	_torches.clear()
+	var w := 176.0
+	var x := -fposmod(cam.x * 0.3, w) - w
+	var id := int(floor(cam.x * 0.3 / w)) - 1
+	while x < vp.x + w:
+		# A torch on each pillar (they stand where one arch meets the next).
+		var tc := Vector2(round(x), vp.y - 272.0 + 122.0)
+		var flick := 0.86 + 0.1 * sin(_time * 9.0 + id * 1.7) + 0.06 * sin(_time * 23.0 + id)
+		_torches.append([tc, flick])
+		draw_rect(Rect2(tc.x - 4, tc.y + 3, 8, 2), Pal.INK)
+		draw_rect(Rect2(tc.x - 3, tc.y + 3, 6, 1), Color("8a8a9a"))
+		draw_rect(Rect2(tc.x - 2, tc.y + 5, 4, 8), Pal.INK)
+		draw_rect(Rect2(tc.x - 1, tc.y + 5, 2, 7), Pal.WOOD)
+		Flame.draw(self, tc + Vector2(0, 3), _time + id * 1.3, 1.3)
+		# A chain hanging in the arch, swaying.
+		var sway := sin(_time * 1.2 + id) * 3.0
+		for k in 11:
+			var t := k / 10.0
+			var lx := x + w * 0.5 + sway * t * t
+			draw_rect(Rect2(round(lx) - (1 if k % 2 else 0), tc.y - 88.0 + k * 5, 2 if k % 2 else 1, 4), Color("4a4058"))
+		x += w
+		id += 1
+	# Drips falling from the vault.
+	if _drips.is_empty():
+		for i in 8:
+			_drips.append([randf_range(0, 900), randf_range(0, 3.0), randf_range(2.5, 4.0)])
+	for d in _drips:
+		var t: float = fmod(_time + d[1], d[2])
+		var dx: float = fposmod(d[0] - cam.x * 0.3, vp.x + 40) - 20
+		var y := 4.0 + maxf(0.0, t - 0.4) * maxf(0.0, t - 0.4) * 220.0
+		if y < vp.y:
+			draw_rect(Rect2(round(dx), round(y), 1, 2), Color(Pal.SKY_BLUE, 0.6 * minf(1.0, t / 0.4)))
+	draw_rect(Rect2(0, vp.y, vp.x, 2000), Pal.VOID)
+
+
+var _glare := 0.0
+
+
+## Now and then lightning forks down behind the ruins and lights the whole sky.
+func _lightning(vp: Vector2) -> void:
+	var t := fmod(_time, 7.0)
+	var strike := int(_time / 7.0)
+	if camera and t < 0.12 and strike != _last_strike:
+		_last_strike = strike
+		Sfx.play("thunder", randf_range(0.85, 1.1))
+	_glare = 1.0 if t < 0.1 else 0.75 if t > 0.18 and t < 0.24 else maxf(0.0, 0.5 - (t - 0.24) * 1.6) if t >= 0.24 else 0.2
+	if t > 0.3:
+		return
+	var x := vp.x * (0.2 + 0.6 * _hash(strike, 3))
+	var y := 0.0
+	var k := 0
+	var end := vp.y - 70.0
+	while y < end:
+		var nx := x + (_hash(strike, k) - 0.5) * 15.0
+		_bolt(Vector2(x, y), Vector2(nx, y + 9.0), 1.0 - t * 2.0)
+		if _hash(strike, k + 50) > 0.8:
+			var bx := nx
+			for j in 4:
+				var bn := bx + (_hash(k, j + strike) - 0.2) * 10.0 * (1 if k % 2 else -1)
+				_bolt(Vector2(bx, y + 9.0 + j * 6.0), Vector2(bn, y + 15.0 + j * 6.0), 0.6 - j * 0.12)
+				bx = bn
+		x = nx
+		y += 9.0
+		k += 1
+
+
+func _bolt(a: Vector2, b: Vector2, k: float) -> void:
+	var n := int(b.y - a.y)
+	for i in n:
+		var p := a.lerp(b, float(i) / n).round()
+		draw_rect(Rect2(p - Vector2(1, 0), Vector2(3, 1)), Color(Color("7a9ce8"), 0.5 * k))
+		draw_rect(Rect2(p, Vector2.ONE), Color(1, 1, 1, k))
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	queue_redraw()
 
 
 func _dotted(a: Vector2, b: Vector2, c: Color) -> void:
@@ -287,123 +376,6 @@ func _dragon(vp: Vector2) -> void:
 
 static func _hash(a: int, b: int) -> float:
 	return fposmod(sin(a * 12.9898 + b * 78.233) * 43758.5453, 1.0)
-
-
-## The dungeon hall: a far brick wall, nearer arches on pillars with torches, swaying chains,
-## dripping water and a faint ember glow rising from the depths.
-func _dungeon(vp: Vector2, cam: Vector2) -> void:
-	draw_rect(Rect2(Vector2.ZERO, vp + Vector2(0, 2000)), Color("120e1a"))
-	# Far wall: bricks, slow parallax, each a slightly different stone.
-	var sx := cam.x * 0.12
-	var bw := 16.0
-	var bh := 8.0
-	var x0 := int(floor(sx / bw)) - 1
-	for row in int(vp.y / bh) + 2:
-		var off := (bw * 0.5) if row % 2 else 0.0
-		for i in int(vp.x / bw) + 3:
-			var bx := (x0 + i) * bw + off - sx
-			var h := _hash(x0 + i, row)
-			var c := Color("2a2236").lerp(Color("372d45"), h)
-			if h > 0.93:
-				c = Color("2a3a2e")  # moss
-			draw_rect(Rect2(round(bx) + 1, row * bh + 1, bw - 1, bh - 1), c)
-	# Darker vault near the top.
-	for i in 6:
-		draw_rect(Rect2(0, i * 6, vp.x, 6), Color(0.04, 0.03, 0.07, 0.6 - i * 0.1))
-	# Arches on pillars, nearer.
-	var ax := cam.x * 0.3
-	var span := 150.0
-	var a0 := int(floor(ax / span)) - 1
-	for i in 5:
-		var px := (a0 + i) * span - ax
-		var top := vp.y * 0.28
-		# The dark opening between pillars.
-		var open := Rect2(px + 18, top + 22, span - 36, vp.y - top)
-		draw_rect(open, Color("0b0812"))
-		draw_circle(Vector2(open.get_center().x, open.position.y), open.size.x * 0.5, Color("0b0812"))
-		# Pillar.
-		draw_rect(Rect2(px - 2, top - 30, 22, vp.y), Pal.INK)
-		draw_rect(Rect2(px, top - 30, 18, vp.y), Color("3e3450"))
-		draw_rect(Rect2(px, top - 30, 3, vp.y), Color("51456a"))
-		for k in 12:
-			draw_rect(Rect2(px, top - 30 + k * 14, 18, 1), Color("2a2236"))
-		# Torch on the pillar: bracket, flame, and a breathing pool of light.
-		var tid := a0 + i
-		var flick := 0.8 + 0.2 * sin(_time * 9.0 + tid * 1.7) + 0.1 * sin(_time * 23.0 + tid)
-		var tc := Vector2(px + 9, top + 14)
-		for r in [42.0, 30.0, 18.0]:
-			draw_circle(tc, r * flick, Color(1.0, 0.55, 0.2, 0.05))
-		draw_rect(Rect2(tc.x - 3, tc.y + 3, 6, 3), Pal.WOOD_DARK)
-		draw_rect(Rect2(tc.x - 1, tc.y + 6, 2, 6), Pal.WOOD_DARK)
-		var fh := round(5.0 * flick)
-		draw_rect(Rect2(tc.x - 2, tc.y + 3 - fh, 4, fh), Pal.ORANGE)
-		draw_rect(Rect2(tc.x - 1, tc.y + 4 - fh, 2, fh - 1), Pal.YELLOW)
-		# A chain hanging in the arch, swaying.
-		var cx := px + span * 0.5
-		var sway := sin(_time * 1.2 + tid) * 3.0
-		for k in 8:
-			var t := k / 8.0
-			var lx := cx + sway * t * t
-			draw_rect(Rect2(round(lx) - (1 if k % 2 else 0), top + 22 + k * 5, 2 if k % 2 else 1, 4), Color("4a4058"))
-	# Drips falling from the vault.
-	if _drips.is_empty():
-		for i in 8:
-			_drips.append([randf_range(0, 900), randf_range(0, 3.0), randf_range(2.5, 4.0)])
-	for d in _drips:
-		var t: float = fmod(_time + d[1], d[2])
-		var dx: float = fposmod(d[0] - cam.x * 0.3, vp.x + 40) - 20
-		if t < 0.4:
-			draw_rect(Rect2(round(dx), 2, 1, 2), Color(Pal.SKY_BLUE, t / 0.4 * 0.7))
-		else:
-			var y := 4.0 + (t - 0.4) * (t - 0.4) * 220.0
-			if y < vp.y:
-				draw_rect(Rect2(round(dx), round(y), 1, 2), Color(Pal.SKY_BLUE, 0.6))
-	# Embers rising from the depths, and their glow.
-	for i in 5:
-		draw_rect(Rect2(0, vp.y - 50 + i * 10, vp.x, 10), Color(0.5, 0.15, 0.1, 0.05 + i * 0.04))
-	for f in _flies:
-		var ex: float = fposmod(f[0] - cam.x * 0.4 + sin(_time + f[2]) * 6.0, vp.x + 20) - 10
-		var ey: float = vp.y - fmod(_time * 14.0 + f[1] * 200.0, 160.0)
-		draw_rect(Rect2(round(ex), round(ey), 1, 1), Color(Pal.ORANGE, 0.4 + 0.4 * sin(_time * 3.0 + f[2])))
-	draw_rect(Rect2(0, vp.y, vp.x, 2000), Pal.VOID)
-
-
-## Green and violet curtains of light, slowly rippling.
-func _aurora(vp: Vector2, cam: Vector2) -> void:
-	for band in 2:
-		var col := Color(0.3, 0.95, 0.6, 0.10) if band == 0 else Color(0.6, 0.4, 1.0, 0.08)
-		var base := 30.0 + band * 22.0
-		var x := 0.0
-		while x < vp.x:
-			var wx := x + cam.x * 0.03
-			var y := base + sin(wx * 0.03 + _time * 0.5 + band) * 10.0 + sin(wx * 0.011 - _time * 0.3) * 8.0
-			var h := 26.0 + sin(wx * 0.05 + _time) * 10.0
-			draw_rect(Rect2(x, y, 3, h), col)
-			draw_rect(Rect2(x, y, 3, 3), Color(col, col.a * 2.2))
-			x += 3.0
-
-
-## Slanting rain, and now and then a flash of lightning.
-func _storm(vp: Vector2) -> void:
-	for i in 70:
-		var rx := fposmod(i * 53.0 - _time * 80.0, vp.x + 40)
-		var ry := fposmod(i * 31.0 + _time * 260.0, vp.y)
-		draw_line(Vector2(rx, ry), Vector2(rx - 3, ry + 7), Color(0.6, 0.7, 0.9, 0.35))
-	var t := fmod(_time, 7.0)
-	var strike := int(_time / 7.0)
-	if camera and t < 0.12 and strike != _last_strike:
-		_last_strike = strike
-		Sfx.play("thunder", randf_range(0.85, 1.1))
-	if t < 0.12 or (t > 0.2 and t < 0.27):
-		draw_rect(Rect2(Vector2.ZERO, vp), Color(0.85, 0.85, 1.0, 0.18))
-		var bx := vp.x * 0.3 + fmod(floor(_time / 7.0) * 97.0, vp.x * 0.5)
-		var y := 0.0
-		var x := bx
-		while y < vp.y * 0.5:
-			var nx := x + randf_range(-6, 6)
-			draw_line(Vector2(x, y), Vector2(nx, y + 8), Color(1, 1, 0.9, 0.8), 1.0)
-			x = nx
-			y += 8.0
 
 
 ## Every few seconds a shooting star streaks down the sky: a bright head, a fading tail and a
@@ -461,3 +433,21 @@ func _fireflies(vp: Vector2, cam: Vector2) -> void:
 			continue
 		draw_rect(Rect2(Vector2(bx, by).round() - Vector2(1, 1), Vector2(3, 3)), Color(Pal.YELLOW, 0.12 * blink))
 		draw_rect(Rect2(Vector2(bx, by).round(), Vector2.ONE), Color(Color("f6f0a0"), 0.85 * blink))
+
+
+## Curtains of light, slowly rippling: a bright hem, and rays fading upward from it.
+func _aurora(vp: Vector2, cam: Vector2) -> void:
+	for band in 3:
+		var col: Color = [Color("4af0a0"), Color("48d8d0"), Color("9a78ff")][band]
+		var base := 62.0 + band * 15.0 + (vp.y - 272.0) * 0.12
+		var x := 0.0
+		while x < vp.x:
+			var wx := x + cam.x * 0.03 + band * 90.0
+			var y := round(base + sin(wx * 0.021 + _time * 0.35 + band) * 13.0 + sin(wx * 0.008 - _time * 0.2) * 9.0)
+			var ray := 0.5 + 0.5 * sin(wx * 0.16 + sin(wx * 0.05 + _time * 0.6) * 3.0 + band * 2.0)
+			var h := 20.0 + ray * 30.0
+			var fade := 0.55 + 0.45 * sin(wx * 0.013 + _time * 0.25 + band * 1.9)
+			for k in 4:
+				draw_rect(Rect2(x, y - h * (k + 1) / 4.0, 2, ceilf(h / 4.0)), Color(col, (0.17 - k * 0.04) * fade * (0.5 + 0.5 * ray)))
+			draw_rect(Rect2(x, y, 2, 1), Color(col.lightened(0.4), 0.4 * fade))
+			x += 2.0

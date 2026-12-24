@@ -59,6 +59,7 @@ func _ready() -> void:
 
 
 var _portrait_forced := false
+var capturing := "--capture" in OS.get_cmdline_user_args()
 
 
 ## Phones held upright get the portrait layout; everything else stays landscape.
@@ -70,7 +71,30 @@ func _apply_orientation() -> void:
 		if get_tree().root.content_scale_size == want:
 			return
 	Layout.portrait = p
+	# Upright phones zoom the level by 1.7, which a 240-pixel-wide picture can't show evenly: letters
+	# and faces came out lumpy. Drawing at the screen's own resolution keeps every art pixel square.
+	_apply_sharpness()
 	get_tree().root.content_scale_size = Vector2i(Layout.PORTRAIT_W, Layout.PORTRAIT_W) if p else Layout.LANDSCAPE
+
+
+func _apply_sharpness() -> void:
+	var sharp := Layout.portrait and not _slow
+	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if sharp else Window.CONTENT_SCALE_MODE_VIEWPORT
+
+
+## A phone that can't keep up at full resolution drops to the small picture for good (this session):
+## three seconds in a row under 40 frames a second inside a level.
+var _slow := false
+var _slow_t := 0.0
+
+
+func _process(delta: float) -> void:
+	if _slow or not Layout.portrait or not _screen is Level or capturing:
+		return
+	_slow_t = _slow_t + delta if Engine.get_frames_per_second() < 40.0 else 0.0
+	if _slow_t > 3.0:
+		_slow = true
+		_apply_sharpness()
 
 
 func _input(event: InputEvent) -> void:
