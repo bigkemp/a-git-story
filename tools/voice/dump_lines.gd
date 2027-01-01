@@ -11,15 +11,15 @@ func _init():
 	add.call("The narrator is with you.")
 	for id in Story.LINES:
 		var e: Dictionary = Story.LINES[id]
-		var intro: Array = e.get("intro", [])
-		if not intro.is_empty() or e.has("chapter"):
-			var title: String = Story.chapter(id).replace(" - ", ". ").capitalize()
-			add.call(title + ". " + " ".join(intro))
-		for st in e.get("steps", {}):
-			for t in e.steps[st]:
+		# The opening is spoken line by line at the start of the level (the dungeon has no narrator).
+		if e.has("steps"):
+			for t in e.get("intro", []):
 				add.call(str(t))
+		for st in e.get("steps", {}):
+			for i in 2:   # the third text is the clue: printed in the terminal, never spoken
+				add.call(str(e.steps[st][i]))
 		add.call(str(e.get("win", "")))
-	# The epilogue line is appended by hand (cutscene.gd needs the autoloads to compile).
+	add.call("Blame lands on line 1: you.")
 	var f := FileAccess.open("res://tools/voice/lines.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(out, "  "))
 	print("lines: ", out.size())

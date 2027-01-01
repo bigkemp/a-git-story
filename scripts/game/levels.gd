@@ -236,15 +236,15 @@ const CHAIN_WINS := {
 }
 
 
-const SHIPPED := {"msg": "the first quest", "files": {"README.md": "# hello-world\n", "app.js": "console.log(\"Hello, world!\");\n"}}
+const SHIPPED := {"msg": "the first quest", "files": GitRepo.DEFAULT_FILES}
 
 
 static func _banner() -> Dictionary:
 	var d := _chain(13, "THE BANNER", "RAISE AND SEND v1.0", "tag, push a tag",
 		[["tag"], ["push_tag"]],
-		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED, {"msg": "add the bridge", "files": {"bridge.js": "height = 4\n"}}]},
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED, {"msg": "the shield spell", "files": {"shield-spell.md": "power = 7\n"}}]},
 		{"tag": 0, "push": 1, "push_tag": 1},
-		["git", "tag", "v1.0", "push", "origin", "--tags"], {"README.md": Vector2(80, 224), "bridge.js": Vector2(130, 224)},
+		["git", "tag", "v1.0", "push", "origin", "--tags"], {"README.md": Vector2(60, 224), "shield-spell.md": Vector2(125, 224)},
 		[Pal.GOLD, Pal.PURPLE], "VERSION HALL")
 	d["solution"] = [["git tag v1.0"], ["git push origin v1.0"]]
 	return d
@@ -253,9 +253,9 @@ static func _banner() -> Dictionary:
 static func _herald() -> Dictionary:
 	var d := _chain(14, "THE HERALD", "RELEASE v1.1", "tag, push, release",
 		[["tag"], ["push_tag"], ["release"]],
-		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.0"}), {"msg": "add a ladder", "files": {"ladder.js": "ladder(5);\n"}}]},
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.0"}), {"msg": "add a ladder", "files": {"ladder.md": "rungs = 5\n"}}]},
 		{"tag": 0, "push": 1, "push_tag": 1, "gh": 2, "release": 2},
-		["git", "gh", "tag", "v1.1", "push", "origin", "release", "create"], {"README.md": Vector2(80, 224), "ladder.js": Vector2(130, 224)},
+		["git", "gh", "tag", "v1.1", "push", "origin", "release", "create"], {"README.md": Vector2(80, 224), "ladder.md": Vector2(130, 224)},
 		[Pal.GOLD, Pal.PURPLE, Pal.LILAC], "HERALD'S TOWER")
 	d["solution"] = [["git tag v1.1"], ["git push origin --tags"], ["gh release create v1.1"]]
 	return d
@@ -264,9 +264,9 @@ static func _herald() -> Dictionary:
 static func _portal() -> Dictionary:
 	var d := _chain(15, "THE PORTAL", "DEPLOY v1.2 TO THE REALM", "release, deploy",
 		[["tag", "push_tag"], ["release"], ["deploy"]],
-		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.1", "deployed": true}), {"msg": "add a portal", "files": {"portal.js": "open();\n"}}]},
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.1", "deployed": true}), {"msg": "add a portal", "files": {"portal.md": "portal = open\n"}}]},
 		{"tag": 0, "push": 0, "push_tag": 0, "release": 1, "gh": 1, "deploy": 2},
-		["git", "gh", "tag", "v1.2", "push", "origin", "release", "create", "workflow", "run", "deploy"], {"README.md": Vector2(80, 224), "portal.js": Vector2(130, 224)},
+		["git", "gh", "tag", "v1.2", "push", "origin", "release", "create", "workflow", "run", "deploy"], {"README.md": Vector2(80, 224), "portal.md": Vector2(130, 224)},
 		[Pal.GOLD, Pal.LILAC, Pal.GREEN], "THE REALM")
 	d["solution"] = [["git tag v1.2", "git push origin v1.2"], ["gh release create v1.2"], ["gh workflow run deploy"]]
 	return d
@@ -276,21 +276,21 @@ static func _trials() -> Dictionary:
 	var d := _chain(16, "THE TRIALS", "PASS THE CHECKS, MERGE", "CI checks, fix, PR",
 		[["push", "pr"], ["fix_bug", "push_fix"], ["pr_merge"]],
 		{"initialized": true, "remote": true, "pushed": ["main"], "protected": ["main"], "head": "spell",
-			"history": [SHIPPED, {"branch": "spell", "from": "main", "msg": "a new spell", "files": {"spell.js": "power = CURSE\n"}}]},
+			"history": [SHIPPED, {"branch": "spell", "from": "main", "msg": "a new spell", "files": {"shield-spell.md": "power = CURSE\n"}}]},
 		{"push": 0, "pr": 0, "gh": 0, "add": 1, "commit": 1, "fix_bug": 1, "push_fix": 1, "pr_merge": 2},
-		["git", "gh", "push", "-u", "origin", "spell", "pr", "create", "merge", "cat", "spell.js", "add", "commit", "-m", "\"msg\""],
-		{"spell.js": Vector2(120, 224)}, [Pal.LILAC, Pal.GREEN, Pal.PURPLE], "COUNCIL HALL")
+		["git", "gh", "push", "-u", "origin", "spell", "pr", "create", "merge", "cat", "shield-spell.md", "add", "commit", "-m", "\"msg\""],
+		{"shield-spell.md": Vector2(120, 224)}, [Pal.LILAC, Pal.GREEN, Pal.PURPLE], "COUNCIL HALL")
 	d["stations"]["gh"] = 0
-	d["solution"] = [["git push -u origin spell", "gh pr create"], ["cat spell.js", "echo \"power = 9\" > spell.js", "git add spell.js", "git commit -m \"lift the curse\"", "git push"], ["WAIT", "gh pr merge"]]
+	d["solution"] = [["git push -u origin spell", "gh pr create"], ["cat shield-spell.md", "echo \"power = 9\" > shield-spell.md", "git add shield-spell.md", "git commit -m \"lift the curse\"", "git push"], ["WAIT", "gh pr merge"]]
 	return d
 
 
 static func _cursed_release() -> Dictionary:
 	var d := _chain(17, "THE CURSED RELEASE", "PUT THE GOOD VERSION BACK", "roll back a deploy",
 		[["rollback"]],
-		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.0"}), {"msg": "a shiny new spell", "files": {"spell.js": "power = CURSE\n"}, "tag": "v1.1", "deployed": true}]},
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.0"}), {"msg": "a shiny new spell", "files": {"shield-spell.md": "power = CURSE\n"}, "tag": "v1.1", "deployed": true}]},
 		{"gh": 0, "rollback": 0},
-		["gh", "release", "list", "workflow", "run", "deploy", "-f", "version=v1.0", "run", "list"], {"spell.js": Vector2(120, 224)},
+		["gh", "release", "list", "workflow", "run", "deploy", "-f", "version=v1.0", "run", "list"], {"shield-spell.md": Vector2(120, 224)},
 		[Pal.GREEN], "THE REALM")
 	d["solution"] = [["gh release list", "gh workflow run deploy -f version=v1.0"]]
 	return d
@@ -299,10 +299,10 @@ static func _cursed_release() -> Dictionary:
 static func _secret_runes() -> Dictionary:
 	var d := _chain(18, "SECRET RUNES", "COMMIT WITHOUT THE SECRET", ".gitignore",
 		[["ignore"], ["commit_clean"]],
-		{"initialized": true, "history": [SHIPPED], "after": {".env": "DRAGON_KEY=hunter2\n", "spell.js": "power = 7\n"}},
+		{"initialized": true, "history": [SHIPPED], "after": {".env": "PORTAL_KEY=hunter2\n", "shield-spell.md": "power = 7\n"}},
 		{"add": 1, "commit": 1, "commit_clean": 1},
 		["git", "echo", "\".env\"", ">", ".gitignore", "cat", "add", ".", "commit", "-m", "\"msg\""],
-		{".env": Vector2(80, 224), "spell.js": Vector2(130, 224)}, [Pal.GOLD, Pal.ORANGE], "VAULT")
+		{".env": Vector2(80, 224), "shield-spell.md": Vector2(130, 224)}, [Pal.GOLD, Pal.ORANGE], "VAULT")
 	d["solution"] = [["echo \".env\" > .gitignore"], ["git add .", "git commit -m \"ignore secrets\""]]
 	return d
 
@@ -310,12 +310,12 @@ static func _secret_runes() -> Dictionary:
 static func _borrowed_magic() -> Dictionary:
 	var d := _chain(19, "BORROWED MAGIC", "TAKE ONLY THE FIX", "cherry-pick",
 		[["cherry"]],
-		{"initialized": true, "history": [SHIPPED, {"msg": "a low bridge", "files": {"bridge.js": "height = 1\n"}},
-			{"branch": "wild", "from": "main", "msg": "wild magic", "files": {"wild.js": "chaos();\n"}},
-			{"branch": "wild", "msg": "fix the bridge height", "files": {"bridge.js": "height = 4\n"}},
-			{"branch": "wild", "msg": "more wild magic", "files": {"wild.js": "chaos(); chaos();\n"}}]},
+		{"initialized": true, "history": [SHIPPED, {"msg": "a low bridge", "files": {"bridge.md": "height = 1\n"}},
+			{"branch": "wild", "from": "main", "msg": "wild magic", "files": {"wild.md": "chaos!\n"}},
+			{"branch": "wild", "msg": "fix the bridge height", "files": {"bridge.md": "height = 4\n"}},
+			{"branch": "wild", "msg": "more wild magic", "files": {"wild.md": "chaos! chaos!\n"}}]},
 		{"cherry-pick": 0, "cherry": 0},
-		["git", "log", "--oneline", "--all", "cherry-pick", "wild~1", "show"], {"bridge.js": Vector2(120, 224)},
+		["git", "log", "--oneline", "--all", "cherry-pick", "wild~1", "show"], {"bridge.md": Vector2(120, 224)},
 		[Pal.RED], "BRIDGE KEEP")
 	d["solution"] = [["git log --oneline --all", "git cherry-pick wild~1"]]
 	return d
@@ -324,12 +324,12 @@ static func _borrowed_magic() -> Dictionary:
 static func _hotfix() -> Dictionary:
 	var d := _chain(20, "THE HOTFIX", "FIX, RELEASE AND DEPLOY v2.0.1", "the whole journey",
 		[["switch", "fix_bug"], ["merge_fix", "push"], ["tag", "push_tag"], ["release", "deploy"]],
-		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.0"}), {"msg": "the great spell", "files": {"spell.js": "power = CURSE\n"}, "tag": "v2.0", "deployed": true}]},
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.0"}), {"msg": "the great spell", "files": {"shield-spell.md": "power = CURSE\n"}, "tag": "v2.0", "deployed": true}]},
 		{"switch": 0, "checkout": 0, "branch": 0, "add": 0, "commit": 0, "fix_bug": 0, "merge": 1, "merge_fix": 1, "push": 1, "tag": 2, "push_tag": 2, "gh": 3, "release": 3, "deploy": 3},
 		["git", "gh", "switch", "-c", "hotfix", "main", "add", "commit", "merge", "push", "tag", "v2.0.1", "origin", "release", "create", "workflow", "run", "deploy", "-m", "\"msg\""],
-		{"spell.js": Vector2(120, 224)}, [Pal.TEAL, Pal.BLUE, Pal.GOLD, Pal.GREEN], "THE REALM")
+		{"shield-spell.md": Vector2(120, 224)}, [Pal.TEAL, Pal.BLUE, Pal.GOLD, Pal.GREEN], "THE REALM")
 	d["hotfix"] = true
-	d["solution"] = [["git switch -c hotfix", "echo \"power = 9\" > spell.js", "git add .", "git commit -m \"fix\""], ["git switch main", "git merge hotfix", "git push"], ["git tag v2.0.1", "git push origin v2.0.1"], ["gh release create v2.0.1", "gh workflow run deploy"]]
+	d["solution"] = [["git switch -c hotfix", "echo \"power = 9\" > shield-spell.md", "git add .", "git commit -m \"fix\""], ["git switch main", "git merge hotfix", "git push"], ["git tag v2.0.1", "git push origin v2.0.1"], ["gh release create v2.0.1", "gh workflow run deploy"]]
 	return d
 
 
@@ -351,8 +351,8 @@ static func _riddle(d: Dictionary, budget: int, labels: Array, hints: Dictionary
 static func _wrong_room() -> Dictionary:
 	var d := _chain(33, "THE WRONG ROOM", "THE NOTE BELONGS TO THE QUEST", "where do changes go?",
 		[["on:quest"], ["grew:quest", "same:main", "clean"]],
-		{"initialized": true, "history": [SHIPPED.merged({"files": {"README.md": "# hello-world\n", "app.js": "console.log(\"Hello, world!\");\n", "notes.md": "- find the key\n"}}, true),
-			{"branch": "quest", "from": "main", "msg": "begin the quest", "files": {"map.js": "x = 1\n"}}],
+		{"initialized": true, "history": [SHIPPED.merged({"files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "map.md": GitRepo.DEFAULT_FILES["map.md"], "notes.md": "- find the key\n"}}, true),
+			{"branch": "quest", "from": "main", "msg": "begin the quest", "files": {"quest.md": "find the key\n"}}],
 			"after": {"notes.md": "- find the key\n- the key is under the bridge\n"}},
 		{"on": 0, "switch": 0, "checkout": 0, "stash": 0, "grew": 1, "same": 1, "clean": 1, "add": 1, "commit": 1},
 		["git", "status", "switch", "quest", "add", "notes.md", "commit", "-m", "\"msg\"", "stash", "pop"],
@@ -366,16 +366,16 @@ static func _wrong_room() -> Dictionary:
 ## Riddle 2: a curse hides between two good commits, and the Sky Library already has them all.
 static func _two_wrongs() -> Dictionary:
 	var d := _chain(34, "TWO WRONGS", "LIFT THE CURSE, KEEP THE TOWER", "undo the middle",
-		[["uncursed:main", "file:main:tower.js", "kept:main"], ["synced:main"]],
+		[["uncursed:main", "file:main:tower.md", "kept:main"], ["synced:main"]],
 		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED,
-			{"msg": "a dark spell", "files": {"spell.js": "power = CURSE\n"}},
-			{"msg": "raise a tower", "files": {"tower.js": "floors = 5\n"}}]},
+			{"msg": "a dark spell", "files": {"shield-spell.md": "power = CURSE\n"}},
+			{"msg": "raise a tower", "files": {"tower.md": "floors = 5\n"}}]},
 		{"uncursed": 0, "file": 0, "kept": 0, "revert": 0, "log": 0, "reset": 0, "synced": 1, "push": 1},
 		["git", "log", "--oneline", "revert", "HEAD~1", "push"],
-		{"spell.js": Vector2(80, 224), "tower.js": Vector2(130, 224)}, [Pal.RED, Pal.PURPLE], "CLEANSED HALL")
+		{"shield-spell.md": Vector2(80, 224), "tower.md": Vector2(130, 224)}, [Pal.RED, Pal.PURPLE], "CLEANSED HALL")
 	d["solution"] = [["git log --oneline", "git revert HEAD~1"], ["git push"]]
 	return _riddle(d, 2, ["CURSE LIFTED", "THE LIBRARY AGREES"],
-		{"uncursed:main": "undo only the dark spell, with a new commit: git revert HEAD~1", "file:main:tower.js": "the tower must stay: undo just the middle commit with git revert HEAD~1",
+		{"uncursed:main": "undo only the dark spell, with a new commit: git revert HEAD~1", "file:main:tower.md": "the tower must stay: undo just the middle commit with git revert HEAD~1",
 			"kept:main": "the Library already has these pages. Don't tear them out (no reset): git revert HEAD~1", "synced:main": "send it up: git push"})
 
 
@@ -384,11 +384,11 @@ static func _right_moment() -> Dictionary:
 	var d := _chain(35, "THE RIGHT MOMENT", "MARK v1.0 ON THE STABLE SPELL", "tag an older commit",
 		[["tagat:v1.0:the stable spell"], ["rtag:v1.0"]],
 		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED,
-			{"msg": "the stable spell", "files": {"spell.js": "power = 9\n"}},
-			{"msg": "experimental chaos", "files": {"wild.js": "chaos();\n"}}]},
+			{"msg": "the stable spell", "files": {"shield-spell.md": "power = 9\n"}},
+			{"msg": "experimental chaos", "files": {"wild.md": "chaos!\n"}}]},
 		{"tagat": 0, "tag": 0, "log": 0, "rtag": 1, "push": 1},
 		["git", "log", "--oneline", "tag", "v1.0", "HEAD~1", "-d", "push", "origin"],
-		{"spell.js": Vector2(80, 224), "wild.js": Vector2(130, 224)}, [Pal.GOLD, Pal.PURPLE], "VERSION HALL")
+		{"shield-spell.md": Vector2(80, 224), "wild.md": Vector2(130, 224)}, [Pal.GOLD, Pal.PURPLE], "VERSION HALL")
 	d["solution"] = [["git log --oneline", "git tag v1.0 HEAD~1"], ["git push origin v1.0"]]
 	return _riddle(d, 2, ["v1.0 IN THE RIGHT PLACE", "THE BANNER FLIES"],
 		{"tagat:v1.0:the stable spell": "tag the commit before HEAD: git tag v1.0 HEAD~1  (wrong one? git tag -d v1.0)", "rtag:v1.0": "send the tag up: git push origin v1.0"})
@@ -397,66 +397,66 @@ static func _right_moment() -> Dictionary:
 ## Riddle 4: three gifts on the wild branch, two of them chaos. Take only what main needs.
 static func _council_of_three() -> Dictionary:
 	var d := _chain(36, "THE COUNCIL OF THREE", "TAKE THE FIX AND THE LANTERN ONLY", "pick commits by hand",
-		[["cherry", "file:main:lantern.js"], ["on:main", "nofile:main:wild.js"]],
-		{"initialized": true, "history": [SHIPPED, {"msg": "a low bridge", "files": {"bridge.js": "height = 1\n"}},
-			{"branch": "wild", "from": "main", "msg": "wild magic", "files": {"wild.js": "chaos();\n"}},
-			{"branch": "wild", "msg": "fix the bridge height", "files": {"bridge.js": "height = 4\n"}},
-			{"branch": "wild", "msg": "hang a lantern", "files": {"lantern.js": "light = true\n"}},
-			{"branch": "wild", "msg": "more wild magic", "files": {"wild.js": "chaos(); chaos();\n"}}]},
+		[["cherry", "file:main:lantern.md"], ["on:main", "nofile:main:wild.md"]],
+		{"initialized": true, "history": [SHIPPED, {"msg": "a low bridge", "files": {"bridge.md": "height = 1\n"}},
+			{"branch": "wild", "from": "main", "msg": "wild magic", "files": {"wild.md": "chaos!\n"}},
+			{"branch": "wild", "msg": "fix the bridge height", "files": {"bridge.md": "height = 4\n"}},
+			{"branch": "wild", "msg": "hang a lantern", "files": {"lantern.md": "light = true\n"}},
+			{"branch": "wild", "msg": "more wild magic", "files": {"wild.md": "chaos! chaos!\n"}}]},
 		{"cherry": 0, "cherry-pick": 0, "file": 0, "log": 0, "on": 1, "nofile": 1, "switch": 1},
 		["git", "log", "--oneline", "--all", "cherry-pick", "wild~1", "wild~2", "show"],
-		{"bridge.js": Vector2(120, 224)}, [Pal.RED, Pal.TEAL], "COUNCIL HALL")
+		{"bridge.md": Vector2(120, 224)}, [Pal.RED, Pal.TEAL], "COUNCIL HALL")
 	d["solution"] = [["git log --oneline --all", "git cherry-pick wild~2", "git cherry-pick wild~1"], ["git status"]]
 	return _riddle(d, 2, ["TWO GIFTS TAKEN", "NO CHAOS"],
-		{"cherry": "copy the bridge fix: git cherry-pick wild~2", "file:main:lantern.js": "now the lantern: git cherry-pick wild~1",
-			"on:main": "stay on main: git switch main", "nofile:main:wild.js": "main must not hold wild.js. Undo what brought it (git reset --hard HEAD~1 if it was the last pick)"})
+		{"cherry": "copy the bridge fix: git cherry-pick wild~2", "file:main:lantern.md": "now the lantern: git cherry-pick wild~1",
+			"on:main": "stay on main: git switch main", "nofile:main:wild.md": "main must not hold wild.md. Undo what brought it (git reset --hard HEAD~1 if it was the last pick)"})
 
 
 ## Riddle 5: a secret key slipped into a page that never left this computer. Unwrite the page
 ## (it isn't in the Library, so that's allowed), hide the key, and seal the spell again.
 static func _leaked_key() -> Dictionary:
 	var d := _chain(37, "THE LEAKED KEY", "NO KEY ANYWHERE IN HISTORY", "unwrite an unpushed commit",
-		[["neverfile:main:.env", "file:main:spell.js"], ["ignore", "synced:main"]],
+		[["neverfile:main:.env", "file:main:shield-spell.md"], ["ignore", "synced:main"]],
 		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED],
-			"local": [{"msg": "a spell and its key", "files": {"spell.js": "power = 7\n", ".env": "DRAGON_KEY=hunter2\n"}}]},
+			"local": [{"msg": "a spell and its key", "files": {"shield-spell.md": "power = 7\n", ".env": "DRAGON_KEY=hunter2\n"}}]},
 		{"neverfile": 0, "file": 0, "reset": 0, "add": 0, "commit": 0, "log": 0, "ignore": 1, "synced": 1, "push": 1},
 		["git", "log", "--oneline", "reset", "HEAD~1", "echo", "\".env\"", ">", ".gitignore", "add", ".", "commit", "-m", "\"msg\"", "push"],
-		{"spell.js": Vector2(80, 224), ".env": Vector2(130, 224)}, [Pal.RED, Pal.GOLD], "SAFE VAULT")
+		{"shield-spell.md": Vector2(80, 224), ".env": Vector2(130, 224)}, [Pal.RED, Pal.GOLD], "SAFE VAULT")
 	d["solution"] = [["git log --oneline", "git reset HEAD~1", "echo \".env\" > .gitignore", "git add .", "git commit -m \"the spell\""], ["git push"]]
 	return _riddle(d, 5, ["KEY GONE FROM HISTORY", "SAFE IN THE LIBRARY"],
 		{"neverfile:main:.env": "that commit isn't pushed, so unwrite it and keep the files: git reset HEAD~1. Then echo \".env\" > .gitignore, git add ., git commit -m \"the spell\"",
-			"file:main:spell.js": "seal spell.js again without the key: echo \".env\" > .gitignore, git add ., git commit -m \"the spell\"",
+			"file:main:shield-spell.md": "seal shield-spell.md again without the key: echo \".env\" > .gitignore, git add ., git commit -m \"the spell\"",
 			"ignore": "make sure .gitignore lists .env: echo \".env\" > .gitignore", "synced:main": "send it up: git push"})
 
 
 ## Riddle 6: you and Sam both wrote a page since you last met. Bring both stories together.
 static func _crossed_paths() -> Dictionary:
 	var d := _chain(38, "CROSSED PATHS", "BOTH PAGES, IN THE LIBRARY", "diverged branches",
-		[["file:main:map.js", "file:main:lantern.js"], ["synced:main"]],
+		[["file:main:sams-map.md", "file:main:lantern.md"], ["synced:main"]],
 		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED],
-			"local": [{"msg": "hang a lantern", "files": {"lantern.js": "light = true\n"}}],
-			"remote_ahead": [{"msg": "Sam draws a map", "files": {"map.js": "x = 3\n"}}]},
+			"local": [{"msg": "hang a lantern", "files": {"lantern.md": "light = true\n"}}],
+			"remote_ahead": [{"msg": "Sam draws a map", "files": {"sams-map.md": "x = 3\n"}}]},
 		{"file": 0, "pull": 0, "fetch": 0, "merge": 0, "log": 0, "synced": 1, "push": 1},
 		["git", "pull", "push", "status", "log", "--oneline"],
-		{"lantern.js": Vector2(100, 224)}, [Pal.TEAL, Pal.PURPLE], "MEETING HALL")
+		{"lantern.md": Vector2(100, 224)}, [Pal.TEAL, Pal.PURPLE], "MEETING HALL")
 	d["solution"] = [["git pull"], ["git push"]]
 	return _riddle(d, 2, ["TWO TALES, ONE BOOK", "THE LIBRARY AGREES"],
-		{"file:main:map.js": "Sam's page is only in the Library. Bring it down and join it to yours: git pull", "file:main:lantern.js": "git pull keeps your lantern too",
+		{"file:main:sams-map.md": "Sam's page is only in the Library. Bring it down and join it to yours: git pull", "file:main:lantern.md": "git pull keeps your lantern too",
 			"synced:main": "now the Library can take yours: git push"})
 
 
 ## Riddle 7: one page is half written. Seal only the finished one and send it, leaving the draft.
 static func _half_page() -> Dictionary:
 	var d := _chain(39, "THE HALF-WRITTEN PAGE", "SEND THE FIX, KEEP THE DRAFT", "stage only what's ready",
-		[["file:main:fix.js", "dirty:notes.md"], ["synced:main"]],
-		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"files": {"README.md": "# hello-world\n", "app.js": "console.log(\"Hello, world!\");\n", "notes.md": "- ideas\n"}}, true)],
-			"after": {"notes.md": "- ideas\n- half a thought about drag", "fix.js": "bridge = 4\n"}},
+		[["file:main:fix.md", "dirty:notes.md"], ["synced:main"]],
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "map.md": GitRepo.DEFAULT_FILES["map.md"], "notes.md": "- ideas\n"}}, true)],
+			"after": {"notes.md": "- ideas\n- half a thought about drag", "fix.md": "bridge = 4\n"}},
 		{"file": 0, "dirty": 0, "add": 0, "commit": 0, "restore": 0, "synced": 1, "push": 1},
-		["git", "status", "add", "fix.js", "commit", "-m", "\"msg\"", "push", "diff"],
-		{"notes.md": Vector2(80, 224), "fix.js": Vector2(130, 224)}, [Pal.GREEN, Pal.PURPLE], "SCRIBE'S DESK")
-	d["solution"] = [["git status", "git add fix.js", "git commit -m \"fix the bridge\""], ["git push"]]
+		["git", "status", "add", "fix.md", "commit", "-m", "\"msg\"", "push", "diff"],
+		{"notes.md": Vector2(80, 224), "fix.md": Vector2(130, 224)}, [Pal.GREEN, Pal.PURPLE], "SCRIBE'S DESK")
+	d["solution"] = [["git status", "git add fix.md", "git commit -m \"fix the bridge\""], ["git push"]]
 	return _riddle(d, 3, ["ONLY THE FIX", "SENT"],
-		{"file:main:fix.js": "stage just the one file: git add fix.js, then git commit -m \"fix the bridge\"", "dirty:notes.md": "notes.md must stay unsealed. Don't add it (if you did: git restore --staged notes.md before committing)",
+		{"file:main:fix.md": "stage just the one file: git add fix.md, then git commit -m \"fix the bridge\"", "dirty:notes.md": "notes.md must stay unsealed. Don't add it (if you did: git restore --staged notes.md before committing)",
 			"synced:main": "git push"})
 
 
@@ -465,10 +465,10 @@ static func _broken_realm() -> Dictionary:
 	var d := _chain(40, "THE BROKEN REALM", "SAVE THE REALM, THEN SHIP v2.1", "rollback, revert, release",
 		[["rollback"], ["uncursed:main", "synced:main"], ["tagtip:v2.1", "rtag:v2.1"], ["live:v2.1"]],
 		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED.merged({"tag": "v1.0"}),
-			{"msg": "the great spell", "files": {"spell.js": "power = CURSE\n"}, "tag": "v2.0", "deployed": true}]},
+			{"msg": "the great spell", "files": {"shield-spell.md": "power = CURSE\n"}, "tag": "v2.0", "deployed": true}]},
 		{"rollback": 0, "gh": 0, "release": 3, "workflow": 0, "uncursed": 1, "revert": 1, "synced": 1, "push": 1, "log": 1, "tagtip": 2, "tag": 2, "rtag": 2, "live": 3},
 		["git", "gh", "workflow", "run", "deploy", "-f", "version=v1.0", "revert", "HEAD", "push", "tag", "v2.1", "origin", "release", "create", "version=v2.1"],
-		{"spell.js": Vector2(120, 224)}, [Pal.GREEN, Pal.RED, Pal.GOLD, Pal.SKY_BLUE], "THE REALM")
+		{"shield-spell.md": Vector2(120, 224)}, [Pal.GREEN, Pal.RED, Pal.GOLD, Pal.SKY_BLUE], "THE REALM")
 	d["solution"] = [["gh workflow run deploy -f version=v1.0"], ["git revert HEAD", "git push"], ["git tag v2.1", "git push origin v2.1"], ["gh release create v2.1", "gh workflow run deploy -f version=v2.1"]]
 	return _riddle(d, 7, ["THE REALM BREATHES", "CURSE UNWRITTEN", "v2.1 RAISED", "v2.1 LIVE"],
 		{"rollback": "put the last good version back live: gh workflow run deploy -f version=v1.0", "uncursed:main": "undo the cursed page with a new one: git revert HEAD",
@@ -487,7 +487,7 @@ static func _academy(d: Dictionary, labels: Array, hints: Dictionary) -> Diction
 	return d
 
 
-const BRIDGE_V11 := {"msg": "the sky bridge", "files": {"bridge.js": "height = 4\n"}, "tag": "v1.1"}
+const BRIDGE_V11 := {"msg": "the sky bridge", "files": {"bridge.md": "height = 4\n"}, "tag": "v1.1"}
 
 
 ## Academy 1: production is protected. Prove a version on staging, then promote it.
@@ -498,7 +498,7 @@ static func _proving_grounds() -> Dictionary:
 			"history": [SHIPPED.merged({"tag": "v1.0", "deployed": true}), BRIDGE_V11]},
 		{"staged": 0, "live": 1},
 		["gh", "workflow", "run", "deploy", "-f", "version=v1.1", "env=staging", "env=production", "release", "list"],
-		{"bridge.js": Vector2(120, 224)}, [Pal.TEAL, Pal.GREEN], "THE REALM")
+		{"bridge.md": Vector2(120, 224)}, [Pal.TEAL, Pal.GREEN], "THE REALM")
 	d["solution"] = [["gh workflow run deploy -f version=v1.1 -f env=staging"], ["gh workflow run deploy -f version=v1.1 -f env=production"]]
 	return _academy(d, ["v1.1 ON STAGING", "v1.1 IN PRODUCTION"],
 		{"staged:v1.1": "try it in the test realm first: gh workflow run deploy -f version=v1.1 -f env=staging",
@@ -510,10 +510,10 @@ static func _caught_in_staging() -> Dictionary:
 	var d := _chain(42, "CAUGHT IN STAGING", "SHIP A HEALTHY v1.2", "staging catches bugs",
 		[["tried:v1.1"], ["uncursed:main", "synced:main"], ["rtag:v1.2", "released:v1.2"], ["staged:v1.2", "live:v1.2"]],
 		{"initialized": true, "remote": true, "pushed": ["main"], "gate_staging": true,
-			"history": [SHIPPED.merged({"tag": "v1.0", "deployed": true}), {"msg": "a risky spell", "files": {"spell.js": "power = CURSE\n"}, "tag": "v1.1"}]},
+			"history": [SHIPPED.merged({"tag": "v1.0", "deployed": true}), {"msg": "a risky spell", "files": {"shield-spell.md": "power = CURSE\n"}, "tag": "v1.1"}]},
 		{"tried": 0, "uncursed": 1, "revert": 1, "synced": 1, "push": 1, "rtag": 2, "tag": 2, "released": 2, "release": 2, "staged": 3, "live": 3},
 		["git", "gh", "workflow", "run", "deploy", "-f", "version=v1.1", "env=staging", "revert", "HEAD", "push", "tag", "v1.2", "origin", "release", "create", "version=v1.2", "env=production"],
-		{"spell.js": Vector2(120, 224)}, [Pal.RED, Pal.ORANGE, Pal.GOLD, Pal.GREEN], "THE REALM")
+		{"shield-spell.md": Vector2(120, 224)}, [Pal.RED, Pal.ORANGE, Pal.GOLD, Pal.GREEN], "THE REALM")
 	d["solution"] = [["gh workflow run deploy -f version=v1.1 -f env=staging"], ["git revert HEAD", "git push"], ["git tag v1.2", "git push origin v1.2", "gh release create v1.2"],
 		["gh workflow run deploy -f version=v1.2 -f env=staging", "gh workflow run deploy -f version=v1.2 -f env=production"]]
 	return _academy(d, ["STAGING CAUGHT IT", "CURSE UNWRITTEN", "v1.2 RELEASED", "v1.2 LIVE"],
@@ -530,7 +530,7 @@ static func _dragons_key() -> Dictionary:
 			"history": [SHIPPED.merged({"tag": "v1.0", "deployed": true}), BRIDGE_V11]},
 		{"secret": 0, "live": 1},
 		["gh", "secret", "set", "DRAGON_KEY", "list", "workflow", "run", "deploy", "-f", "version=v1.1"],
-		{"bridge.js": Vector2(120, 224)}, [Pal.GOLD, Pal.GREEN], "THE REALM")
+		{"bridge.md": Vector2(120, 224)}, [Pal.GOLD, Pal.GREEN], "THE REALM")
 	d["solution"] = [["gh secret set DRAGON_KEY"], ["gh workflow run deploy -f version=v1.1"]]
 	return _academy(d, ["KEY IN THE VAULT", "v1.1 LIVE"],
 		{"secret:DRAGON_KEY": "store the key on GitHub: gh secret set DRAGON_KEY", "live:v1.1": "gh workflow run deploy -f version=v1.1"})
@@ -541,10 +541,10 @@ static func _grand_opening() -> Dictionary:
 	var d := _chain(44, "THE GRAND OPENING", "OPEN THE REALM WITH v2.0", "the whole deploy",
 		[["rtag:v2.0"], ["released:v2.0", "secret:DRAGON_KEY"], ["staged:v2.0"], ["live:v2.0"]],
 		{"initialized": true, "remote": true, "pushed": ["main"], "gate_staging": true, "needs_secret": "DRAGON_KEY",
-			"history": [SHIPPED.merged({"tag": "v1.0", "deployed": true}), {"msg": "the great hall", "files": {"hall.js": "doors = open\n"}}]},
+			"history": [SHIPPED.merged({"tag": "v1.0", "deployed": true}), {"msg": "the great hall", "files": {"hall.md": "doors = open\n"}}]},
 		{"rtag": 0, "tag": 0, "push": 0, "released": 1, "release": 1, "secret": 1, "staged": 2, "live": 3},
 		["git", "gh", "tag", "v2.0", "push", "origin", "release", "create", "secret", "set", "DRAGON_KEY", "workflow", "run", "deploy", "-f", "version=v2.0", "env=staging", "env=production"],
-		{"hall.js": Vector2(120, 224)}, [Pal.GOLD, Pal.LILAC, Pal.TEAL, Pal.GREEN], "GRAND HALL")
+		{"hall.md": Vector2(120, 224)}, [Pal.GOLD, Pal.LILAC, Pal.TEAL, Pal.GREEN], "GRAND HALL")
 	d["solution"] = [["git tag v2.0", "git push origin v2.0"], ["gh release create v2.0", "gh secret set DRAGON_KEY"],
 		["gh workflow run deploy -f version=v2.0 -f env=staging"], ["gh workflow run deploy -f version=v2.0 -f env=production"]]
 	return _academy(d, ["v2.0 RAISED", "HERALDED, KEY SET", "PROVEN ON STAGING", "THE REALM OPENS"],
@@ -562,11 +562,11 @@ static func _first_commit() -> Dictionary:
 		"id": 1, "name": "FIRST COMMIT", "goal": "SAVE YOUR FIRST COMMIT", "brief": "init, add, commit",
 		"world_w": 816.0, "start": Vector2(40, 224), "github": false,
 		"islands": [_island(0, 224, 176), _island(272, 208, 64), _island(432, 144, 64), _island(640, 144, 176)],
-		"docs": {"README.md": Vector2(92, 224), "app.js": Vector2(148, 224)},
+		"docs": {"README.md": Vector2(92, 224), "map.md": Vector2(148, 224)},
 		"pieces": [
 			{"id": "init", "on": "init", "rects": [Rect2(176, 224, 96, 8)], "color": Pal.GREEN, "style": "bridge", "label": "git init"},
 			{"id": "README.md", "on": "add:README.md", "rects": [Rect2(336, 192, 24, 8), Rect2(360, 176, 24, 8)], "color": Pal.YELLOW, "style": "steps", "label": "README.md"},
-			{"id": "app.js", "on": "add:app.js", "rects": [Rect2(384, 160, 24, 8), Rect2(408, 144, 24, 8)], "color": Pal.YELLOW, "style": "steps", "label": "app.js"},
+			{"id": "map.md", "on": "add:map.md", "rects": [Rect2(384, 160, 24, 8), Rect2(408, 144, 24, 8)], "color": Pal.YELLOW, "style": "steps", "label": "map.md"},
 		],
 		"movers": [
 			{"id": "raft", "on": "commit", "a": Vector2(496, 144), "b": Vector2(584, 144), "size": Vector2(56, 12), "color": Pal.ORANGE, "kind": "raft", "speed": 40.0, "wait": 0.8, "label": "git commit"},
@@ -583,7 +583,7 @@ static func _first_commit() -> Dictionary:
 		"welcome": [
 			["A GIT STORY  -  Chapter 1: First Commit", "title"],
 			["", "out"],
-			["Your project ~/hello-world has two files: README.md and app.js.", "out"],
+			["Your folder ~/hello-world has two loose pages: README.md and map.md.", "out"],
 			["Goal: save them in a commit, a snapshot git keeps for you.", "out"],
 			["Stand by the >_ post at the edge of each gap: the right command", "out"],
 			["there builds the next piece. Type help for commands, hint if stuck.", "hint"],
@@ -597,7 +597,7 @@ static func _first_push() -> Dictionary:
 		"id": 2, "name": "FIRST PUSH", "goal": "PUSH TO GITHUB", "brief": "remote, push",
 		"world_w": 592.0, "start": Vector2(40, 224), "github": true,
 		"islands": [_island(0, 224, 176), _island(288, 208, 64)],
-		"docs": {"README.md": Vector2(92, 224), "app.js": Vector2(148, 224)},
+		"docs": {"README.md": Vector2(92, 224), "map.md": Vector2(148, 224)},
 		"setup": {"initialized": true, "history": [FIRST]},
 		"pieces": [
 			{"id": "remote", "on": "remote", "rects": [Rect2(176, 224, 112, 8)], "color": Pal.SKY_BLUE, "style": "cable", "label": "git remote add"},
@@ -626,18 +626,20 @@ static func _first_push() -> Dictionary:
 	}
 
 
-## Level 3: start from GitHub instead: clone the empty repo, then add, commit, push.
+## Level 3: the local journal is gone: clone it back from GitHub, then add, commit and push the new map.
 static func _clone_it() -> Dictionary:
 	return {
 		"id": 3, "name": "CLONE IT", "goal": "PUSH FROM A CLONE", "brief": "clone, add, commit, push",
 		"world_w": 1136.0, "start": Vector2(40, 224), "github": true,
 		"islands": [_island(0, 224, 176), _island(272, 208, 48), _island(432, 208, 64), _island(592, 144, 64), _island(832, 144, 64)],
-		"docs": {"README.md": Vector2(92, 224), "app.js": Vector2(148, 224)},
+		"docs": {"README.md": Vector2(92, 224), "map.md": Vector2(148, 224)},
+		# The fog took the folder; the Library still has chapter 2's journal. Cloning brings it back, and the
+		# shortcut you drew this morning is the one change on top.
+		"setup": {"on_github": [FIRST], "after_clone": {"map.md": GitRepo.DEFAULT_FILES["map.md"] + "Shortcut: over the low hill.\n"}},
 		"pieces": [
 			{"id": "clone_a", "on": "clone", "rects": [Rect2(176, 224, 96, 8)], "color": Pal.ICE, "style": "bridge", "label": "git clone"},
 			{"id": "clone_b", "on": "clone", "rects": [Rect2(320, 208, 112, 8)], "color": Pal.ICE, "style": "cable", "label": ""},
-			{"id": "README.md", "on": "add:README.md", "rects": [Rect2(496, 192, 24, 8), Rect2(520, 176, 24, 8)], "color": Pal.YELLOW, "style": "steps", "label": "README.md"},
-			{"id": "app.js", "on": "add:app.js", "rects": [Rect2(544, 160, 24, 8), Rect2(568, 144, 24, 8)], "color": Pal.YELLOW, "style": "steps", "label": "app.js"},
+			{"id": "map.md", "on": "add:map.md", "rects": [Rect2(496, 192, 24, 8), Rect2(520, 176, 24, 8), Rect2(544, 160, 24, 8), Rect2(568, 144, 24, 8)], "color": Pal.YELLOW, "style": "steps", "label": "map.md"},
 		],
 		"movers": [
 			{"id": "raft", "on": "commit", "a": Vector2(656, 144), "b": Vector2(776, 144), "size": Vector2(56, 12), "color": Pal.ORANGE, "kind": "raft", "speed": 46.0, "wait": 0.8, "label": "git commit"},
@@ -655,42 +657,44 @@ static func _clone_it() -> Dictionary:
 		"welcome": [
 			["A GIT STORY  -  Chapter 3: Clone It", "title"],
 			["", "out"],
-			["This time, start from GitHub. Your repository is at:", "out"],
+			["Your folder is gone, but GitHub still has your repository:", "out"],
 			["    " + URL, "ok"],
-			["git clone copies it down with the remote already set up, so you", "out"],
-			["skip init and remote. Then add, commit and push as before.", "out"],
+			["git clone brings it all back, with the remote already set up.", "out"],
+			["Then add, commit and push your new map.md.", "out"],
 			["Type help for commands, hint if stuck.", "hint"],
 		],
 	}
 
 
 ## Level 4: a side quest. The branch is a path that splits up toward the cliffs (solid only while
-## you're on a branch); you note and seal jump.js up there, step back onto main, and merging drops
-## a path down to Mira and Sam's camp on the main road.
+## you're on a branch); Mira hands you leap-spell.md at the shrine, you commit it, step back onto main,
+## and merging drops a path down past the cliff to the road home.
 static func _branch_out() -> Dictionary:
 	return {
 		"id": 4, "name": "SIDE QUEST", "goal": "QUEST ON A BRANCH, MERGE HOME", "brief": "branch, switch, merge",
 		"win_title": "SIDE QUEST MERGED!",
 		"world_w": 880.0, "start": Vector2(40, 224), "github": false, "sticky": true,
 		"islands": [_island(0, 224, 176), _island(272, 144, 128), _island(464, 112, 80), _island(656, 224, 224)],
-		"docs": {"README.md": Vector2(70, 224), "app.js": Vector2(128, 224), "jump.js": Vector2(336, 144)},
-		"setup": {"initialized": true, "history": [FIRST], "after": {"jump.js": "player.jump(2);\n"}},
+		"docs": {"README.md": Vector2(70, 224), "map.md": Vector2(128, 224), "leap-spell.md": Vector2(336, 144)},
+		"setup": {"initialized": true, "history": [FIRST], "after": {"leap-spell.md": "leap = 2\n"}},
 		"pieces": [
 			{"id": "branch", "on": "branch", "while": {"head_not": "main"}, "rects": [Rect2(176, 208, 24, 8), Rect2(200, 192, 24, 8), Rect2(224, 176, 24, 8), Rect2(248, 160, 24, 8)], "color": Pal.TEAL, "style": "steps", "label": "side quest", "layer": "the side quest path"},
-			{"id": "jump.js", "on": "commit", "while": {"head_not": "main"}, "rects": [Rect2(400, 136, 24, 8), Rect2(424, 128, 24, 8), Rect2(448, 120, 16, 8)], "color": Pal.ORANGE, "style": "steps", "label": "git commit"},
-			{"id": "merge", "while": {"head": "main", "file": "jump.js"}, "rects": [Rect2(544, 128, 24, 8), Rect2(568, 144, 24, 8), Rect2(592, 160, 24, 8), Rect2(616, 176, 24, 8), Rect2(640, 192, 16, 8)], "color": Pal.BLUE, "style": "steps", "label": "back to camp", "layer": "where the quest is merged"},
+			{"id": "leap-spell.md", "on": "commit", "while": {"head_not": "main"}, "rects": [Rect2(400, 136, 24, 8), Rect2(424, 128, 24, 8), Rect2(448, 120, 16, 8)], "color": Pal.ORANGE, "style": "steps", "label": "git commit"},
+			{"id": "merge", "while": {"head": "main", "file": "leap-spell.md"}, "rects": [Rect2(544, 128, 24, 8), Rect2(568, 144, 24, 8), Rect2(592, 160, 24, 8), Rect2(616, 176, 24, 8), Rect2(640, 192, 16, 8)], "color": Pal.BLUE, "style": "steps", "label": "past the cliff", "layer": "where the quest is merged"},
 		],
 		"movers": [],
 		"stations": {"branch": 0, "switch": 0, "checkout": 0, "add": 1, "commit": 1, "return": 2, "merge": 2, "merge_side": 2},
 		"steps": ["branch", "switch", "add", "commit", "return", "merge_side"],
 		"commit_off": "main",
-		"goal_island": 3, "goal_x": 776.0, "goal_kind": "vault", "vault_label": "TEAM CAMP",
-		"friends": [["MIRA", 700.0], ["SAM", 736.0]],
-		"signs": [[Vector2(132, 224), "SIDE QUEST"], [Vector2(672, 224), "MAIN ROAD"]],
+		"goal_island": 3, "goal_x": 776.0, "goal_kind": "vault", "vault_label": "ROAD HOME",
+		# Both follow you up to the shrine; then Sam goes back down and calls you from the main road
+		# (the steps in the 4th field), and rejoins once the branch is merged.
+		"friends": [["MIRA", 26.0, ""], ["SAM", 150.0, "", ["return", "merge_side"]]],
+		"signs": [[Vector2(132, 224), "SHRINE PATH"], [Vector2(672, 224), "MAIN ROAD"]],
 		"main_road": [176.0, 656.0, 224.0],
 		"repo_chain": Vector2(668, 100),
 		"branch_board": Vector2(8, 100),
-		"chips": ["git", "branch", "switch", "-c", "quest", "main", "add", "commit", "merge", "-m", "jump.js", "\"msg\"", "status", "log", "hint"],
+		"chips": ["git", "branch", "switch", "-c", "quest", "main", "add", "commit", "merge", "-m", "leap-spell.md", "\"msg\"", "status", "log", "hint"],
 		"blocked": {
 			"remote": "hint: no Sky Library in this chapter. Everything stays in your journal.",
 			"push": "hint: no Sky Library in this chapter. Everything stays in your journal.",
@@ -699,7 +703,8 @@ static func _branch_out() -> Dictionary:
 		"welcome": [
 			["A GIT STORY  -  Chapter 4: A Side Quest", "title"],
 			["", "out"],
-			["main works. A side quest might not, so it gets its own path.", "out"],
+			["Mira's spell might not work, so it gets a branch of its own.", "out"],
+			["Goal: commit leap-spell.md on a branch, then merge it into main.", "out"],
 		],
 	}
 
@@ -712,15 +717,15 @@ static func _merge() -> Dictionary:
 		"win_title": "BRANCHES MERGED!",
 		"world_w": 720.0, "start": Vector2(40, 224), "github": false,
 		"islands": [_island(0, 224, 208), _island(320, 128, 64), _island(544, 128, 176)],
-		"docs": {"ladder.js": Vector2(108, 224), "bridge.js": Vector2(176, 224)},
+		"docs": {"ladder.md": Vector2(108, 224), "bridge.md": Vector2(176, 224)},
 		"setup": {"initialized": true, "history": [
 			FIRST,
-			{"branch": "ladder", "from": "main", "msg": "add a ladder", "files": {"ladder.js": "ladder(5);\n"}},
-			{"branch": "bridge", "from": "main", "msg": "add a bridge", "files": {"bridge.js": "bridge(160);\n"}},
+			{"branch": "ladder", "from": "main", "msg": "add a ladder", "files": {"ladder.md": "rungs = 5\n"}},
+			{"branch": "bridge", "from": "main", "msg": "add a bridge", "files": {"bridge.md": "planks = 16\n"}},
 		]},
 		"pieces": [
-			{"id": "ladder", "while": {"file": "ladder.js"}, "rects": [Rect2(208, 208, 24, 8), Rect2(232, 192, 24, 8), Rect2(256, 176, 24, 8), Rect2(280, 160, 24, 8), Rect2(304, 144, 16, 8)], "color": Pal.GOLD, "style": "steps", "label": "ladder.js", "layer": "ladder.js"},
-			{"id": "bridge", "while": {"file": "bridge.js"}, "rects": [Rect2(384, 128, 160, 8)], "color": Pal.SKY_BLUE, "style": "bridge", "label": "bridge.js", "layer": "bridge.js"},
+			{"id": "ladder", "while": {"file": "ladder.md"}, "rects": [Rect2(208, 208, 24, 8), Rect2(232, 192, 24, 8), Rect2(256, 176, 24, 8), Rect2(280, 160, 24, 8), Rect2(304, 144, 16, 8)], "color": Pal.GOLD, "style": "steps", "label": "ladder.md", "layer": "ladder.md"},
+			{"id": "bridge", "while": {"file": "bridge.md"}, "rects": [Rect2(384, 128, 160, 8)], "color": Pal.SKY_BLUE, "style": "bridge", "label": "bridge.md", "layer": "bridge.md"},
 		],
 		"movers": [],
 		"stations": {"merge": 0, "switch": 0, "checkout": 0},
@@ -739,7 +744,7 @@ static func _merge() -> Dictionary:
 		"welcome": [
 			["A GIT STORY  -  Chapter 5: Merge", "title"],
 			["", "out"],
-			["Mira and Sam each came back from a side quest: branches 'ladder' and 'bridge'.", "out"],
+			["Mira's ladder is on the branch 'ladder', Sam's bridge on 'bridge'.", "out"],
 			["You only see a branch's work while you're on it. Try git switch ladder.", "out"],
 			["Goal: bring both into main, so the ladder and the bridge are there together.", "out"],
 			["git merge <branch> brings a branch into the one you're on.", "hint"],
@@ -755,22 +760,22 @@ static func _conflict() -> Dictionary:
 		"win_title": "CONFLICT FIXED!",
 		"world_w": 528.0, "start": Vector2(40, 176), "github": false,
 		"islands": [_island(0, 176, 176), _island(352, 176, 176)],
-		"docs": {"bridge.js": Vector2(120, 176)},
+		"docs": {"bridge.md": Vector2(120, 176)},
 		"setup": {"initialized": true, "history": [
-			{"msg": "add the bridge", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "bridge.js": "height = 2\n"}},
-			{"branch": "raise-bridge", "from": "main", "msg": "raise the bridge", "files": {"bridge.js": "height = 4\n"}},
-			{"branch": "main", "msg": "lower the bridge", "files": {"bridge.js": "height = 1\n"}},
+			{"msg": "add the bridge", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "bridge.md": "height = 2\n"}},
+			{"branch": "raise-bridge", "from": "main", "msg": "raise the bridge", "files": {"bridge.md": "height = 4\n"}},
+			{"branch": "main", "msg": "lower the bridge", "files": {"bridge.md": "height = 1\n"}},
 		]},
 		"pieces": [],
 		"movers": [],
-		"file_bridges": [{"file": "bridge.js", "x": 176.0, "w": 176.0, "y0": 256.0, "dy": 20.0, "target": 4}],
+		"file_bridges": [{"file": "bridge.md", "x": 176.0, "w": 176.0, "y0": 256.0, "dy": 20.0, "target": 4}],
 		"merge_branch": "raise-bridge",
 		"stations": {"merge": 0, "checkout": 0, "restore": 0, "add": 0, "commit": 0},
 		"steps": ["conflict", "fix", "mark", "commit_merge"],
 		"goal_island": 1, "goal_x": 420.0, "goal_kind": "vault", "vault_label": "MAIN",
 		"repo_chain": Vector2(20, 60),
 		"branch_board": Vector2(60, 60),
-		"chips": ["git", "merge", "raise-bridge", "cat", "bridge.js", "checkout", "--ours", "--theirs", "add", "commit", "status", "--abort", "hint"],
+		"chips": ["git", "merge", "raise-bridge", "cat", "bridge.md", "checkout", "--ours", "--theirs", "add", "commit", "status", "--abort", "hint"],
 		"blocked": {
 			"remote": "hint: no GitHub in this chapter.",
 			"push": "hint: no GitHub in this chapter.",
@@ -779,10 +784,10 @@ static func _conflict() -> Dictionary:
 		"welcome": [
 			["A GIT STORY  -  Chapter 6: Conflict", "title"],
 			["", "out"],
-			["bridge.js sets the bridge's height. On main someone lowered it to 1;", "out"],
-			["on the branch 'raise-bridge' someone raised it to 4.", "out"],
+			["bridge.md sets the bridge's height. On main, Sam lowered it to 1;", "out"],
+			["on the branch 'raise-bridge', Mira raised it to 4.", "out"],
 			["Goal: merge raise-bridge into main and keep the height that reaches the far side.", "out"],
-			["When git can't choose, it's a conflict: you pick. cat bridge.js shows both.", "hint"],
+			["When git can't choose, it's a conflict: you pick. cat bridge.md shows both.", "hint"],
 		],
 	}
 
@@ -794,13 +799,13 @@ static func _pull_request() -> Dictionary:
 		"win_title": "PULL REQUEST MERGED!",
 		"world_w": 1128.0, "start": Vector2(40, 224), "github": true,
 		"islands": [_island(0, 224, 176), _island(272, 208, 64), _island(432, 176, 64), _island(592, 176, 64)],
-		"docs": {"README.md": Vector2(92, 224), "app.js": Vector2(148, 224)},
+		"docs": {"README.md": Vector2(92, 224), "map.md": Vector2(148, 224)},
 		"setup": {"initialized": true, "remote": true, "pushed": ["main"], "protected": ["main"],
-			"history": [{"msg": "first commit", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "app.js": "console.log(\"Helo, world!\");\n"}}],
-			"after": {"app.js": GitRepo.DEFAULT_FILES["app.js"]}},
+			"history": [{"msg": "first commit", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "map.md": "# The way home\nFollow the road. Turn left at the river.\n"}}],
+			"after": {"map.md": GitRepo.DEFAULT_FILES["map.md"]}},
 		"pieces": [
 			{"id": "branch", "on": "branch", "while": {"head_not": "main"}, "rects": [Rect2(176, 224, 96, 8)], "color": Pal.TEAL, "style": "bridge", "label": "your branch", "layer": "on a branch only"},
-			{"id": "app.js", "on": "add:app.js", "rects": [Rect2(336, 192, 24, 8), Rect2(360, 176, 72, 8)], "color": Pal.YELLOW, "style": "steps", "label": "app.js"},
+			{"id": "map.md", "on": "add:map.md", "rects": [Rect2(336, 192, 24, 8), Rect2(360, 176, 72, 8)], "color": Pal.YELLOW, "style": "steps", "label": "map.md"},
 			{"id": "pr", "on": "pr_merge", "rects": [Rect2(832, 64, 96, 8)], "color": Pal.PURPLE, "style": "cable", "label": "PR merged", "pr_ghost": true},
 		],
 		"movers": [
@@ -823,7 +828,7 @@ static func _pull_request() -> Dictionary:
 		"welcome": [
 			["A GIT STORY  -  Chapter 7: Pull Request", "title"],
 			["", "out"],
-			["You fixed a typo in app.js (git diff shows it). On your team, main on", "out"],
+			["You fixed a mistake in map.md (git diff shows it). Your team's main on", "out"],
 			["GitHub is protected: nobody pushes to it directly.", "out"],
 			["Goal: commit the fix on a branch, push the branch, open a pull request,", "out"],
 			["and merge it once it's approved. gh is GitHub's command line tool.", "hint"],
@@ -846,29 +851,29 @@ static func _undo() -> Dictionary:
 		"win_title": "MISTAKES UNDONE!",
 		"world_w": 512.0, "start": Vector2(40, 176), "github": false,
 		"islands": [_island(0, 176, 176), _island(336, 176, 176)],
-		"docs": {"bridge.js": Vector2(76, 176), "passwords.txt": Vector2(146, 176)},
-		"setup": {"initialized": true, "history": [{"msg": "add the bridge", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "bridge.js": "height = 4\n"}}],
-			"after": {"bridge.js": "height = 0  // trying something\n", "passwords.txt": "admin: hunter2\n"}, "staged": ["passwords.txt"]},
+		"docs": {"bridge.md": Vector2(76, 176), "vault-key.txt": Vector2(146, 176)},
+		"setup": {"initialized": true, "history": [{"msg": "add the bridge", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "bridge.md": "height = 4\n"}}],
+			"after": {"bridge.md": "height = 0  // trying something\n", "vault-key.txt": "key = hunter2\n"}, "staged": ["vault-key.txt"]},
 		"pieces": [
-			{"id": "wall", "while": {"staged": "passwords.txt"}, "rects": [Rect2(350, 96, 16, 80)], "color": Pal.RED, "style": "bridge", "label": "", "layer": "safe"},
+			{"id": "wall", "while": {"staged": "vault-key.txt"}, "rects": [Rect2(350, 96, 16, 80)], "color": Pal.RED, "style": "bridge", "label": "", "layer": "safe"},
 		],
 		"movers": [],
-		"file_bridges": [{"file": "bridge.js", "x": 176.0, "w": 160.0, "y0": 256.0, "dy": 20.0, "target": 4, "source": "working"}],
-		"secrets": ["passwords.txt"],
+		"file_bridges": [{"file": "bridge.md", "x": 176.0, "w": 160.0, "y0": 256.0, "dy": 20.0, "target": 4, "source": "working"}],
+		"secrets": ["vault-key.txt"],
 		"stations": {"restore": 0, "reset": 0, "checkout": 0},
 		"steps": ["unstage", "restore"],
 		"goal_island": 1, "goal_x": 430.0, "goal_kind": "vault", "vault_label": "MAIN",
 		"repo_chain": Vector2(20, 60),
-		"chips": ["git", "status", "restore", "--staged", "passwords.txt", "bridge.js", "diff", "cat", "hint"],
+		"chips": ["git", "status", "restore", "--staged", "vault-key.txt", "bridge.md", "diff", "cat", "hint"],
 		"blocked": NO_GITHUB.merged({
 			"commit": "hint: no commit needed here: just undo the two mistakes (see git status).",
 		}),
 		"welcome": [
 			["A GIT STORY  -  Chapter 8: Undo", "title"],
 			["", "out"],
-			["You were trying things in bridge.js and broke the bridge.", "out"],
-			["And you staged passwords.txt by accident. A secret must never get committed!", "out"],
-			["Goal: throw away the bridge.js edit and unstage passwords.txt.", "out"],
+			["You were trying things in bridge.md and broke the bridge.", "out"],
+			["And you staged vault-key.txt by accident. A key must never get committed!", "out"],
+			["Goal: throw away the bridge.md edit and unstage vault-key.txt.", "out"],
 			["git status tells you how to undo each one.", "hint"],
 		],
 	}
@@ -881,16 +886,16 @@ static func _rollback() -> Dictionary:
 		"win_title": "ROLLED BACK!",
 		"world_w": 640.0, "start": Vector2(40, 176), "github": true,
 		"islands": [_island(0, 176, 176), _island(336, 176, 64)],
-		"docs": {"bridge.js": Vector2(120, 176)},
+		"docs": {"bridge.md": Vector2(120, 176)},
 		"setup": {"initialized": true, "remote": true, "no_force": ["main"], "history": [
-			{"msg": "add the bridge", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "bridge.js": "height = 4\n"}},
-			{"msg": "make the bridge faster", "files": {"bridge.js": "height = 0  // faster!\n"}},
+			{"msg": "add the bridge", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "bridge.md": "height = 4\n"}},
+			{"msg": "make the bridge faster", "files": {"bridge.md": "height = 0  // faster!\n"}},
 		], "pushed": ["main"]},
 		"pieces": [],
 		"movers": [
 			{"id": "lift", "on": "push", "a": Vector2(400, 176), "b": Vector2(400, 64), "size": Vector2(48, 8), "color": Pal.PURPLE, "kind": "lift", "speed": 40.0, "wait": 1.0, "label": "git push"},
 		],
-		"file_bridges": [{"file": "bridge.js", "x": 176.0, "w": 160.0, "y0": 256.0, "dy": 20.0, "target": 4}],
+		"file_bridges": [{"file": "bridge.md", "x": 176.0, "w": 160.0, "y0": 256.0, "dy": 20.0, "target": 4}],
 		"cloud": Rect2(448, 64, 192, 12),
 		"stations": {"revert": 0, "reset": 0, "push": 1},
 		"steps": ["revert", "push"],
@@ -901,7 +906,7 @@ static func _rollback() -> Dictionary:
 		"welcome": [
 			["A GIT STORY  -  Chapter 9: Rollback", "title"],
 			["", "out"],
-			["Yesterday someone pushed 'make the bridge faster'. It broke the bridge,", "out"],
+			["Last night Mira pushed 'make the bridge faster'. It broke the bridge,", "out"],
 			["and the whole team already has that commit.", "out"],
 			["Goal: undo it on GitHub without rewriting history that others have.", "out"],
 			["git revert makes a new commit that undoes an old one.", "hint"],
@@ -916,15 +921,15 @@ static func _time_travel() -> Dictionary:
 		"win_title": "BACK IN TIME!",
 		"world_w": 528.0, "start": Vector2(40, 176), "github": false,
 		"islands": [_island(0, 176, 176), _island(352, 176, 176)],
-		"docs": {"bridge.js": Vector2(120, 176)},
+		"docs": {"bridge.md": Vector2(120, 176)},
 		"setup": {"initialized": true, "history": [
-			{"msg": "add the bridge", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "bridge.js": "height = 4\n"}},
-			{"msg": "try a lighter bridge", "files": {"bridge.js": "height = 1\n"}},
-			{"msg": "even lighter", "files": {"bridge.js": "height = 2\n"}},
+			{"msg": "add the bridge", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "bridge.md": "height = 4\n"}},
+			{"msg": "explore the canyon", "files": {"canyon.md": "a dark path\n", "bridge.md": "height = 2\n"}},
+			{"msg": "deeper into the canyon", "files": {"canyon.md": "a dark path\na dead end\n", "bridge.md": "height = 1\n"}},
 		]},
 		"pieces": [],
 		"movers": [],
-		"file_bridges": [{"file": "bridge.js", "x": 176.0, "w": 176.0, "y0": 256.0, "dy": 20.0, "target": 4}],
+		"file_bridges": [{"file": "bridge.md", "x": 176.0, "w": 176.0, "y0": 256.0, "dy": 20.0, "target": 4}],
 		"stations": {"reset": 0, "revert": 0, "checkout": 0},
 		"steps": ["reset"],
 		"goal_island": 1, "goal_x": 420.0, "goal_kind": "vault", "vault_label": "MAIN",
@@ -934,9 +939,9 @@ static func _time_travel() -> Dictionary:
 		"welcome": [
 			["A GIT STORY  -  Chapter 10: Time Travel", "title"],
 			["", "out"],
-			["Your last two commits were experiments, and the bridge got worse.", "out"],
+			["Your last two commits explore a dead end, and the bridge got worse.", "out"],
 			["You never pushed them, so nobody else has them.", "out"],
-			["Goal: move main back to before the experiments.", "out"],
+			["Goal: move main back to before the canyon.", "out"],
 			["git log --oneline lists commits. git reset --hard moves you back.", "hint"],
 		],
 	}
@@ -949,13 +954,13 @@ static func _behind() -> Dictionary:
 		"win_title": "IN SYNC!",
 		"world_w": 736.0, "start": Vector2(40, 224), "github": true,
 		"islands": [_island(0, 224, 176), _island(272, 224, 64), _island(432, 144, 64)],
-		"docs": {"bridge.js": Vector2(96, 224), "ladder.js": Vector2(150, 224)},
+		"docs": {"bridge.md": Vector2(96, 224), "ladder.md": Vector2(150, 224)},
 		"setup": {"initialized": true, "remote": true, "pushed": ["main"], "history": [FIRST],
-			"local": [{"msg": "add a bridge", "files": {"bridge.js": "bridge(96);\n"}}],
-			"remote_ahead": [{"msg": "add a ladder (mira)", "files": {"ladder.js": "ladder(4);\n"}}]},
+			"local": [{"msg": "add a bridge", "files": {"bridge.md": "planks = 9\n"}}],
+			"remote_ahead": [{"msg": "add a ladder (mira)", "files": {"ladder.md": "rungs = 4\n"}}]},
 		"pieces": [
-			{"id": "bridge", "while": {"file": "bridge.js"}, "rects": [Rect2(176, 224, 96, 8)], "color": Pal.SKY_BLUE, "style": "bridge", "label": "bridge.js", "layer": "bridge.js"},
-			{"id": "ladder", "while": {"file": "ladder.js"}, "rects": [Rect2(336, 208, 24, 8), Rect2(360, 192, 24, 8), Rect2(384, 176, 24, 8), Rect2(408, 160, 24, 8)], "color": Pal.GOLD, "style": "steps", "label": "ladder.js", "layer": "ladder.js"},
+			{"id": "bridge", "while": {"file": "bridge.md"}, "rects": [Rect2(176, 224, 96, 8)], "color": Pal.SKY_BLUE, "style": "bridge", "label": "bridge.md", "layer": "bridge.md"},
+			{"id": "ladder", "while": {"file": "ladder.md"}, "rects": [Rect2(336, 208, 24, 8), Rect2(360, 192, 24, 8), Rect2(384, 176, 24, 8), Rect2(408, 160, 24, 8)], "color": Pal.GOLD, "style": "steps", "label": "ladder.md", "layer": "ladder.md"},
 		],
 		"movers": [
 			{"id": "lift", "on": "push", "a": Vector2(496, 144), "b": Vector2(496, 64), "size": Vector2(48, 8), "color": Pal.PURPLE, "kind": "lift", "speed": 40.0, "wait": 1.0, "label": "git push"},
@@ -986,23 +991,23 @@ static func _stash() -> Dictionary:
 		"id": 12, "name": "STASH", "goal": "PARK WORK, COME BACK", "brief": "stash, switch, pop",
 		"win_title": "WORK RESTORED!",
 		"world_w": 640.0, "start": Vector2(40, 224), "github": false,
-		# Up the ladder: Sam's ledge with a >_ post (you switch back to main up there, or the ladder
+		# Up the ladder: Mira's ledge with a >_ post (you switch back to main up there, or the ladder
 		# would vanish under you), then on along the ledge to the house.
 		"islands": [_island(0, 224, 208), _island(320, 128, 128), _island(448, 128, 192)],
-		"docs": {"config.js": Vector2(110, 224), "ladder.js": Vector2(170, 224)},
+		"docs": {"notes.md": Vector2(110, 224), "ladder.md": Vector2(170, 224)},
 		"setup": {"initialized": true, "history": [
-			{"msg": "first commit", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "config.js": "speed = 1\n"}},
-			{"branch": "ladder", "from": "main", "msg": "add a ladder", "files": {"ladder.js": "ladder(5);\n", "config.js": "speed = 2\n"}},
-		], "after": {"config.js": "speed = 9  // half done\n"}},
+			{"msg": "first commit", "files": {"README.md": GitRepo.DEFAULT_FILES["README.md"], "notes.md": "- mend the lantern\n"}},
+			{"branch": "ladder", "from": "main", "msg": "add a ladder", "files": {"ladder.md": "rungs = 5\n", "notes.md": "- mend the lantern\n- oil the ladder\n"}},
+		], "after": {"notes.md": "- mend the lantern\n- ask the towns ab"}},
 		"pieces": [
-			{"id": "ladder", "while": {"file": "ladder.js"}, "rects": [Rect2(208, 208, 24, 8), Rect2(232, 192, 24, 8), Rect2(256, 176, 24, 8), Rect2(280, 160, 24, 8), Rect2(304, 144, 16, 8)], "color": Pal.GOLD, "style": "steps", "label": "ladder.js", "layer": "ladder.js"},
+			{"id": "ladder", "while": {"file": "ladder.md"}, "rects": [Rect2(208, 208, 24, 8), Rect2(232, 192, 24, 8), Rect2(256, 176, 24, 8), Rect2(280, 160, 24, 8), Rect2(304, 144, 16, 8)], "color": Pal.GOLD, "style": "steps", "label": "ladder.md", "layer": "ladder.md"},
 		],
 		"movers": [],
 		"stations": {"stash": 0, "visit": 0, "back": 1, "pop": 1},
 		"steps": ["stash", "visit:ladder", "back:main", "pop"],
 		"goal_island": 2, "goal_x": 540.0, "goal_kind": "vault", "vault_label": "MAIN",
-		# Mira is with you; Sam shouts for help from the top of his ladder and joins you once you reach him.
-		"friends": [["MIRA", 26.0, ""], ["SAM", 352.0, "@ladder"]],
+		# Sam is with you; Mira shouts for help from the top of her ladder and joins you once you reach her.
+		"friends": [["SAM", 26.0, ""], ["MIRA", 352.0, "@ladder"]],
 		"repo_chain": Vector2(150, 60),
 		"branch_board": Vector2(8, 100),
 		"chips": ["git", "stash", "pop", "list", "switch", "ladder", "main", "status", "hint"],
@@ -1010,8 +1015,8 @@ static func _stash() -> Dictionary:
 		"welcome": [
 			["A GIT STORY  -  Chapter 12: Stash", "title"],
 			["", "out"],
-			["You're halfway through an edit to config.js, not ready to commit.", "out"],
-			["The ladder you need is on the 'ladder' branch, but git won't switch while", "out"],
+			["You're halfway through notes.md, not ready to commit.", "out"],
+			["Mira's ladder is on the 'ladder' branch, but git won't switch while", "out"],
 			["your edit is in the way. Goal: park the edit, climb, come back to main,", "out"],
 			["and get your edit back. git stash parks it; git stash pop brings it back.", "hint"],
 		],
@@ -1033,10 +1038,10 @@ static func _familiar() -> Dictionary:
 	var d := _chain(45, "THE FAMILIAR'S ROOM", "LET THE AI WORK APART, THEN MERGE", "claude -w, diff, merge",
 		[["aiwork:lantern"], ["reviewed:worktree-lantern"], ["merge:worktree-lantern"], ["wtgone:lantern"]],
 		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED],
-			"ai_tasks": {"lantern": {"msg": "a lantern for the dark path", "files": {"lantern.js": "light = on\n"}}}},
+			"ai_tasks": {"lantern": {"msg": "a lantern for the dark path", "files": {"lantern.md": "light = on\n"}}}},
 		{"aiwork": 0, "claude": 0, "reviewed": 1, "diff": 1, "merge": 2, "wtgone": 3, "worktree": 3},
 		["claude", "-w", "lantern", "git", "diff", "worktree-lantern", "merge", "worktree", "remove", ".claude/worktrees/lantern", "list"],
-		{"app.js": Vector2(120, 224)}, [Pal.ORANGE, Pal.SKY_BLUE, Pal.BLUE, Pal.DUSK], "THE GUILD")
+		{"map.md": Vector2(120, 224)}, [Pal.ORANGE, Pal.SKY_BLUE, Pal.BLUE, Pal.DUSK], "THE GUILD")
 	d["solution"] = [["claude -w lantern"], ["git diff worktree-lantern"], ["git merge worktree-lantern"], ["git worktree remove .claude/worktrees/lantern"]]
 	return _guild(d, ["THE FAMILIAR WORKS", "WORK REVIEWED", "LANTERN MERGED", "ROOM CLOSED"],
 		{"aiwork:lantern": "start Claude Code in its own worktree: claude -w lantern",
@@ -1049,11 +1054,11 @@ static func _familiar() -> Dictionary:
 static func _checkpoints() -> Dictionary:
 	var d := _chain(46, "CHECKPOINTS", "SAVE FIRST, THEN UNDO THE AI'S MESS", "commit, claude, restore",
 		[["grew:main"], ["aiedit:main"], ["aiclean:main"], ["synced:main"]],
-		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED], "after": {"map.js": "path = north\n"},
-			"ai_edit": {"map.js": "path = CURSE\n", "app.js": "console.log(\"CURSE\");\n"}},
+		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED], "after": {"map.md": GitRepo.DEFAULT_FILES["map.md"] + "From the mill, go north.\n"},
+			"ai_edit": {"map.md": "path = CURSE\n", "README.md": "name = CURSE\n"}},
 		{"grew": 0, "add": 0, "commit": 0, "aiedit": 1, "claude": 1, "aiclean": 2, "restore": 2, "synced": 3, "push": 3},
 		["git", "add", ".", "commit", "-m", "\"checkpoint\"", "claude", "diff", "restore", "push"],
-		{"map.js": Vector2(120, 224)}, [Pal.ORANGE, Pal.RED, Pal.TEAL, Pal.PURPLE], "THE GUILD")
+		{"map.md": Vector2(120, 224)}, [Pal.ORANGE, Pal.RED, Pal.TEAL, Pal.PURPLE], "THE GUILD")
 	d["solution"] = [["git add .", "git commit -m \"checkpoint\""], ["claude"], ["git diff", "git restore ."], ["git push"]]
 	return _guild(d, ["CHECKPOINT SEALED", "THE FAMILIAR MEDDLES", "MESS UNDONE", "SAFE IN THE LIBRARY"],
 		{"grew:main": "save your own work first, as a checkpoint: git add . then git commit -m \"checkpoint\"",
@@ -1067,11 +1072,11 @@ static func _two_futures() -> Dictionary:
 	var d := _chain(47, "TWO FUTURES", "TRY TWO IDEAS, KEEP THE GOOD ONE", "fork a session, merge the winner",
 		[["aiwork:ladder"], ["aifork:bridge"], ["reviewed:worktree-bridge"], ["merge:worktree-bridge", "uncursed:main"]],
 		{"initialized": true, "remote": true, "pushed": ["main"], "history": [SHIPPED],
-			"ai_tasks": {"ladder": {"msg": "a ladder up the cliff", "files": {"way.js": "climb = CURSE\n"}},
-				"bridge": {"msg": "a bridge across the gorge", "files": {"way.js": "cross = bridge\n"}}}},
+			"ai_tasks": {"ladder": {"msg": "a ladder up the cliff", "files": {"way.md": "climb = CURSE\n"}},
+				"bridge": {"msg": "a bridge across the gorge", "files": {"way.md": "cross = bridge\n"}}}},
 		{"aiwork": 0, "claude": 0, "aifork": 1, "reviewed": 2, "diff": 2, "merge": 3, "uncursed": 3},
 		["claude", "-w", "ladder", "bridge", "--continue", "--fork-session", "git", "diff", "worktree-ladder", "worktree-bridge", "merge"],
-		{"app.js": Vector2(120, 224)}, [Pal.ORANGE, Pal.LILAC, Pal.SKY_BLUE, Pal.BLUE], "THE GUILD")
+		{"map.md": Vector2(120, 224)}, [Pal.ORANGE, Pal.LILAC, Pal.SKY_BLUE, Pal.BLUE], "THE GUILD")
 	d["solution"] = [["claude -w ladder"], ["claude --continue --fork-session -w bridge"], ["git diff worktree-ladder", "git diff worktree-bridge"], ["git merge worktree-bridge"]]
 	return _guild(d, ["FIRST FUTURE", "A FORKED FUTURE", "FUTURES COMPARED", "THE GOOD ONE KEPT"],
 		{"aiwork:ladder": "ask the familiar for one idea in its own room: claude -w ladder",
@@ -1089,7 +1094,7 @@ static func _proposal() -> Dictionary:
 			"ai_tasks": {"scroll": {"msg": "mend the torn scroll", "files": {"scroll.md": "# the whole tale\n"}}}},
 		{"aiwork": 0, "claude": 0, "synced": 1, "push": 1, "prfrom": 2, "gh": 2, "pr_merge": 3},
 		["claude", "-w", "scroll", "git", "push", "-u", "origin", "worktree-scroll", "gh", "pr", "create", "--head", "merge", "1"],
-		{"app.js": Vector2(120, 224)}, [Pal.ORANGE, Pal.PURPLE, Pal.LILAC, Pal.GOLD], "THE GUILD")
+		{"map.md": Vector2(120, 224)}, [Pal.ORANGE, Pal.PURPLE, Pal.LILAC, Pal.GOLD], "THE GUILD")
 	d["solution"] = [["claude -w scroll"], ["git push -u origin worktree-scroll"], ["gh pr create --head worktree-scroll"], ["WAIT", "gh pr merge 1"]]
 	return _guild(d, ["THE SCROLL MENDED", "SENT TO THE LIBRARY", "PROPOSED", "THE COUNCIL AGREES"],
 		{"aiwork:scroll": "let the familiar mend it in its own room: claude -w scroll",

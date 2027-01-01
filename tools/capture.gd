@@ -22,11 +22,20 @@ func _ready() -> void:
 
 
 func shot(name: String) -> void:
+	if "--fast" in OS.get_cmdline_user_args():
+		# --fast (run with --fixed-fps 60): frames nobody saves aren't drawn, only the 5 before each
+		# shot. The narrator's text follows the real clock, so check its words without --fast.
+		# Remove this if the game gets GPU particles.
+		RenderingServer.render_loop_enabled = true
+		for i in 5:
+			await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	var prefix := "touch_" if touch else ""
 	img.save_png(out_dir.path_join(prefix + name + ".png"))
 	print("shot ", prefix + name)
+	if "--fast" in OS.get_cmdline_user_args():
+		RenderingServer.render_loop_enabled = false
 
 
 func wait(seconds: float) -> void:
@@ -74,6 +83,27 @@ func type_keys(level: Level, line: String) -> void:
 
 func _run() -> void:
 	Level.strikes_off = only != -16
+	if "--fast" in OS.get_cmdline_user_args():
+		RenderingServer.render_loop_enabled = false   # see shot()
+	if only == -24:
+		# -24 --ch=N: a chapter's opening as it is spoken, each line once it's fully on screen, then the
+		# first clue. Prints how long the opening takes before that clue.
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--ch="):
+				var id := int(a.substr(5))
+				main.start_level(id)
+				var lv: Level = main._screen
+				var t0 := Time.get_ticks_msec()
+				var lines: Array = Story.intro(id) + [Story.nudge(id, lv.next_step())]
+				for i in lines.size():
+					while lv.hud._say.is_empty() or lv.hud._say[0] != lines[i]:
+						await get_tree().process_frame
+					if i == lines.size() - 1:
+						print("ch%d clue starts after %.1f s" % [id, (Time.get_ticks_msec() - t0) / 1000.0])
+					await wait(lv.hud._say_len(lines[i]) - 0.6)
+					await shot("O%d_%d" % [id, i])
+		get_tree().quit()
+		return
 	if only == -21:
 		# Phone clutter check: chapter starts with friends, file labels, signs and the git panel.
 		for id in [7, 1, 2, 6, 9, 13]:
@@ -98,15 +128,15 @@ func _run() -> void:
 		var U := GitRepo.REMOTE_URL
 		var alts := [
 			["ch1 add -A", 1, ["git init", "git add -A", "git commit -m 'first'"]],
-			["ch1 add both", 1, ["git init", "git add README.md app.js", "git commit -m first"]],
+			["ch1 add both", 1, ["git init", "git add README.md map.md", "git commit -m first"]],
 			["ch2 push origin main", 2, ["git remote add origin " + U, "git push origin main"]],
 			["ch2 set-upstream", 2, ["git remote add origin " + U, "git push --set-upstream origin main"]],
 			["ch3 clone, push origin main", 3, ["git clone " + U, "git add -A", "git commit -m x", "git push origin main"]],
 			["ch4 checkout -b", 4, ["git checkout -b quest", "git add .", "git commit -m jump", "git checkout main", "git merge quest"]],
 			["ch5 merge from main", 5, ["git merge ladder", "git merge bridge"]],
-			["ch6 theirs + add .", 6, ["git merge raise-bridge", "git checkout --theirs bridge.js", "git add .", "git commit -m merged"]],
+			["ch6 theirs + add .", 6, ["git merge raise-bridge", "git checkout --theirs bridge.md", "git add .", "git commit -m merged"]],
 			["ch7 checkout -b, fill", 7, ["git checkout -b fix", "git add .", "git commit -m typo", "git push origin fix", "gh pr create --fill", "WAIT", "gh pr merge --merge"]],
-			["ch8 reset + checkout --", 8, ["git reset passwords.txt", "git checkout -- bridge.js"]],
+			["ch8 reset + checkout --", 8, ["git reset vault-key.txt", "git checkout -- bridge.md"]],
 			["ch9 revert --no-edit", 9, ["git revert --no-edit HEAD", "git push origin main"]],
 			["ch11 pull origin main", 11, ["git pull origin main", "git push origin main"]],
 			["ch11 fetch + merge", 11, ["git fetch", "git merge origin/main", "git push"]],
@@ -114,11 +144,11 @@ func _run() -> void:
 			["ch13 annotated tag", 13, ["git tag -a v1.0 -m 'v1'", "git push --tags"]],
 			["ch14 notes", 14, ["git tag v1.1", "git push origin v1.1", "gh release create v1.1 --notes x"]],
 			["ch18 append", 18, ["echo .env >> .gitignore", "git add .gitignore", "git commit -m ignore"]],
-			["ch20 checkout -b", 20, ["git checkout -b hotfix", "echo \"power = 9\" > spell.js", "git commit -am fix", "git checkout main", "git merge hotfix", "git push origin main", "git tag v2.0.1", "git push --tags", "gh release create v2.0.1", "gh workflow run deploy"]],
+			["ch20 checkout -b", 20, ["git checkout -b hotfix", "echo \"power = 9\" > shield-spell.md", "git commit -am fix", "git checkout main", "git merge hotfix", "git push origin main", "git tag v2.0.1", "git push --tags", "gh release create v2.0.1", "gh workflow run deploy"]],
 			["ch46 checkout .", 46, ["git add -A", "git commit -m cp", "claude", "git checkout .", "git push origin main"]],
 			["ch1 phone keyboard", 1, ["Git init", "git add .", "git commit -m \u201cfirst\u201d"]],
-			["ch8 phone dash", 8, ["git restore \u2014staged passwords.txt", "git restore bridge.js"]],
-			["ch16 squash", 16, ["git push origin spell", "gh pr create --fill", "echo \"power = 9\" > spell.js", "git commit -am lift", "git push origin spell", "WAIT", "gh pr merge --squash"]],
+			["ch8 phone dash", 8, ["git restore \u2014staged vault-key.txt", "git restore bridge.md"]],
+			["ch16 squash", 16, ["git push origin spell", "gh pr create --fill", "echo \"power = 9\" > shield-spell.md", "git commit -am lift", "git push origin spell", "WAIT", "gh pr merge --squash"]],
 			["ch17 no list", 17, ["gh workflow run deploy -f version=v1.0"]],
 			["ch33 checkout", 33, ["git checkout quest", "git add .", "git commit -m key"]],
 			["ch34 revert no-edit", 34, ["git revert --no-edit HEAD~1", "git push origin main"]],
@@ -186,16 +216,16 @@ func _run() -> void:
 		# -22: exploit replay (v0.95 audit): spells cast in odd orders that used to trap the player or
 		# let them win with broken work. Each line prints what the level thinks comes next.
 		var sc := [
-			["ch6 ours then commit", 6, ["git merge raise-bridge", "git checkout --ours bridge.js", "git add bridge.js", "git commit -m pick"], "fix"],
-			["ch6 then repair", 6, ["git merge raise-bridge", "git checkout --ours bridge.js", "git add bridge.js", "git commit -m pick", "echo \"height = 4\" > bridge.js", "git add bridge.js", "git commit -m raise"], ""],
+			["ch6 ours then commit", 6, ["git merge raise-bridge", "git checkout --ours bridge.md", "git add bridge.md", "git commit -m pick"], "fix"],
+			["ch6 then repair", 6, ["git merge raise-bridge", "git checkout --ours bridge.md", "git add bridge.md", "git commit -m pick", "echo \"height = 4\" > bridge.md", "git add bridge.md", "git commit -m raise"], ""],
 			["ch12 stash+pop on main", 12, ["git stash", "git stash pop"], "visit:ladder"],
 			["ch12 commit instead of stash", 12, ["git commit -am wip", "git switch ladder"], "back:main"],
 			["ch5 burn a branch", 5, ["git branch -D ladder"], "merge:ladder"],
 			["ch46 seal the curse", 46, ["git add .", "git commit -m checkpoint", "claude", "git add .", "git commit -m curse"], "aiclean:main"],
 			["ch46 claude first", 46, ["claude"], "grew:main"],
 			["ch15 deploy old first", 15, ["gh workflow run deploy", "git tag v1.2", "git push origin v1.2", "gh release create v1.2"], "deploy"],
-			["ch19 fix by hand", 19, ["echo \"height = 4\" > bridge.js", "git add .", "git commit -m mine"], "cherry"],
-			["ch20 fix on main", 20, ["echo \"power = 9\" > spell.js", "git add .", "git commit -m fix"], "switch"],
+			["ch19 fix by hand", 19, ["echo \"height = 4\" > bridge.md", "git add .", "git commit -m mine"], "cherry"],
+			["ch20 fix on main", 20, ["echo \"power = 9\" > shield-spell.md", "git add .", "git commit -m fix"], "switch"],
 			["ch45 burn the worktree branch", 45, ["claude -w lantern", "git diff worktree-lantern", "git branch -D worktree-lantern"], "merge:worktree-lantern"],
 			["ch11 reset to github", 11, ["git reset --hard origin/main"], "pull"],
 		]
@@ -204,7 +234,14 @@ func _run() -> void:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--skip="):
 				skip = int(a.substr(7))
-		for s in sc.slice(skip):
+		var quarter := -1   # --part=0..3: every fourth case, to run four at once
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--part="):
+				quarter = int(a.substr(7))
+		for k in range(skip, sc.size()):
+			if quarter >= 0 and k % 4 != quarter:
+				continue
+			var s: Array = sc[k]
 			main.start_level(s[1])
 			await wait(1.5)
 			var lv: Level = main._screen
@@ -450,7 +487,7 @@ func _run() -> void:
 			main.start_level(lv)
 			await wait(1.0)
 			var l: Level = main._screen
-			for c in (["git switch -c hotfix", "echo \"power = 9\" > spell.js", "git add .", "git commit -m \"fix\"", "git switch main", "git merge hotfix", "git tag v2.0.1"] if lv == 20 else ["git merge ladder"]):
+			for c in (["git switch -c hotfix", "echo \"power = 9\" > shield-spell.md", "git add .", "git commit -m \"fix\"", "git switch main", "git merge hotfix", "git tag v2.0.1"] if lv == 20 else ["git merge ladder"]):
 				l.repo.run(c)
 			l._toggle_pause()
 			await wait(0.3)
@@ -675,7 +712,7 @@ func _level_1() -> void:
 	await wait(0.3)
 	await shot("L1_b_terminal")
 	level.terminal._line.text = ""
-	await cmd(level, "git add app.js")
+	await cmd(level, "git add map.md")
 	await close(level)
 	await _walk_to(level, 480.0)
 	await cmd(level, "git commit -m \"first commit\"")
@@ -738,7 +775,7 @@ func _level_4() -> void:
 	await close(level)
 	await shot("L4_b_branch")
 	await _walk_to(level, 380.0)
-	await cmd(level, "git add jump.js")
+	await cmd(level, "git add leap-spell.md")
 	await close(level)
 	await shot("L4_b2_staged")   # staged only: no steps yet
 	await cmd(level, "git commit -m \"found the jump spell\"")
@@ -787,13 +824,13 @@ func _level_6() -> void:
 	await wait(3.6)
 	await shot("L6_a2_argue")   # Mira and Sam argue about the bridge beside you
 	await cmd(level, "git merge raise-bridge")
-	await cmd(level, "cat bridge.js")
+	await cmd(level, "cat bridge.md")
 	await wait(0.4)
 	await shot("L6_b_conflict")
-	await cmd(level, "git checkout --theirs bridge.js")
+	await cmd(level, "git checkout --theirs bridge.md")
 	await close(level)
 	await shot("L6_c_picked")
-	await cmd(level, "git add bridge.js")
+	await cmd(level, "git add bridge.md")
 	await cmd(level, "git commit")
 	await close(level)
 	await shot("L6_d_fixed")
@@ -808,7 +845,7 @@ func _level_7() -> void:
 	await cmd(level, "git switch -c fix")
 	await close(level)
 	await _walk_to(level, 300.0)
-	await cmd(level, "git add app.js")
+	await cmd(level, "git add map.md")
 	await close(level)
 	await _walk_to(level, 460.0)
 	await cmd(level, "git commit -m \"fix typo\"")
@@ -838,8 +875,8 @@ func _level_8() -> void:
 	await cmd(level, "git status")
 	await wait(0.3)
 	await shot("L8_b_status")
-	await cmd(level, "git restore --staged passwords.txt")
-	await cmd(level, "git restore bridge.js")
+	await cmd(level, "git restore --staged vault-key.txt")
+	await cmd(level, "git restore bridge.md")
 	await close(level)
 	await shot("L8_c_fixed")
 	await _walk_goal(level)
@@ -907,7 +944,7 @@ func _level_12() -> void:
 	await shot("L12_b_ladder")
 	await _walk_to(level, 352.0)
 	await wait(0.6)
-	await shot("L12_b2_sam")   # Sam waits at the top of his ladder and joins once you reach him
+	await shot("L12_b2_mira")   # Mira waits at the top of her ladder and joins once you reach him
 	await _walk_to(level, 432.0)
 	await cmd(level, "git switch main")
 	await cmd(level, "git stash pop")

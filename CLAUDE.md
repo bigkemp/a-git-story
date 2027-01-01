@@ -74,6 +74,21 @@ portrait**, so check every UI change in both desktop and portrait.
 - Music: `tools/make_audio.py [music|sfx]`, 8 stereo tracks. Checked by numbers only (loop length, clashes, loudness).
 - Friends no longer hang in mid-air when you jump and stand still (`decor._friend_in_air`).
 
+## New story (v1.10)
+
+- All narration of chapters 1-20 and 49, and the openings of 33-48, come from the rewrite P reviewed. Source with its history:
+  project files `a-git-story/story/newscript.py`. Spine: you wake with no memory and two pages (README.md = who you are,
+  map.md = the way home); the fog takes what isn't in the journal; the Library (GitHub) keeps a copy; Mira and Sam lost their memories
+  too; the towns need your shield spell; at the end they walk you home.
+- P's style: plain verbs (put/add), the line before a step says the command word in plain speech, the journal is a thing (it never
+  knows or refuses), "Committed" not "Sealed", every action has a reason, win lines lead into the next chapter.
+- `intro` = the opening, now spoken: `level._physics_process` puts it before the first clue (not after a rewind, not in the dungeon).
+- Files are story pages: map.md, leap-spell.md, bridge.md, ladder.md, shield-spell.md, vault-key.txt, notes.md... no .js anywhere.
+- Ch3 clones chapter 2's journal back (`setup.on_github` + `after_clone`), so only map.md is new. Ch4: Mira and Sam walk with you; Sam goes back
+  and calls from the main road for the steps listed in the friend's 4th field. Ch7: left/right at the river. Ch10: canyon pages. Ch12: Mira is the one up the ladder.
+- Steps and wins of 33-48 keep the old words ("seal", "ink") because only their openings were rewritten.
+- Capture -24 `--ch=N` shoots a chapter's opening line by line. `--fast` with `--fixed-fps 60` skips drawing unsaved frames; -22/-23 take `--part=0..3`.
+
 ## Look notes (v0.83)
 
 - Terminal = parchment scroll that unrolls between two wooden rods (`terminal._draw_parchment/_draw_rod`);
@@ -134,12 +149,14 @@ portrait**, so check every UI change in both desktop and portrait.
 
 ## Narrator voice
 
+- Two voices since v1.10. Chapters 1-20, 49 and the openings of 33-41: ElevenLabs "Old Wizard" (JoYo65swyP8hH6fVMeTO), recorded
+  2026-12-19, masters in project files `a-git-story/story/voice-oldwizard/`. Steps and wins of 33-44: still Cornelius. 53 lines
+  (openings of 42-44, all of 45-48) have no clip and use the device voice.
 - ElevenLabs voice 6sFKzaJr574YWVu4UuJF (Cornelius), model eleven_multilingual_v2.
   Clip for a line: `assets/voice/<md5(text)[:12]>.mp3` (64 kbps mono) + optional word timings
   `<key>.json` (estimate with `tools/voice/timing.py <mp3> "<text>" <key>`). No clip = device TTS.
 - `tools/voice/lines.json` = all lines (regenerate: `$G --headless --path . -s tools/voice/dump_lines.gd`).
-  `tools/voice/missing.json` = the 65 lines with no clip yet (mostly GIT + AI chapters 45-48 and
-  "The narrator is with you."). Changing any narrator text orphans its clip.
+  `tools/voice/missing.json` = the 53 spoken lines with no clip yet. Clues are only printed, so they aren't listed. Changing any narrator text orphans its clip.
 - `tools/voice/check_clips.py` transcribes every clip (pocketsphinx) to catch clips holding the
   wrong words. ASR is noisy on short lines; look for a neighbour line's words.
 - Mix (`sfx.gd`): voice +4 dB, music -14 dB, sfx about -5 dB; music/sfx duck while the narrator
@@ -152,7 +169,7 @@ portrait**, so check every UI change in both desktop and portrait.
 
 ## Owner's preferences
 
-- Theme D&D; narrator hints imply the command with adventure metaphors, never name it at first.
+- Theme D&D; the narrator's clue says the command word in plain speech, never the whole command (P, 2026-12-19; it used to only imply it).
 - No prologue or long cutscenes (cutscenes off: `main.SHOW_CUTSCENES`); short blurbs on the map.
 - No timer anywhere; no goal box; the GitHub URL only on the in-world sign.
 - Wants things to just work on a real phone; don't ask many questions, ship and show screenshots.
@@ -160,7 +177,7 @@ portrait**, so check every UI change in both desktop and portrait.
 ## Open items
 
 - Two real phones on different networks haven't been tested together on the MQTT relay yet.
-- 82 narrator lines need ElevenLabs clips (`tools/voice/missing.json`), incl. the v0.98 Actions chapter.
+- 53 narrator lines need clips (`tools/voice/missing.json`), and the steps of 33-44 are in the old voice.
 - SHARE and haptics untested on a real phone.
 - Dungeon trials still award 3 stars for beating a par time (owner said time doesn't matter; ask).
 - v0.90 polish pass: file names, the hanging GitHub address sign and bridge plaques slide to stay on screen

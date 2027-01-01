@@ -247,6 +247,7 @@ func _ready() -> void:
 	hud.party_hearts = Net.coop()
 	if rewound:
 		rewound = false
+		_rewind_start = true
 		hud._intro = 0.0
 		hud.toast("BACK AT THE START. TRY AGAIN.", Pal.YELLOW, 2.4)
 	Net.said.connect(_on_friend_said)
@@ -285,6 +286,10 @@ func _ready() -> void:
 				terminal.solve_lines.append(c)
 	_refresh_world(false)
 	_welcome.call_deferred()
+
+
+## This start is a rewind after the third miss: the narrator skips the opening.
+var _rewind_start := false
 
 
 ## Lights that come and go: the next >_ post, what your spells have built, and the goal once saved.
@@ -365,7 +370,8 @@ func _prop_keep_out() -> Array:
 
 func _setup_repo() -> void:
 	repo.setup(def.get("setup", {}))
-	_base_commits = repo.commits.size()
+	# What GitHub holds before a clone counts as already there (chapter 3), not as your commits.
+	_base_commits = repo.commits.size() + def.get("setup", {}).get("on_github", []).size()
 	_base_remote = repo.remote_branches.duplicate()
 	_base_tags = repo.tags.size()
 	_base_remote_tags = repo.remote_tags.size()
@@ -453,6 +459,9 @@ func _physics_process(delta: float) -> void:
 		var say: Array = []
 		if _last_next != "":
 			say.append(Story.done(_sid(), _last_next))
+		elif not _rewind_start:
+			# The chapter's opening, spoken as you start walking (not again after a rewind).
+			say.append_array(Story.intro(_sid()))
 		if ns != "":
 			say.append(Story.nudge(_sid(), ns))
 		if not def.get("dungeon", false):
@@ -705,7 +714,7 @@ func _step_check(step: String) -> bool:
 		"commit_clean":
 			return repo.commits.size() > _base_commits and repo.head_tree().has(".gitignore") and not repo.head_tree().has(".env")
 		"cherry":
-			return parse_height(repo.head_tree().get("bridge.js", "")) == 4 and not repo.head_tree().has("wild.js") and _has_msg_since_base(def.get("cherry_msg", "fix the bridge height"))
+			return parse_height(repo.head_tree().get("bridge.md", "")) == 4 and not repo.head_tree().has("wild.md") and _has_msg_since_base(def.get("cherry_msg", "fix the bridge height"))
 		"fix_bug":
 			if def.get("hotfix", false) and repo.tip(GitRepo.BRANCH) != int(_base_tips.get(GitRepo.BRANCH, 0)):
 				return false
@@ -717,7 +726,7 @@ func _step_check(step: String) -> bool:
 		"return":
 			return repo.head == GitRepo.BRANCH
 		"merge_side":
-			return repo.head == GitRepo.BRANCH and repo.head_tree().has("jump.js") and not repo.merging()
+			return repo.head == GitRepo.BRANCH and repo.head_tree().has("leap-spell.md") and not repo.merging()
 	return true
 
 
@@ -1558,8 +1567,8 @@ func _recovery_hint(step: String) -> String:
 			return "hint: that side leaves %s at height %d, too low to reach. Take the other side: git checkout --theirs %s" % [fb.file, parse_height(repo.working.get(fb.file)), fb.file]
 	if step == "commit_clean" and tree.has(".env"):
 		return "hint: .env is already sealed in a page. Take it out of git but keep the file: git rm --cached .env, then git commit -m \"forget the key\""
-	if step == "cherry" and tree.has("wild.js"):
-		return "hint: that page brought wild.js along. It isn't pushed, so undo it: git reset --hard HEAD~1, then cherry-pick only the fix (git log --oneline --all)"
+	if step == "cherry" and tree.has("wild.md"):
+		return "hint: that page brought wild.md along. It isn't pushed, so undo it: git reset --hard HEAD~1, then cherry-pick only the fix (git log --oneline --all)"
 	if step == "fix_bug" and def.get("hotfix", false) and repo.tip(GitRepo.BRANCH) != int(_base_tips.get(GitRepo.BRANCH, 0)):
 		return "hint: the fix went straight onto main. A hotfix gets its own path: git switch main, git reset --hard HEAD~1, then git switch -c hotfix and fix it there"
 	if step.begins_with("aiclean") and repo.ai_edits > 0 and repo.cursed(repo.tip(repo.head)):
@@ -1615,7 +1624,7 @@ func _level_hint() -> String:
 		"cherry":
 			return "hint: copy just the fix commit onto main: find it with git log --oneline --all, then git cherry-pick <hash>" + walk
 		"fix_bug":
-			return "hint: remove the curse from spell.js: echo \"power = 9\" > spell.js, then git add spell.js and git commit -m \"lift the curse\"" + walk
+			return "hint: remove the curse from shield-spell.md: echo \"power = 9\" > shield-spell.md, then git add shield-spell.md and git commit -m \"lift the curse\"" + walk
 		"push_fix":
 			return "hint: send the fix up so the checks run again: git push" + walk
 		"merge_fix":
@@ -1660,15 +1669,15 @@ func _level_hint() -> String:
 		"conflict":
 			return "hint: bring the branch in: git merge %s" % def.get("merge_branch", "")
 		"fix":
-			return "hint: bridge.js has both versions. Look with cat bridge.js, then keep one: git checkout --ours bridge.js or git checkout --theirs bridge.js"
+			return "hint: bridge.md has both versions. Look with cat bridge.md, then keep one: git checkout --ours bridge.md or git checkout --theirs bridge.md"
 		"mark":
-			return "hint: tell git the conflict is fixed: git add bridge.js"
+			return "hint: tell git the conflict is fixed: git add bridge.md"
 		"commit_merge":
 			return "hint: finish the merge: git commit (git fills in the message)"
 		"unstage":
-			return "hint: passwords.txt is staged, so it would go in the next commit. Unstage it: git restore --staged passwords.txt"
+			return "hint: vault-key.txt is staged, so it would go in the next commit. Unstage it: git restore --staged vault-key.txt"
 		"restore":
-			return "hint: your edit to bridge.js broke it. Throw the edit away: git restore bridge.js"
+			return "hint: your edit to bridge.md broke it. Throw the edit away: git restore bridge.md"
 		"reset":
 			return "hint: the last two commits broke the bridge, and you never pushed them. See them with git log --oneline, then go back: git reset --hard HEAD~2"
 		"revert":
@@ -1682,7 +1691,7 @@ func _level_hint() -> String:
 		"pop":
 			return "hint: get your unfinished work back: git stash pop"
 	if not file_bridge_target_ok():
-		return "hint: the committed bridge can't reach the other side. Change it, e.g. echo \"height = 4\" > bridge.js, then git add and git commit."
+		return "hint: the committed bridge can't reach the other side. Change it, e.g. echo \"height = 4\" > bridge.md, then git add and git commit."
 	return "hint: all done here. Walk to the goal!"
 
 

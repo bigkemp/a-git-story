@@ -305,7 +305,7 @@ func _suggest_rules(w: Array, files: Array, branch_names: Array) -> Array:
 
 ## Tab completes the last word against the words this level knows.
 func _complete() -> void:
-	var words: Array = ["git", "gh", "init", "clone", "remote", "add", "commit", "push", "status", "log", "branch", "switch", "checkout", "merge", "restore", "--ours", "--theirs", "--abort", "pr", "create", "origin", "main", "README.md", "app.js", GitRepo.REMOTE_URL, "help", "hint", "clear", "cat", "echo"]
+	var words: Array = ["git", "gh", "init", "clone", "remote", "add", "commit", "push", "status", "log", "branch", "switch", "checkout", "merge", "restore", "--ours", "--theirs", "--abort", "pr", "create", "origin", "main", "README.md", "map.md", GitRepo.REMOTE_URL, "help", "hint", "clear", "cat", "echo"]
 	for w in self.words:
 		if not w in words:
 			words.append(w)
