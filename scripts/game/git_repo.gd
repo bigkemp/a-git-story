@@ -18,8 +18,8 @@ const KNOWN_SUBCOMMANDS := ["init", "clone", "remote", "add", "commit", "push", 
 const LATER_LEVELS := ["rebase", "mv", "show", "reflog", "blame", "bisect", "clean", "describe", "grep", "shortlog", "notes", "submodule", "sparse-checkout", "archive", "gc", "am", "apply", "format-patch", "range-diff", "whatchanged", "citool", "gui", "instaweb", "maintenance", "bundle", "rerere", "fsck", "prune", "ls-files", "ls-tree", "cat-file", "rev-parse", "rev-list", "for-each-ref", "symbolic-ref", "update-ref", "hash-object", "switch-branch"]
 const MARKER := "<<<<<<<"
 const DEFAULT_FILES := {
-	"README.md": "# hello-world\nMy first project on GitHub.\n",
-	"app.js": "console.log(\"Hello, world!\");\n",
+	"README.md": "# Who you are\nA wizard who writes things down.\n",
+	"map.md": "# The way home\nFollow the road. Turn right at the river.\n",
 }
 
 var initialized := false
@@ -156,6 +156,7 @@ func copy() -> GitRepo:
 	g._previous_branch = _previous_branch
 	g.index = index.duplicate()
 	g.working = working.duplicate()
+	g.after_clone = after_clone.duplicate()
 	g.remote_branches = remote_branches.duplicate()
 	g.tracking = tracking.duplicate()
 	g.deleted_tips = deleted_tips.duplicate()
@@ -199,10 +200,25 @@ func copy() -> GitRepo:
 ## Builds a starting state for a level. Keys (all optional):
 ##  initialized, working {file: content}, history [{branch, from, msg, files {file: content|null}}],
 ##  head, remote (origin set up), pushed [branches], protected [branches], after {file: content}.
+## What appears in the folder on top of a clone: work done since the last push (chapter 3).
+var after_clone := {}
+
+
 func setup(s: Dictionary) -> void:
 	id_salt = (str(s.get("history", [])).hash() & 0xfff) if s.has("history") else 0
 	if s.has("working"):
 		working = s.working.duplicate()
+	if s.has("on_github"):
+		# No journal here at all, but GitHub has one: its commits arrive with git clone.
+		id_salt = str(s.on_github).hash() & 0xfff
+		working = {}
+		after_clone = s.get("after_clone", {}).duplicate()
+		var up := 0
+		var up_tree := {}
+		for c in s.on_github:
+			up_tree.merge(c.files, true)
+			up = _new_commit(c.msg, [up] if up > 0 else [], up_tree.duplicate())
+		remote_branches[BRANCH] = up
 	if not s.get("initialized", false):
 		return
 	initialized = true
@@ -1003,6 +1019,11 @@ func _clone(args: Array) -> bool:
 	tracking = remote_branches.duplicate()
 	upstreams[BRANCH] = "origin/" + BRANCH
 	_say("Cloning into '%s'..." % PROJECT)
+	if remote_branches.has(BRANCH):
+		branches[BRANCH] = remote_branches[BRANCH]
+		index = head_tree().duplicate()
+		working = index.duplicate()
+		working.merge(after_clone, true)
 	if remote_branches.is_empty():
 		_say("warning: You appear to have cloned an empty repository.", "hint")
 	_say("(origin is set up and main tracks origin/main)", "ok")

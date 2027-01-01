@@ -147,7 +147,12 @@ func _draw() -> void:
 	_followers.clear()
 	_plates.clear()
 	for f in def.get("friends", []):
-		if f.size() > 2:
+		if f.size() > 3 and level.next_step() in f[3]:
+			# Gone back to their own spot for these steps (chapter 4: Sam calls from the main road).
+			_joined.erase(f[0])
+			_away[f[0]] = true
+			_friend(f[0], f[1])
+		elif f.size() > 2:
 			_companion(f[0], f[1], f[2])
 		else:
 			_friend(f[0], f[1])
@@ -1211,24 +1216,25 @@ func _disc(center: Vector2, rad: int, c: Color) -> void:
 
 ## What Mira and Sam say when you walk up to them, by chapter, then generic lines.
 const CHAT := {
-	5: {"MIRA": "My ladder's still only on my path. Merge it in!", "SAM": "My bridge is on my own path too."},
+	4: {"MIRA": "There's a leap spell in the shrine up there!", "SAM": "Keep it out of main until we know it works."},
+	5: {"MIRA": "My ladder's still only on my branch. Merge it in!", "SAM": "My bridge is on my own branch too."},
 	6: {"MIRA": "The bridge is HIGH. I wrote it!", "SAM": "Low! It's low! ...Isn't it?"},
-	7: {"MIRA": "The council reads every proposal.", "SAM": "Fix the typo, then ask them."},
-	8: {"MIRA": "Don't seal the secret map!", "SAM": "That scribble can still be unwritten."},
-	9: {"MIRA": "Others read that page. Don't tear it out.", "SAM": "Write an honest undo instead."},
-	11: {"MIRA": "I added a ladder up there last night!", "SAM": "Hear the Library's news first."},
-	12: {"MIRA": "Sam needs help! Tuck your page away.", "SAM": "HELP! My ladder's broken!"},
-	10: {"MIRA": "Those last two pages were cursed.", "SAM": "Never sent them? Then wind back time."},
+	7: {"MIRA": "Right at the river, not left!", "SAM": "Push it up and I'll read it."},
+	8: {"MIRA": "Don't commit your secret key!", "SAM": "Nothing's committed yet. Restore it."},
+	9: {"MIRA": "Oops. Everyone has my page already.", "SAM": "Don't tear it out. Revert it."},
+	11: {"MIRA": "I pushed a ladder page last night!", "SAM": "Pull her page down first."},
+	12: {"MIRA": "HELP! Up here, on my ladder!", "SAM": "Mira needs you! Stash your page."},
+	10: {"MIRA": "That canyon was a dead end.", "SAM": "Never pushed them? Then reset."},
 	13: {"MIRA": "Raise a banner over this moment!", "SAM": "The Library should see it too."},
-	14: {"MIRA": "A herald tells the whole realm.", "SAM": "Banner first, then the herald."},
+	14: {"MIRA": "A herald tells every town.", "SAM": "Banner first, then the herald."},
 	15: {"MIRA": "Beyond the portal, people wait.", "SAM": "Open it and send the release through."},
 	17: {"MIRA": "The new spell went wrong out there!", "SAM": "Send the good version back, fast."},
-	18: {"MIRA": "Never seal a key in the journal.", "SAM": "Tell the book to ignore it."},
+	18: {"MIRA": "A key never goes in the journal.", "SAM": "My mistake. Put it on the ignore list."},
 	20: {"MIRA": "One last fix, the whole road home.", "SAM": "Fix, raise, herald, portal. Go!"},
 	16: {"MIRA": "The wardens test every spell.", "SAM": "Push again and they'll re-test it."},
 	19: {"MIRA": "Only the bridge fix. Not my chaos!", "SAM": "Borrow one page. Just one."},
 }
-const CHAT_ANY := {"MIRA": "Seal it before the fog comes!", "SAM": "Every page counts, wizard."}
+const CHAT_ANY := {"MIRA": "Commit it before the fog comes!", "SAM": "Every page counts, wizard."}
 
 
 func _nearest_friend() -> String:
@@ -1440,6 +1446,10 @@ func merged_in(branch: String) -> bool:
 	return repo.branches.has(branch) and repo.branches.has("main") and repo.is_ancestor(repo.tip(branch), repo.tip("main"))
 
 
+## Friends who walked back to their own spot for a while.
+var _away := {}
+
+
 ## Companions: branch "" travels with you from the start; "@<branch>" waits on that branch's
 ## ground until you reach them; any other branch waits until it is merged into main.
 func _companion_waits(name: String, x: float, branch: String) -> bool:
@@ -1485,7 +1495,8 @@ func _companion(name: String, x: float, branch: String) -> void:
 		return
 	if not _joined.has(name):
 		_joined[name] = _joined.size()
-		if branch != "":
+		if branch != "" or _away.has(name):
+			_away.erase(name)
 			# Their story just became part of yours: a burst of light, and they fall in behind you.
 			level.fx.burst(Vector2(x, level.player.position.y - 12), col, 24)
 			level.hud.toast("%s JOINS YOU!" % name, col)

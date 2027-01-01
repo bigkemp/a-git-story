@@ -4,32 +4,32 @@
   "text": "The narrator is with you."
  },
  {
-  "key": "d44509d0fce6",
-  "text": "While you chased the jump spell, Mira and Sam went on quests of their own. Mira came back with a ladder, Sam with a bridge, but both tales still live on their own paths. Bring Mira's ladder into the main story first."
+  "key": "e8cf7d94740e",
+  "text": "v1.1 is ready, they say. Its spell looks risky. Good thing there's a test realm."
  },
  {
-  "key": "2685177a726a",
-  "text": "Mira's tale is part of the main story now. Her ladder stands, and Mira joins you."
+  "key": "5f8c96819d41",
+  "text": "The realm's gate needs a dragon key, and the key must never be written in the journal."
  },
  {
-  "key": "d093744f0a55",
-  "text": "Mira's quest is the ladder branch. Standing on main, merge ladder."
+  "key": "0891a7e5d5e0",
+  "text": "The Library keeps a vault for keys like this, where only the Portal can read them."
  },
  {
-  "key": "1af04fead42a",
-  "text": "Sam's bridge is still only in Sam's tale. Bring that story home too."
+  "key": "5415df90072f",
+  "text": "Tonight the great hall opens. Everything you've learned, in order, with the whole realm watching."
  },
  {
-  "key": "ac338e8b3d07",
-  "text": "Sam joins you too. Two friends' adventures, one main story, and nothing was lost."
+  "key": "2b6536d5d697",
+  "text": "From an empty journal to a realm you can ship to safely. Sam hands you the Academy's seal."
  },
  {
-  "key": "7c2bcdb75fe8",
-  "text": "Sam's quest is the bridge branch. Standing on main, merge bridge."
+  "key": "23feb53254c6",
+  "text": "Mira has found a familiar: a spirit that writes pages as fast as you can ask."
  },
  {
-  "key": "7738eafc2f11",
-  "text": "Git + Ai 1. The Familiar's Room. The keepers have a new helper: a familiar, a spirit that writes spells as fast as you can ask for them. It is quick, and it is sometimes wrong. So it never works in your journal. It gets a room of its own."
+  "key": "8393c43aa5bf",
+  "text": "It is quick, and sometimes wrong, so it never writes in your journal. It gets a room of its own."
  },
  {
   "key": "d66e442dcac9",
@@ -40,20 +40,12 @@
   "text": "In its own room, on its own branch, the familiar wrote a lantern. Your pages are untouched."
  },
  {
-  "key": "a11581671a1e",
-  "text": "Run claude with -w lantern: a worktree named lantern, on branch worktree-lantern."
- },
- {
   "key": "08a8cfc8086e",
   "text": "Never trust a spell you haven't read. See what changed in its room."
  },
  {
   "key": "e95503fe9187",
   "text": "One new page: a lantern. No curse. It looks good."
- },
- {
-  "key": "c9bf058582e1",
-  "text": "git diff worktree-lantern."
  },
  {
   "key": "2fbe1f6b1002",
@@ -64,10 +56,6 @@
   "text": "The lantern lights the main path."
  },
  {
-  "key": "0cbb0f5b4812",
-  "text": "Merge worktree-lantern."
- },
- {
   "key": "dcb77eb81354",
   "text": "Close the familiar's room. Its branch stays in the journal."
  },
@@ -76,16 +64,16 @@
   "text": "The room is gone, the lantern stays."
  },
  {
-  "key": "13704694d31f",
-  "text": "git worktree remove .claude/worktrees/lantern."
- },
- {
   "key": "591d7b095880",
   "text": "A room of its own, then your review, then a merge. That's how you work with a familiar."
  },
  {
-  "key": "7ba0ee2b70d1",
-  "text": "Git + Ai 2. Checkpoints. You've drawn a new map, and it isn't sealed yet. The familiar wants to help, right here in your folder. Seal your own work first. A sealed page is a place you can always come back to."
+  "key": "417848ca21f2",
+  "text": "You've drawn a new map, and it isn't sealed yet. The familiar wants to help, right here in your folder."
+ },
+ {
+  "key": "822decee1708",
+  "text": "Seal your own work first. A sealed page is a place you can always come back to."
  },
  {
   "key": "d07f32c16d2f",
@@ -96,10 +84,6 @@
   "text": "Checkpoint sealed. Whatever happens next, this page is safe."
  },
  {
-  "key": "e22e8647a18e",
-  "text": "Add everything, then commit with a message like checkpoint."
- },
- {
   "key": "e9cd5a73d12a",
   "text": "Now let the familiar work, right here in your folder."
  },
@@ -108,20 +92,12 @@
   "text": "It worked fast. Maybe too fast."
  },
  {
-  "key": "02f84bcf4b7a",
-  "text": "Run claude with no worktree."
- },
- {
   "key": "589d5d8d1bbb",
   "text": "Read what it changed. If it's wrong, throw it all back to your checkpoint."
  },
  {
   "key": "4aecb77768e2",
   "text": "Every cursed line is gone. Your checkpoint was waiting."
- },
- {
-  "key": "05a3ba242876",
-  "text": "git diff shows the curse. git restore . throws away everything since the checkpoint."
  },
  {
   "key": "0f0939613482",
@@ -136,8 +112,12 @@
   "text": "Commit before you let the familiar loose. A checkpoint turns any mess into one undo."
  },
  {
-  "key": "924eb26cfba4",
-  "text": "Git + Ai 3. Two Futures. The gorge has no way across. There are two ideas: a ladder, or a bridge. You don't have to choose blind. Fork the familiar's thought, and let each idea grow in its own room."
+  "key": "eca63a0f25d3",
+  "text": "The gorge has no way across. There are two ideas: a ladder, or a bridge."
+ },
+ {
+  "key": "6bffc98273a5",
+  "text": "You don't have to choose blind. Fork the familiar's thought, and let each idea grow in its own room."
  },
  {
   "key": "924470efead1",
@@ -148,20 +128,12 @@
   "text": "A ladder, in room ladder."
  },
  {
-  "key": "95c70a2bec01",
-  "text": "claude -w ladder."
- },
- {
   "key": "607e3e338e85",
   "text": "Fork its thought: the same memory, a new path, a second room."
  },
  {
   "key": "23e91f67cad4",
   "text": "The forked familiar built a bridge in room bridge. The first one still has its ladder."
- },
- {
-  "key": "66ed454e3fd0",
-  "text": "claude --continue --fork-session -w bridge."
  },
  {
   "key": "bc58f9707f02",
@@ -172,20 +144,12 @@
   "text": "The ladder carries a curse. The bridge is sound."
  },
  {
-  "key": "d4db9e089a96",
-  "text": "git diff each branch: worktree-ladder, then worktree-bridge."
- },
- {
   "key": "1228096a3122",
   "text": "Bring home only the good future."
  },
  {
   "key": "7393b8c014c0",
   "text": "The bridge joins the main tale."
- },
- {
-  "key": "68ab4a9eeaf0",
-  "text": "Merge worktree-bridge."
  },
  {
   "key": "8246d12394f5",
@@ -196,16 +160,16 @@
   "text": "The tale is clean again."
  },
  {
-  "key": "0df9b9717f6f",
-  "text": "git reset --hard HEAD~1, then merge the bridge."
- },
- {
   "key": "de9366102637",
   "text": "Two futures, two rooms, one merge. Forking costs nothing. Merging the wrong one costs a lot."
  },
  {
-  "key": "d142b3070b5c",
-  "text": "Git + Ai 4. The Familiar's Proposal. The main tale is guarded now. Nobody writes in it directly, not you, and not your familiar. The familiar's work goes to the council as a proposal, and the wardens test it like anyone else's."
+  "key": "10829c6eb791",
+  "text": "The main tale is guarded now. Nobody writes in it directly, not you, and not your familiar."
+ },
+ {
+  "key": "d1fc8145db64",
+  "text": "The familiar's work goes to the council as a proposal, and the wardens test it like anyone else's."
  },
  {
   "key": "a6958ce7fbad",
@@ -216,20 +180,12 @@
   "text": "Mended, on branch worktree-scroll."
  },
  {
-  "key": "e886b0dd1a69",
-  "text": "claude -w scroll."
- },
- {
   "key": "54963a840566",
   "text": "Send its branch up to the Library."
  },
  {
   "key": "f9b957f18b47",
   "text": "The familiar's branch is on GitHub."
- },
- {
-  "key": "3b6a7e0b123b",
-  "text": "git push -u origin worktree-scroll."
  },
  {
   "key": "c88744568b69",
@@ -240,10 +196,6 @@
   "text": "Proposal opened. The wardens are testing it."
  },
  {
-  "key": "2dc6718a1d8d",
-  "text": "gh pr create --head worktree-scroll."
- },
- {
   "key": "0dc00123cbcc",
   "text": "When the wardens pass it and the council approves, merge it."
  },
@@ -252,79 +204,11 @@
   "text": "The familiar's work joins the tale, reviewed like everyone's."
  },
  {
-  "key": "77b7b67ffe0d",
-  "text": "gh pr merge 1."
- },
- {
   "key": "1d8f1190ae4b",
   "text": "Your familiar writes fast, git keeps it honest, and the council reviews it all. You are a guild master now."
  },
  {
-  "key": "3358355ad7b6",
-  "text": "Actions 1. The Golem Forge. Under the Library sleeps a forge of clockwork golems. Give them a scroll of orders and they work for you, every time new pages arrive. But each minute a golem works burns coal from the forge's monthly ration. This month's coal is almost gone, and nobody knows where it went."
- },
- {
-  "key": "366d6c286987",
-  "text": "Your orders scroll is written, in the folder where golems look for orders. Seal it into your journal."
- },
- {
-  "key": "9efb88db495b",
-  "text": "The orders are sealed. The golems can't read them yet: they only read what is in the Library."
- },
- {
-  "key": "c76a383fbe86",
-  "text": "Add the new file in .github/workflows (git add . works), then commit."
- },
- {
-  "key": "7aec4969087a",
-  "text": "Send your pages to the Library. Your orders say: wake whenever new pages arrive."
- },
- {
-  "key": "1e4c45905b63",
-  "text": "The pages arrived, a golem woke and ran your tests. That was one run of your workflow, and it cost one minute."
- },
- {
-  "key": "b2cb042932d6",
-  "text": "Push. Your workflow runs on every push."
- },
- {
-  "key": "07e059875c0b",
-  "text": "Ask the forge for its ledger: every time a golem woke, and how long it worked."
- },
- {
-  "key": "b98950dfefd6",
-  "text": "Look at all those runs. Most are the nightly golem, waking on its own every night at three."
- },
- {
-  "key": "25feb22eea35",
-  "text": "gh run list shows the recent workflow runs."
- },
- {
-  "key": "e975be00cc8f",
-  "text": "Open one of the nightly golem's runs and see what it really costs."
- },
- {
-  "key": "93c72160890c",
-  "text": "Twelve minutes on a macOS forge, and each of those counts like ten. That is where the coal goes."
- },
- {
-  "key": "873d97216cd7",
-  "text": "gh run view with the number of a nightly run, like gh run view 9."
- },
- {
-  "key": "2d88e04cab6b",
-  "text": "Put the nightly golem to sleep. Its orders stay in the journal; it just stops waking."
- },
- {
-  "key": "ed85e677aec4",
-  "text": "The nightly golem sleeps. Your coal will last until the new moon."
- },
- {
-  "key": "5511e1aa43d9",
-  "text": "gh workflow disable nightly."
- },
- {
-  "key": "d8fd7123eb2a",
-  "text": "Orders in a scroll, a golem for every run, and a ration of minutes. Watch which golems wake, and how often."
+  "key": "32606ad44aaf",
+  "text": "Blame lands on line 1: you."
  }
 ]
